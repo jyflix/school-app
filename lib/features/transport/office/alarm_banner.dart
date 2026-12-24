@@ -2,34 +2,57 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/contact.dart';
+import '../../../app/nav.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
-import '../shared/words.dart';
 
-/// Today's calls for help from a route, above everything else until somebody in
-/// the office has dealt with them. Shows nothing when there are none.
+/// Every route's calls for help, for the top of a page that is not about buses.
+class BusAlarms extends StatelessWidget {
+  const BusAlarms({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final r in context.watch<TransportStore>().routes)
+        AlarmBanner(
+          r,
+          padding: const EdgeInsets.only(top: 18),
+          onOpen: () => context.open(Feature.transport, arg: r.id),
+        ),
+    ],
+  );
+}
+
+/// A route's calls for help, above everything else until somebody in the office
+/// has dealt with them. Shows nothing when there are none.
 class AlarmBanner extends StatelessWidget {
-  const AlarmBanner(this.route, {super.key, this.onOpen});
+  const AlarmBanner(
+    this.route, {
+    super.key,
+    this.onOpen,
+    this.padding = const EdgeInsets.only(bottom: 18),
+  });
 
   final BusRoute route;
 
   /// Opens the route, on a page that shows them all.
   final VoidCallback? onOpen;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
-    final inbox = context.watch<InboxStore>();
-    final me = context.watch<SessionStore>().me;
-    final alarms = alarmsFrom(inbox, route.id, me);
+    final alarms = context.watch<TransportStore>().openAlarms(route.id);
     final p = context.colors;
     final type = context.type;
+    final fmt = context.fmt;
     final driver = context.read<DirectoryStore>().find(route.driverId)!;
     return Unfold(
       open: alarms.isNotEmpty,
       child: alarms.isEmpty
           ? const SizedBox(width: double.infinity)
           : Padding(
-              padding: const EdgeInsets.only(bottom: 18),
+              padding: padding,
               child: Panel(
                 color: p.tint(p.bad),
                 onTap: onOpen,
@@ -54,14 +77,17 @@ class AlarmBanner extends StatelessWidget {
                                 'Help needed on the ${route.name}',
                                 style: type.title.copyWith(color: p.badText),
                               ),
-                              for (final a in alarms) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${context.fmt.time(a.at)}. '
-                                  '${_words(a, driver)}',
-                                  style: type.body,
-                                ),
-                              ],
+                              for (final a in alarms)
+                                for (final (i, words) in a.said.indexed) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    i > 0
+                                        ? words
+                                        : '${sameDay(a.at, fmt.now) ? fmt.time(a.at) : fmt.dayTime(a.at)}. '
+                                              '$words',
+                                    style: type.body,
+                                  ),
+                                ],
                             ],
                           ),
                         ),
@@ -91,14 +117,11 @@ class AlarmBanner extends StatelessWidget {
     );
   }
 
-  /// Without the name at the front: the button below has it.
-  static String _words(AppAlert alarm, Person driver) =>
-      alarm.body.replaceFirst('${driver.displayName}: ', '');
-
-  void _dealtWith(BuildContext context, List<AppAlert> alarms) {
-    final inbox = context.read<InboxStore>();
+  void _dealtWith(BuildContext context, List<BusAlarm> alarms) {
+    final transport = context.read<TransportStore>();
+    final me = context.read<SessionStore>().me.id;
     for (final a in alarms) {
-      inbox.dismiss(a.id);
+      transport.dealWith(a.id, by: me);
     }
     Toast.show(
       context,
@@ -106,8 +129,8 @@ class AlarmBanner extends StatelessWidget {
       icon: Symbols.check_rounded,
       action: 'Undo',
       onAction: () {
-        for (final a in alarms.reversed) {
-          inbox.undoDismiss(a);
+        for (final a in alarms) {
+          transport.reopenAlarm(a.id);
         }
       },
     );

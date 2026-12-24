@@ -3,7 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/core.dart';
 
 /// The one thing to do next, large enough for gloves.
-class BigAction extends StatelessWidget {
+///
+/// The button that comes in its place often does the next thing, so one that has
+/// just appeared or changed its words takes no taps yet. The second half of a
+/// double tap must not do the next thing as well.
+class BigAction extends StatefulWidget {
   const BigAction(
     this.label, {
     super.key,
@@ -18,7 +22,39 @@ class BigAction extends StatelessWidget {
   final ButtonKind kind;
 
   @override
+  State<BigAction> createState() => _BigActionState();
+}
+
+class _BigActionState extends State<BigAction>
+    with SingleTickerProviderStateMixin {
+  /// Runs for as long as a second tap may still belong to the first.
+  late final AnimationController _fresh = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _fresh.forward();
+  }
+
+  @override
+  void didUpdateWidget(BigAction old) {
+    super.didUpdateWidget(old);
+    if (old.label != widget.label) _fresh.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _fresh.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final BigAction(:label, :icon, :kind, :onTap) = widget;
     final p = context.colors;
     final (fill, ink) = switch (kind) {
       ButtonKind.primary => (p.accent, p.onAccent),
@@ -27,7 +63,11 @@ class BigAction extends StatelessWidget {
       ButtonKind.plain => (p.wash, p.isDark ? p.ink : p.accent),
     };
     return Pressable(
-      onTap: onTap,
+      onTap: onTap == null
+          ? null
+          : () {
+              if (!_fresh.isAnimating) onTap();
+            },
       label: label,
       excludeChildSemantics: true,
       radius: 26,

@@ -12,7 +12,6 @@ import '../shared/route_map.dart';
 import '../shared/seat_plan.dart';
 import '../shared/stop_line.dart';
 import '../shared/words.dart';
-import '../trip/stop_work.dart';
 import 'alarm_banner.dart';
 import 'stop_riders.dart';
 
@@ -49,6 +48,7 @@ class RoutePage extends StatelessWidget {
       title: route.name,
       children: [
         AlarmBanner(route),
+        _DealtWith(transport.lastAlarm(route.id)),
         _Fault(transport.checkToday(route.id)),
         _Where(trip),
         const SizedBox(height: 16),
@@ -88,6 +88,32 @@ class RoutePage extends StatelessWidget {
         ),
         _Checks(route),
       ],
+    );
+  }
+}
+
+/// Today's last call for help, once somebody has dealt with it.
+class _DealtWith extends StatelessWidget {
+  const _DealtWith(this.alarm);
+
+  final BusAlarm? alarm;
+
+  @override
+  Widget build(BuildContext context) {
+    final dealt = switch (alarm) {
+      final a? when !a.isOpen => a,
+      _ => null,
+    };
+    if (dealt == null) return const SizedBox.shrink();
+    final who = context.read<DirectoryStore>().nameOf(dealt.dealtBy);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Note(
+        '$who dealt with a call for help at '
+        '${context.fmt.time(dealt.dealtAt!)}. ${dealt.said.join(' ')}',
+        icon: Symbols.support_agent_rounded,
+        tone: Tone.plain,
+      ),
     );
   }
 }
@@ -158,7 +184,7 @@ class _Seats extends StatelessWidget {
     final p = context.colors;
     final live = trip.state == TripState.running;
     final riders = transport.riders(route.id).length;
-    final count = live ? onBoard(transport, trip).length : riders;
+    final count = live ? transport.onBoard(trip).length : riders;
     final free = route.capacity - riders;
     final seats = Text(
       free <= 0 ? 'Full' : '${Fmt.count(free, 'seat')} free',
@@ -213,7 +239,7 @@ class _StopRow extends StatelessWidget {
     final live = trip.state == TripState.running;
     final passed = live && index < trip.stopIndex;
     final time = Text(
-      context.fmt.minute(dueAt(trip, stop)),
+      context.fmt.minute(transport.timeAt(trip, stop)),
       style: type.number.copyWith(
         fontSize: 16,
         color: passed ? p.inkFaint : p.ink,
@@ -268,9 +294,10 @@ class _StopRow extends StatelessWidget {
 
   /// "4 riders", or how many of them have got on or off so far.
   String _count(BuildContext context, List<Student> riders) {
+    final transport = context.read<TransportStore>();
     final away = [
       for (final s in riders)
-        if (whyAway(context, trip, s) != null) s,
+        if (transport.whyAway(trip, s) != null) s,
     ].length;
     final marked = [
       for (final s in riders)

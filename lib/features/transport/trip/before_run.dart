@@ -19,12 +19,11 @@ class BeforeRun extends StatelessWidget {
     final transport = context.watch<TransportStore>();
     final type = context.type;
     final p = context.colors;
-    final fmt = context.fmt;
     final first = transport.stopsFor(trip).first;
     final riders = transport.riders(trip.routeId);
     final away = [
       for (final s in riders)
-        if (whyAway(context, trip, s) != null) s,
+        if (transport.whyAway(trip, s) != null) s,
     ];
     final wait = transport.minutesTo(trip, first.id);
     final morning = transport.trip(trip.routeId, TripRun.morning);
@@ -42,7 +41,7 @@ class BeforeRun extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          'Leaves ${first.name} at ${fmt.minute(dueAt(trip, first))}'
+          '${whereabouts(context, trip)}'
           '${wait != null && wait > 0 ? ', in ${Fmt.minutes(wait)}' : ''}',
           style: type.heading,
         ),

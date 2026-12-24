@@ -8,7 +8,6 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../shared/words.dart';
 import 'big_action.dart';
-import 'stop_work.dart';
 
 /// Press and hold to raise the alarm.
 ///
@@ -33,6 +32,8 @@ class _AlarmButtonState extends State<AlarmButton>
         vsync: this,
         duration: AlarmButton.hold,
         reverseDuration: Motion.base,
+        // It measures a person's hold, so it is as long without animations.
+        animationBehavior: AnimationBehavior.preserve,
       )..addStatusListener((s) {
         if (s.isCompleted) _raise();
       });
@@ -61,6 +62,20 @@ class _AlarmButtonState extends State<AlarmButton>
     if (sure && mounted) await raiseAlarm(context, widget.trip);
   }
 
+  /// What has become of the last call for help. Null when there was none, or it
+  /// was dealt with long enough ago to have been about another run.
+  String? _told(BuildContext context) {
+    final fmt = context.fmt;
+    final last = context.watch<TransportStore>().lastAlarm(widget.trip.routeId);
+    return switch (last) {
+      null => null,
+      BusAlarm(isOpen: true) => 'Office told ${fmt.time(last.at)}',
+      _ when fmt.now.difference(last.dealtAt!) < const Duration(hours: 1) =>
+        '${context.read<DirectoryStore>().nameOf(last.dealtBy)} has it',
+      _ => null,
+    };
+  }
+
   void _press() {
     Haptic.tap(context);
     _ring.forward(from: 0);
@@ -73,16 +88,7 @@ class _AlarmButtonState extends State<AlarmButton>
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    final last = alarmsFrom(
-      context.watch<InboxStore>(),
-      widget.trip.routeId,
-      context.read<DirectoryStore>().firstWithRole(Role.frontDesk),
-    ).firstOrNull;
-    // Longer ago than that and it was about another run.
-    final recent =
-        last != null &&
-        context.fmt.now.difference(last.at) < const Duration(hours: 1);
-    final told = recent ? 'Office told ${context.fmt.time(last.at)}' : null;
+    final told = _told(context);
     return Semantics(
       button: true,
       label: 'Emergency. ${told ?? 'Hold to tell the office'}.',
@@ -223,7 +229,7 @@ class _RingPainter extends CustomPainter {
 Future<void> raiseAlarm(BuildContext context, Trip trip) async {
   final transport = context.read<TransportStore>();
   final me = context.read<SessionStore>().me;
-  final riders = onBoard(transport, trip).length;
+  final riders = transport.onBoard(trip).length;
   transport.sos(
     trip.routeId,
     me.id,
@@ -275,11 +281,20 @@ class _WhatHappenedState extends State<_WhatHappened> {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    final school = context.watch<DirectoryStore>().info;
+    final directory = context.watch<DirectoryStore>();
+    final alarm = context.watch<TransportStore>().lastAlarm(
+      widget.trip.routeId,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
+        if (alarm != null && !alarm.isOpen)
+          Note(
+            '${directory.nameOf(alarm.dealtBy)} has your call for help.',
+            icon: Symbols.support_agent_rounded,
+            tone: Tone.good,
+          ),
         for (final (what, icon) in _options)
           Pressable(
             onTap: _sent.contains(what) ? null : () => _send(what),
@@ -322,7 +337,7 @@ class _WhatHappenedState extends State<_WhatHappened> {
         BigAction(
           'Call the school',
           icon: Symbols.call_rounded,
-          onTap: () => callNumber(context, school.phone),
+          onTap: () => callNumber(context, directory.info.phone),
         ),
         AppButton(
           'Back to the run',

@@ -5,6 +5,7 @@ import '../../app/nav.dart';
 import '../../app/today_frame.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import '../transport/transport.dart' show BusAlarms;
 import 'badge_rail.dart';
 import 'desk_rows.dart';
 import 'passes.dart';
@@ -20,7 +21,13 @@ class FrontDeskToday extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TodayFrame(
     momentAt: (minute) => bellMoment(context, minute),
-    children: const [_InsideNow(), _Actions(), _PickUps(), _SoFar()],
+    children: const [
+      BusAlarms(),
+      _InsideNow(),
+      _Actions(),
+      _PickUps(),
+      _SoFar(),
+    ],
   );
 }
 

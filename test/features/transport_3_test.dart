@@ -28,17 +28,22 @@ void main() {
         await tester.tap(find.text('Problem'));
         await settle(tester, 600);
         expect(find.text('Marked as a problem'), _once);
-        await tester.tap(find.text('It is fine after all'));
+        await tester.tap(find.text('Fine after all'));
         await settle(tester, 600);
         for (final item in TransportStore.checklist) {
           if (item == 'Lights and indicators') continue;
           final point = find.bySemanticsLabel('$item: not checked');
           await tester.tap(point);
-          await settle(tester, 300);
+          await settle(tester, 700);
+          await tester.tap(find.text('Fine'));
+          await settle(tester, 700);
+          expect(find.bySemanticsLabel('$item: fine'), _once);
           if (item != 'Tyres and wheels') continue;
-          // Tapping again marks a problem.
+          // Tapping it again brings it back to be changed.
           await tester.tap(find.bySemanticsLabel('$item: fine'));
-          await settle(tester, 300);
+          await settle(tester, 700);
+          await tester.tap(find.text('Problem'));
+          await settle(tester, 700);
           expect(find.bySemanticsLabel('$item: problem'), _once);
         }
         await settle(tester, 600);

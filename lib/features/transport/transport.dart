@@ -7,6 +7,7 @@ import 'riders/riders_page.dart';
 import 'trip/trip_page.dart';
 
 export 'driver_today.dart' show DriverToday;
+export 'office/alarm_banner.dart' show BusAlarms;
 
 /// Pages for this part of the app.
 final transportPages = <Feature, PageBuilder>{

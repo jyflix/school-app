@@ -133,6 +133,16 @@ class School {
       loans: lending.loans,
       reservations: lending.reservations,
     );
+    final frontDesk = FrontDeskStore(
+      clock,
+      directory: directory,
+      inbox: inbox,
+      attendance: attendance,
+      visitors: desk.visitors,
+      passes: desk.passes,
+      visits: desk.visits,
+      tickets: desk.tickets,
+    );
     final buses = demoTransport(now, students);
     final lunch = demoCanteen(now, students);
     final meetings = demoFamily(now, students, staff);
@@ -162,16 +172,7 @@ class School {
         timetable: timetable,
         requests: away.requests,
       ),
-      frontDesk: FrontDeskStore(
-        clock,
-        directory: directory,
-        inbox: inbox,
-        attendance: attendance,
-        visitors: desk.visitors,
-        passes: desk.passes,
-        visits: desk.visits,
-        tickets: desk.tickets,
-      ),
+      frontDesk: frontDesk,
       family: FamilyStore(
         clock,
         directory: directory,
@@ -199,6 +200,8 @@ class School {
         clock,
         directory: directory,
         inbox: inbox,
+        attendance: attendance,
+        frontDesk: frontDesk,
         routes: demoRoutes,
         trips: buses.trips,
         checks: buses.checks,

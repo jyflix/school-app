@@ -8,13 +8,18 @@ import '../../../data/data.dart';
 import '../shared/words.dart';
 
 /// Who uses a stop, and how each of them stands on this run.
-Future<void> showStopRiders(BuildContext context, Trip trip, BusStop stop) =>
-    showSheet<void>(
-      context,
-      title: stop.name,
-      message: '${trip.run.title}, ${context.fmt.minute(dueAt(trip, stop))}',
-      builder: (_) => _StopRiders(trip, stop),
-    );
+Future<void> showStopRiders(
+  BuildContext context,
+  Trip trip,
+  BusStop stop,
+) => showSheet<void>(
+  context,
+  title: stop.name,
+  message:
+      '${trip.run.title}, '
+      '${context.fmt.minute(context.read<TransportStore>().timeAt(trip, stop))}',
+  builder: (_) => _StopRiders(trip, stop),
+);
 
 class _StopRiders extends StatelessWidget {
   const _StopRiders(this.shown, this.stop);
@@ -33,7 +38,7 @@ class _StopRiders extends StatelessWidget {
         for (final s in transport.riders(trip.routeId, stopId: stop.id))
           PersonTile(
             s,
-            trailing: _standing(context, trip, s),
+            trailing: _standing(transport, trip, s),
             onTap: () {
               final navigator = Navigator.of(context);
               final page = navigator.context;
@@ -45,7 +50,7 @@ class _StopRiders extends StatelessWidget {
     );
   }
 
-  Widget? _standing(BuildContext context, Trip trip, Student rider) {
+  Widget? _standing(TransportStore transport, Trip trip, Student rider) {
     if (trip.dropped.contains(rider.id)) {
       return Tag(
         trip.run == TripRun.morning ? 'At school' : 'Got off',
@@ -56,7 +61,7 @@ class _StopRiders extends StatelessWidget {
     if (trip.boarded.contains(rider.id)) {
       return const Tag('On the bus', tone: Tone.live);
     }
-    return switch (whyAway(context, trip, rider)) {
+    return switch (transport.whyAway(trip, rider)) {
       final why? => Tag(why),
       null => null,
     };

@@ -12,7 +12,6 @@ import '../map/bus_tracker.dart';
 import '../shared/full_tag.dart';
 import '../shared/route_colors.dart';
 import '../shared/words.dart';
-import '../trip/stop_work.dart';
 import 'alarm_banner.dart';
 import 'route_strip.dart';
 
@@ -22,6 +21,7 @@ class RoutesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    watchAway(context);
     final transport = context.watch<TransportStore>();
     final now = context.watch<SchoolClock>().now;
     final trips = [
@@ -94,7 +94,7 @@ class _Headline extends StatelessWidget {
       for (final t in trips)
         if (t.state == TripState.running) t,
     ];
-    final aboard = [for (final t in live) ...onBoard(transport, t)].length;
+    final aboard = [for (final t in live) ...transport.onBoard(t)].length;
     final waiting = [
       for (final t in trips)
         if (t.state == TripState.waiting) t,
@@ -111,7 +111,7 @@ class _Headline extends StatelessWidget {
         : (
             _nextLeaves(context, transport, waiting),
             '${_runs(waiting)} ${fmt.dayInline(waiting.first.date)}. '
-                '${Fmt.count(_expected(context, transport, waiting), 'rider')}'
+                '${Fmt.count(_expected(transport, waiting), 'rider')}'
                 ' on ${Fmt.count(waiting.length, 'bus', 'buses')}.',
           );
     return Column(
@@ -149,24 +149,23 @@ class _Headline extends StatelessWidget {
     TransportStore transport,
     List<Trip> waiting,
   ) {
+    final ahead = [
+      for (final t in waiting)
+        if (!lateLeaving(transport, t)) t,
+    ];
     final first = [
-      for (final t in waiting) dueAt(t, transport.stopsFor(t).first),
+      for (final t in ahead.isEmpty ? waiting : ahead)
+        transport.timeAt(t, transport.stopsFor(t).first),
     ].reduce(math.min);
-    return 'Next bus at ${context.fmt.minute(first)}';
+    return '${ahead.isEmpty ? 'Bus due out' : 'Next bus'} at '
+        '${context.fmt.minute(first)}';
   }
 
   static String _runs(List<Trip> waiting) =>
       waiting.first.run == TripRun.morning ? 'Morning runs' : 'Afternoon runs';
 
-  static int _expected(
-    BuildContext context,
-    TransportStore transport,
-    List<Trip> trips,
-  ) => [
-    for (final t in trips)
-      for (final s in transport.riders(t.routeId))
-        if (!t.skipped.contains(s.id)) s,
-  ].length;
+  static int _expected(TransportStore transport, List<Trip> trips) =>
+      [for (final t in trips) ...transport.expected(t)].length;
 }
 
 /// A route as a line on the departures board.
@@ -193,7 +192,7 @@ class _RouteTile extends StatelessWidget {
     final live = trip.state == TripState.running;
     final riders = transport.riders(route.id).length;
     final seats = live
-        ? '${onBoard(transport, trip).length} of $riders on board'
+        ? '${transport.onBoard(trip).length} of $riders on board'
         : '$riders of ${route.capacity} seats taken';
     final tags = _tags(transport);
     return Pressable(

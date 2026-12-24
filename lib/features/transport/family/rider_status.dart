@@ -58,7 +58,7 @@ class RiderStatus {
         Tone.good,
       );
     }
-    if (whyAway(context, trip, rider) case final reason?) {
+    if (transport.whyAway(trip, rider) case final reason?) {
       return RiderStatus(
         '$is_ not on this bus',
         '$reason.',
@@ -92,11 +92,15 @@ class RiderStatus {
         Tone.plain,
       );
     }
-    final first = fmt.minute(dueAt(trip, transport.currentStop(trip)));
+    final first = fmt.minute(
+      transport.timeAt(trip, transport.currentStop(trip)),
+    );
     return RiderStatus(
       '$who ${self ? 'get' : 'gets'} ${morning ? 'on' : 'off'} at $place',
-      morning
-          ? 'Be at the stop by ${fmt.minute(dueAt(trip, stop!))}.'
+      lateLeaving(transport, trip)
+          ? 'This page changes as soon as the bus leaves.'
+          : morning
+          ? 'Be at the stop by ${fmt.minute(transport.timeAt(trip, stop!))}.'
           : self
           ? 'Be at the bus by $first.'
           : 'This page shows when ${rider.firstName} is on the bus.',
