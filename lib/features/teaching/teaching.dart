@@ -1,25 +1,18 @@
-import 'package:material_ui/material_ui.dart';
-
 import '../../app/nav.dart';
-import '../../app/today_frame.dart';
-import '../../core/core.dart';
+import 'class_page.dart';
+import 'classes_page.dart';
+import 'gradebook_page.dart';
+import 'merits_page.dart';
+import 'register_page.dart';
+import 'student_profile.dart';
 
-class TeacherToday extends StatelessWidget {
-  const TeacherToday({super.key});
+export 'teacher_today.dart';
 
-  @override
-  Widget build(BuildContext context) => TodayFrame(
-    momentAt: (minute) => bellMoment(context, minute),
-    children: const [],
-  );
-}
-
-/// Pages for this part of the app.
+/// Pages in this area.
 final teachingPages = <Feature, PageBuilder>{
-  Feature.classes: (arg) => PageFrame(title: Feature.classes.title),
-  Feature.register: (arg) => PageFrame(title: Feature.register.title),
-  Feature.gradebook: (arg) => PageFrame(title: Feature.gradebook.title),
-  Feature.merits: (arg) => PageFrame(title: Feature.merits.title),
-  Feature.studentProfile: (arg) =>
-      PageFrame(title: Feature.studentProfile.title),
+  Feature.classes: (arg) => arg == null ? const ClassesPage() : ClassPage(arg),
+  Feature.register: (arg) => RegisterPage(classId: arg),
+  Feature.gradebook: (arg) => GradebookPage(paperId: arg),
+  Feature.merits: (arg) => MeritsPage(startWith: arg),
+  Feature.studentProfile: (arg) => StudentProfilePage(studentId: arg),
 };

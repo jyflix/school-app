@@ -1,0 +1,172 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/core.dart';
+import '../../data/data.dart';
+import 'register_board.dart';
+import 'register_list.dart';
+import 'register_room.dart';
+import 'register_sheet.dart';
+
+/// The classroom, edge to edge: the wall with its board, the teacher's desk,
+/// and the class behind it.
+class RegisterStage extends StatelessWidget {
+  const RegisterStage({
+    super.key,
+    required this.sheet,
+    required this.room,
+    required this.takenBy,
+    required this.listed,
+    required this.wave,
+    required this.rippling,
+    required this.onMark,
+    required this.onChoose,
+    required this.onEveryone,
+  });
+
+  final RegisterSheet sheet;
+
+  /// Where the class is, such as `Lab 2`.
+  final String room;
+
+  /// Who took it, in words. Null while the register is open.
+  final String? takenBy;
+
+  /// Rows in place of seats.
+  final bool listed;
+  final Animation<double> wave;
+  final Set<String> rippling;
+  final void Function(Student student, AttendanceMark mark) onMark;
+  final ValueChanged<Student> onChoose;
+  final VoidCallback onEveryone;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.colors;
+    final fmt = context.fmt;
+    final side = PageFrame.margin(context);
+    final taken = sheet.saved;
+    final floor = listed ? p.canvas : p.surface;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: EdgeInsets.fromLTRB(side, 14, side, 9),
+          // The skirting, where the wall meets the floor.
+          decoration: BoxDecoration(
+            color: p.wash,
+            border: Border(
+              bottom: BorderSide(color: p.tint(p.accent, .3), width: 4),
+            ),
+          ),
+          child: RegisterBoard(
+            title: sheet.schoolClass.id,
+            place: '$room, ${fmt.weekday(sheet.date)}',
+            takenAt: taken == null ? null : fmt.time(taken.takenAt),
+            chalk: taken != null
+                ? 'Taken by $takenBy'
+                : listed
+                ? 'Who is late or absent?'
+                : 'Tap for late, again for absent',
+          ),
+        ),
+        AnimatedContainer(
+          duration: context.motion(Motion.base),
+          color: floor,
+          padding: EdgeInsets.fromLTRB(side, 12, side, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Unfold(
+                open: taken == null,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Center(
+                    child: _TeachersDesk(
+                      waiting: sheet.waiting.isNotEmpty,
+                      exceptions: sheet.hasExceptions,
+                      onEveryone: onEveryone,
+                    ),
+                  ),
+                ),
+              ),
+              AnimatedSwitcher(
+                duration: context.motion(Motion.base),
+                child: listed
+                    ? RegisterList(
+                        key: const ValueKey('list'),
+                        sheet: sheet,
+                        onPick: onMark,
+                      )
+                    : RegisterRoom(
+                        key: const ValueKey('room'),
+                        sheet: sheet,
+                        wave: wave,
+                        rippling: rippling,
+                        onTap: (s) => onMark(s, sheet.next(s.id)),
+                        onHold: onChoose,
+                      ),
+              ),
+              if (!listed) ...[
+                const SizedBox(height: 4),
+                Text(
+                  taken == null
+                      ? 'Hold a seat to choose its mark.'
+                      : 'Tap a seat to correct it, or hold it to choose.',
+                  textAlign: TextAlign.center,
+                  style: context.type.small,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The teacher's desk at the front: one button that ticks everyone, then word
+/// that the room is done.
+class _TeachersDesk extends StatelessWidget {
+  const _TeachersDesk({
+    required this.waiting,
+    required this.exceptions,
+    required this.onEveryone,
+  });
+
+  /// Whether anyone is still to be ticked.
+  final bool waiting;
+  final bool exceptions;
+  final VoidCallback onEveryone;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 54),
+    child: AnimatedSwitcher(
+      duration: context.motion(Motion.base),
+      // One leaves before the other arrives, so their words never overlap.
+      switchInCurve: const Interval(.5, 1),
+      switchOutCurve: const Interval(.5, 1),
+      child: waiting
+          ? AppButton(
+              exceptions ? 'Everyone else is here' : 'Everyone is here',
+              key: ValueKey(exceptions),
+              icon: Symbols.done_all_rounded,
+              onPressed: onEveryone,
+            )
+          : Row(
+              key: const ValueKey('done'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const DrawnTick(size: 24),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Everyone is marked',
+                    style: context.type.heading,
+                  ),
+                ),
+              ],
+            ),
+    ),
+  );
+}
