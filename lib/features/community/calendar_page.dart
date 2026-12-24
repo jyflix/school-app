@@ -231,10 +231,15 @@ class _DayEntry extends StatelessWidget {
                                 '${e.place}',
                       style: context.type.small,
                     ),
+                    if (e.going && context.largeText)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: _Going(),
+                      ),
                   ],
                 ),
               ),
-              if (e.going) const _Going(),
+              if (e.going && !context.largeText) const _Going(),
             ],
           ),
         ),
@@ -243,7 +248,7 @@ class _DayEntry extends StatelessWidget {
   }
 }
 
-class _Going extends StatelessWidget {
+class _Going extends StatelessWidget implements Roomy {
   const _Going();
 
   @override

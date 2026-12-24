@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/community/new_event_page.dart';
 import 'package:school_app/features/community/new_notice_page.dart';
 
 import '../support/harness.dart';
@@ -74,6 +75,21 @@ void main() {
         expect(find.text('Are you coming?'), findsOneWidget);
       });
     }
+  });
+
+  testWidgets('a new event late in the day does not start in the past', (
+    tester,
+  ) async {
+    useScreen(tester, Screens.phone);
+    await pumpPage(
+      tester,
+      demoSchool(DateTime(2026, 3, 17, 15, 20)),
+      const NewEventPage(),
+      role: Role.teacher,
+    );
+    await settle(tester);
+    expect(find.text('4:00 pm'), findsOneWidget);
+    expect(find.text('5:00 pm'), findsOneWidget);
   });
 
   group('who something is for', () {

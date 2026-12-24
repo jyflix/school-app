@@ -89,6 +89,16 @@ void main() {
     });
   });
 
+  test('a reader hears when the desk reserves for them, and the librarian does '
+      'not', () {
+    AppAlert first(String person) => s.inbox.forPerson(person).first;
+    final before = first(Cast.duarte);
+    final title = library.book(lone().bookId).title;
+    library.reserve(lone().bookId, Cast.maya, by: Cast.duarte);
+    expect(first(Cast.maya).title, '$title is reserved for you');
+    expect(first(Cast.duarte), before);
+  });
+
   test('a reader hears when the desk stops keeping a book for them', () {
     final before = lone();
     library
