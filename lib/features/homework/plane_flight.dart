@@ -31,7 +31,7 @@ class PlaneFlight extends StatelessWidget {
   /// the button.
   final Rect window;
 
-  static const duration = Duration(milliseconds: 1950);
+  static const duration = Duration(milliseconds: 1800);
 
   /// When it takes off, and the screen behind may show that the work is in.
   static const launchesAt = .66;

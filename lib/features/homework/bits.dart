@@ -35,6 +35,7 @@ Student? studentFor(BuildContext context, Homework homework) {
   final directory = context.watch<DirectoryStore>();
   final focus = session.focusStudent;
   if (focus.classId == homework.classId) return focus;
+  if (session.role != Role.parent) return null;
   return directory
       .childrenOf(session.me.id)
       .where((c) => c.classId == homework.classId)
@@ -193,7 +194,7 @@ class TaskFacts extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  late || due.isBefore(fmt.now)
+                  due.isBefore(fmt.now)
                       ? 'Was due ${fmt.dayInline(due)}, ${fmt.time(due)}'
                       : 'Due ${fmt.dayInline(due)}, ${fmt.time(due)}',
                   style: type.heading.copyWith(color: late ? p.badText : null),
