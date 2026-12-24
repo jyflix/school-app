@@ -29,6 +29,14 @@ void main() {
     Finder taught(int percent) =>
         find.byWidgetPredicate((w) => w is Odometer && w.text == '$percent');
 
+    /// The first topic of 8B's course that has not been taught.
+    String next(School s, String subject) {
+      final unit = s.learning
+          .unitsFor('8B', subject)
+          .firstWhere((u) => u.doneTopics < u.topics.length);
+      return unit.topics[unit.doneTopics];
+    }
+
     List<LaidStop> stops(double width, {double unfolded = 0}) => [
       for (var i = 0; i < 5; i++)
         (
@@ -75,13 +83,16 @@ void main() {
       final s = demoSchool();
       await pumpPage(tester, s, learningPages[Feature.syllabus]!(null));
       await settle(tester);
+      int share(String subject) =>
+          (s.learning.syllabusProgress('8B', subject) * 100).round();
       expect(find.text('Maths is on'), findsOneWidget);
-      expect(taught(62), findsOneWidget);
-      expect(find.text('Next: Linear equations'), findsOneWidget);
+      expect(taught(share('math')), findsOneWidget);
+      expect(find.text('Next: ${next(s, 'math')}'), findsOneWidget);
 
       await tapText(tester, 'Science', 2200);
       expect(find.text('Science is on'), findsOneWidget);
-      expect(find.text('Next: Pressure'), findsOneWidget);
+      expect(taught(share('science')), findsOneWidget);
+      expect(find.text('Next: ${next(s, 'science')}'), findsOneWidget);
 
       // Units unfold by tapping, and a student cannot tick anything.
       double tall() =>
@@ -91,7 +102,7 @@ void main() {
       expect(tall(), greaterThan(folded + 100));
       final topic = s.learning.unitsFor('8B', 'science')[2].topics.first;
       await tapText(tester, topic, 400);
-      expect(s.learning.syllabusProgress('8B', 'science'), closeTo(.46, .01));
+      expect(s.learning.unitsFor('8B', 'science')[2].doneTopics, 0);
     });
 
     testWidgets('a parent follows each child', (tester) async {
@@ -118,6 +129,13 @@ void main() {
     testWidgets('a teacher ticks topics and the road moves on', (tester) async {
       useScreen(tester, Screens.phone);
       final s = demoSchool();
+      final units = s.learning.unitsFor('8B', 'science');
+      s.learning
+        ..setTopicsDone(units[0].id, units[0].topics.length)
+        ..setTopicsDone(units[1].id, units[1].topics.length - 1)
+        ..setTopicsDone(units[2].id, 0);
+      int share() =>
+          (s.learning.syllabusProgress('8B', 'science') * 100).round();
       await pumpPage(
         tester,
         s,
@@ -127,7 +145,7 @@ void main() {
       await settle(tester);
       await tapText(tester, 'Grade 8B', 2200);
       expect(find.text('Grade 8B is on'), findsOneWidget);
-      expect(taught(46), findsOneWidget);
+      expect(taught(share()), findsOneWidget);
 
       // The last topic of a unit, with the big button.
       await tester.tap(find.text('Mark “Pressure” as taught'));
@@ -142,7 +160,7 @@ void main() {
       expect(unit('Particles').status, UnitStatus.done);
       expect(find.text('Grade 8B starts next on'), findsOneWidget);
       expect(find.text('Electricity'), findsNWidgets(2));
-      expect(taught(54), findsOneWidget);
+      expect(taught(share()), findsOneWidget);
 
       // Units are taught in order.
       await tapText(tester, 'Forces and motion');
@@ -209,6 +227,14 @@ void main() {
       expect(timer.share, 1);
     });
 
+    test('the sun only ever sinks, and sets exactly on time', () {
+      expect(sunAt(0), .5);
+      expect(sunAt(1), 1);
+      for (var i = 0; i < 100; i++) {
+        expect(sunAt((i + 1) / 100), greaterThan(sunAt(i / 100)));
+      }
+    });
+
     Future<(School, void Function(Duration))> open(
       WidgetTester tester, {
       bool calm = false,
@@ -248,7 +274,7 @@ void main() {
         advance(const Duration(minutes: 6));
         await settle(tester, 300);
         expect(find.text('09:00'), findsOneWidget);
-        expect(sun(tester), closeTo(.7, .001));
+        expect(sun(tester), closeTo(sunAt(6 / 15), .001));
 
         // The app was away for longer than was left.
         advance(const Duration(minutes: 30));

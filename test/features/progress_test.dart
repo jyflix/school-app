@@ -168,7 +168,9 @@ void main() {
         Role.parent,
       );
       expect(school.session.focusStudent.id, Cast.leo);
-      expect(find.text('2 of 12 earned'), findsOneWidget);
+      final badges = school.recognition.badgesFor(Cast.leo);
+      final earned = badges.where((b) => b.earned).length;
+      expect(find.text('$earned of ${badges.length} earned'), findsOneWidget);
     });
 
     testWidgets('nobody sees a student who is not theirs', (tester) async {

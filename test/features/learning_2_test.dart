@@ -57,10 +57,12 @@ void main() {
       await tapText(tester, 'Next');
     }
     await tapText(tester, 'Oxygen');
-    expect(s.learning.attemptsFor(quiz.id), isEmpty);
+    expect(s.learning.bestAttempt(quiz.id, Cast.maya), isNull);
     await tapText(tester, 'See how you did', 3500);
 
-    final saved = s.learning.attemptsFor(quiz.id).single;
+    final saved = s.learning
+        .attemptsFor(quiz.id)
+        .singleWhere((a) => a.studentId == Cast.maya);
     final oxygen = quiz.questions[1].options.indexOf('Oxygen');
     expect(saved.studentId, Cast.maya);
     expect(saved.answers, [1, oxygen, -1, 1, 0, 1]);
@@ -106,7 +108,7 @@ void main() {
     await settle(tester, 900);
     await tapText(tester, 'Leave');
     expect(find.text('Not tried yet'), findsOneWidget);
-    expect(s.learning.attemptsFor('qz-cells'), isEmpty);
+    expect(s.learning.bestAttempt('qz-cells', Cast.maya), isNull);
   });
 
   testWidgets('without motion the countdown still counts and still ends', (
@@ -161,7 +163,10 @@ void main() {
     await settle(tester, 2500);
     expect(find.text('Your best is still 6.'), findsOneWidget);
     expect(tester.widget<Confetti>(find.byType(Confetti)).burst, 0);
-    expect(s.learning.attemptsFor(quiz.id), hasLength(2));
+    expect(
+      s.learning.attemptsFor(quiz.id).where((a) => a.studentId == Cast.maya),
+      hasLength(2),
+    );
     expect(s.learning.bestAttempt(quiz.id, Cast.maya)!.correct, 6);
   });
 
@@ -189,14 +194,25 @@ void main() {
     final s = demoSchool()..session.signInAs(Cast.costa);
     await pumpPage(tester, s, learningPages[Feature.quizzes]!(null));
     await settle(tester);
-    expect(find.text('3.8'), findsOneWidget);
-    expect(find.text('Everyone has tried it'), findsOneWidget);
+    final rivers = s.learning.attemptsFor('qz-rivers');
+    final average = rivers.fold(0, (sum, a) => sum + a.correct) / rivers.length;
+    expect(find.text(average.toStringAsFixed(1)), findsOneWidget);
+    expect(find.text('${rivers.length} of 20 have tried it'), findsOneWidget);
     await shot(tester, 'light-teacher-quizzes-costa');
 
     await tapText(tester, 'Rivers, source to sea', 2200);
     expect(find.text('of 5 on average'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
-    expect(find.text('15 of 20 got it right'), findsOneWidget);
+    final questions = s.learning.quiz('qz-rivers').questions;
+    final right = [
+      for (final (i, q) in questions.indexed)
+        rivers.where((a) => a.answers[i] == q.answer).length,
+    ];
+    final fewest = right.reduce((a, b) => a < b ? a : b);
+    expect(
+      find.text('$fewest of ${rivers.length} got it right'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -208,13 +224,14 @@ void main() {
     await tapText(tester, 'Try it yourself');
     expect(find.byType(QuizRun), findsOneWidget);
     final quiz = s.learning.quiz('qz-cells');
+    final before = s.learning.attemptsFor(quiz.id);
     for (final (i, q) in quiz.questions.indexed) {
       await tapText(tester, q.options[q.answer], 600);
       await tapText(tester, i == 5 ? 'See how you did' : 'Next', 600);
     }
     await settle(tester);
     expect(find.text('of 6 right'), findsOneWidget);
-    expect(s.learning.attemptsFor(quiz.id), isEmpty);
+    expect(s.learning.attemptsFor(quiz.id), before);
   });
 
   testWidgets('a teacher writes a quiz and the class sees it', (tester) async {

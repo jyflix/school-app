@@ -27,11 +27,36 @@ Future<void> _frames(WidgetTester tester, String name, List<int> at) async {
   }
 }
 
-/// The free slot of a teacher at a time on the parents' evening.
+/// The slot of a teacher at a time on the parents' evening.
 MeetingSlot _slot(School school, String teacher, int hour, int minute) => school
     .family
     .slots(teacherId: teacher)
     .firstWhere((s) => s.startsAt == DateTime(2026, 3, 24, hour, minute));
+
+/// Times a teacher still has, leaving out 4:20 when the parent is busy.
+List<MeetingSlot> _free(School school, String teacher) => [
+  for (final s in school.family.slots(teacherId: teacher))
+    if (!s.isBooked && s.startsAt != DateTime(2026, 3, 24, 16, 20)) s,
+];
+
+String _time(MeetingSlot slot) =>
+    '${slot.startsAt.hour - 12}:'
+    '${slot.startsAt.minute.toString().padLeft(2, '0')} pm';
+
+/// What a teacher's own sheet says about itself.
+Finder _tally(
+  School school,
+  String teacher, {
+  int moreBooked = 0,
+  int off = 0,
+}) {
+  final slots = school.family.slots(teacherId: teacher);
+  final booked = slots.where((s) => s.isBooked).length;
+  return find.text(
+    '${booked + moreBooked} families booked, '
+    '${slots.length - booked - moreBooked - off} times free',
+  );
+}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -95,16 +120,18 @@ void main() {
         role: Role.parent,
       );
       await settle(tester);
+      final [wanted, ..., spare] = _free(school, Cast.okafor);
+      final time = _time(wanted);
       await _tap(tester, find.text('Mr Okafor'));
-      await _tap(tester, find.text('4:10 pm'));
-      expect(find.text('Book 4:10 pm'), findsOneWidget);
+      await _tap(tester, find.text(time).last);
+      expect(find.text('Book $time'), findsOneWidget);
 
       final other = school.directory.guardians.firstWhere(
         (g) => g.id != Cast.anita && g.childIds.isNotEmpty,
       );
       expect(
         school.family.book(
-          _slot(school, Cast.okafor, 16, 10).id,
+          wanted.id,
           guardianId: other.id,
           studentId: other.childIds.first,
         ),
@@ -112,17 +139,17 @@ void main() {
       );
       await settle(tester, 700);
       expect(
-        find.text('Someone just took 4:10 pm. Pick another time.'),
+        find.text('Someone just took $time. Pick another time.'),
         findsOneWidget,
       );
-      expect(find.text('Book 4:10 pm'), findsNothing);
+      expect(find.text('Book $time'), findsNothing);
       expect(school.family.slots(guardianId: Cast.anita), hasLength(1));
       await shot(tester, 'meet-taken');
 
       // Another time still works.
-      await _tap(tester, find.text('5:50 pm'));
+      await _tap(tester, find.text(_time(spare)).last);
       expect(find.textContaining('Someone just took'), findsNothing);
-      await _tap(tester, find.text('Book 5:50 pm'), wait: 1800);
+      await _tap(tester, find.text('Book ${_time(spare)}'), wait: 1800);
       expect(school.family.slots(guardianId: Cast.anita), hasLength(2));
     });
 
@@ -138,8 +165,11 @@ void main() {
         role: Role.parent,
       );
       await settle(tester);
-      await _tap(tester, find.text('Ms Solberg'));
-      // Ms Diallo has this parent at 4:20.
+      // Ms Diallo has this parent at 4:20, and this teacher is free then.
+      final teacher = [
+        for (final t in school.timetable.teachersOf('8B')) t.teacherId,
+      ].firstWhere((id) => !_slot(school, id, 16, 20).isBooked);
+      await _tap(tester, find.text(school.directory.nameOf(teacher)).first);
       final clash = find.text('4:20 pm').last;
       expect(
         tester.widget<Text>(clash).style!.decoration,
@@ -222,13 +252,16 @@ void main() {
         role: Role.teacher,
       );
       await settle(tester);
-      expect(find.text('9 families booked, 3 times free'), findsOneWidget);
-      await _tap(tester, roundButton('Take 4:10 pm off the sheet'));
-      expect(find.text('9 families booked, 2 times free'), findsOneWidget);
+      final before = _tally(school, Cast.okafor);
+      final after = _tally(school, Cast.okafor, off: 1);
+      expect(before, findsOneWidget);
+      final time = _time(_free(school, Cast.okafor).first);
+      await _tap(tester, roundButton('Take $time off the sheet'));
+      expect(after, findsOneWidget);
       expect(school.family.slots(teacherId: Cast.okafor), hasLength(11));
       await _tap(tester, find.text('Undo'));
       expect(school.family.slots(teacherId: Cast.okafor), hasLength(12));
-      expect(find.text('9 families booked, 3 times free'), findsOneWidget);
+      expect(before, findsOneWidget);
     });
 
     testWidgets('cancelling a booking can send the reason in chat', (
@@ -247,7 +280,8 @@ void main() {
           .slots(teacherId: Cast.okafor)
           .firstWhere((s) => s.isBooked);
       final parent = slot.guardianId!;
-      await _tap(tester, find.text(school.directory.nameOf(parent)));
+      final after = _tally(school, Cast.okafor, moreBooked: -1);
+      await _tap(tester, find.text(school.directory.nameOf(parent)).first);
       await shot(tester, 'meeting-sheet');
       await _tap(tester, find.text('Cancel this meeting'));
       await _tap(tester, find.text('I am away that day.'));
@@ -263,7 +297,7 @@ void main() {
       );
       final thread = school.chat.openWith(Cast.okafor, parent);
       expect(thread.messages.last.text, contains('I am away that day.'));
-      expect(find.text('8 families booked, 4 times free'), findsOneWidget);
+      expect(after, findsOneWidget);
     });
 
     testWidgets('offering times refuses an end before the start', (

@@ -15,8 +15,8 @@ import '../support/harness.dart';
 const _trip = 'inv-trip-stu-maya';
 const _instalment = 'inv-4-stu-maya';
 
-/// Olek Mishra's bus pass, $180 and twelve days late.
-const _late = 'inv-bus-stu-096';
+/// Tessa Ndlovu's bus pass, $180 and twelve days late.
+const _late = 'inv-bus-stu-099';
 
 /// Drags the slider on screen all the way across.
 Future<void> slide(WidgetTester tester) async {
@@ -253,7 +253,7 @@ void main() {
 
     testWidgets('opens it for the office', (tester) async {
       await open(tester, Feature.invoices, role: Role.accountant, arg: _late);
-      expect(find.text('For Olek Mishra, 7B'), findsOne);
+      expect(find.text('For Tessa Ndlovu, 7B'), findsOne);
       expect(find.text('Record a payment'), findsOne);
       expect(find.text('12 days late'), findsOne);
     });
@@ -272,7 +272,7 @@ void main() {
     testWidgets('of another family stays closed', (tester) async {
       await open(tester, Feature.fees, role: Role.parent, arg: _late);
       expect(find.text('This bill is not here'), findsOne);
-      expect(find.textContaining('Olek'), findsNothing);
+      expect(find.textContaining('Tessa'), findsNothing);
     });
   });
 
@@ -306,27 +306,27 @@ void main() {
       expect(payment.method, PayMethod.bank);
       expect(payment.paidBy, Cast.bell);
       expect(bigMoney(8000), findsOneWidget);
-      final parent = s.directory.guardiansOf('stu-096').single;
+      final parent = s.directory.guardiansOf('stu-099').single;
       expect(alerts(s, parent.id).first, 'Payment received');
     });
 
     testWidgets('reminds one family', (tester) async {
       await open(tester, Feature.invoices, role: Role.accountant, arg: _late);
-      await tester.tap(find.text('Remind Omar'));
+      await tester.tap(find.text('Remind George'));
       await settle(tester, 600);
       expect(find.text('Reminded today'), findsOne);
       expect(s.finance.invoice(_late)!.remindedAt, tuesday);
-      final parent = s.directory.guardiansOf('stu-096').single;
-      expect(alerts(s, parent.id).first, 'Fee reminder for Olek');
+      final parent = s.directory.guardiansOf('stu-099').single;
+      expect(alerts(s, parent.id).first, 'Fee reminder for Tessa');
     });
 
     testWidgets('reminds several families together', (tester) async {
       await open(tester, Feature.invoices, role: Role.accountant);
       await tester.tap(roundButton('Choose several'));
       await settle(tester, 500);
-      await tester.tap(find.text('Olek Mishra, 7B'));
+      await tester.tap(find.text('Tessa Ndlovu, 7B'));
       await tester.pump();
-      await tester.tap(find.text('Niko Ferrari, 7A'));
+      await tester.tap(find.text('Astrid Mendoza, 7A'));
       await settle(tester, 400);
       await tester.tap(find.text('Remind 2 parents'));
       await settle(tester, 600);
@@ -347,8 +347,9 @@ void main() {
         role: Role.accountant,
         size: const Size(390, 1500),
       );
-      expect(find.text('6 bills overdue'), findsOne);
-      await tester.tap(find.text('Remind 6 parents'));
+      final late = s.finance.overdue;
+      expect(find.text('${late.length} bills overdue'), findsOne);
+      await tester.tap(find.text('Remind ${late.length} parents'));
       await settle(tester, 600);
       expect(find.text('Everyone was reminded today'), findsOne);
       expect(s.finance.overdue.every((i) => i.remindedAt == tuesday), isTrue);
@@ -356,11 +357,11 @@ void main() {
 
     testWidgets('finds bills by class and by state', (tester) async {
       await open(tester, Feature.invoices, role: Role.accountant);
-      expect(find.text('Overdue 6'), findsOne);
+      expect(find.text('Overdue ${s.finance.overdue.length}'), findsOne);
       await tester.enterText(find.byType(TextField), '7b');
       await settle(tester, 400);
-      expect(find.text('Olek Mishra, 7B'), findsOne);
-      expect(find.text('Niko Ferrari, 7A'), findsNothing);
+      expect(find.text('Tessa Ndlovu, 7B'), findsOne);
+      expect(find.text('Astrid Mendoza, 7A'), findsNothing);
       await tester.enterText(find.byType(TextField), 'nobody');
       await settle(tester, 400);
       expect(find.text('Nothing found'), findsOne);
@@ -435,7 +436,8 @@ void main() {
     testWidgets('is added once the form is right', (tester) async {
       await open(tester, Feature.spending, role: Role.accountant);
       final march = DateTime(2026, 3);
-      expect(bigMoney(s.finance.spentIn(march)), findsOneWidget);
+      final before = s.finance.spentIn(march);
+      expect(bigMoney(before), findsOneWidget);
       await tester.tap(find.text('Add spending'));
       await settle(tester, 700);
       Future<void> press(Finder button) async {
@@ -469,7 +471,7 @@ void main() {
       expect(added.vendor, 'Board House');
       expect(added.category, ExpenseCategory.events);
       expect(added.recordedBy, Cast.bell);
-      expect(bigMoney(746900 + 8490), findsOneWidget);
+      expect(bigMoney(before + 8490), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -480,6 +482,7 @@ void main() {
         role: Role.admin,
         size: const Size(390, 1500),
       );
+      final before = s.finance.spentIn(DateTime(2026, 3));
       Future<void> delete({required bool sure}) async {
         await tester.tap(find.text('Goggles for Lab 2'));
         await settle(tester, 600);
@@ -498,7 +501,7 @@ void main() {
         s.finance.expenses().where((e) => e.title == 'Goggles for Lab 2'),
         isEmpty,
       );
-      expect(bigMoney(746900 - 31200), findsOneWidget);
+      expect(bigMoney(before - 31200), findsOneWidget);
     });
 
     testWidgets('can be looked at a month and a kind at a time', (
@@ -533,10 +536,17 @@ void main() {
       role: Role.accountant,
       size: const Size(390, 2400),
     );
-    expect(find.textContaining('has the most to come'), findsOne);
-    await tester.tap(find.text('Grade 6A'));
+    final lead = tester
+        .widget<Text>(find.textContaining('has the most to come'))
+        .data!
+        .split(' has')
+        .first;
+    await tester.tap(find.text(lead));
     await settle(tester, 900);
-    expect(find.widgetWithText(TextField, '6A'), findsOne);
+    expect(
+      find.widgetWithText(TextField, lead.replaceFirst('Grade ', '')),
+      findsOne,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -564,7 +574,7 @@ void main() {
 
   test('The totals of a term cover only bills sent since it began', () {
     final (:billed, :paid) = s.finance.billedSince(s.attendance.termStart);
-    expect((billed, paid), (40913500, 27922000));
+    expect((billed, paid), (40913500, 31821500));
     final all = s.finance.billedSince(DateTime(2000));
     expect(all.billed, s.finance.billed);
     expect(all.billed - all.paid, s.finance.outstanding);

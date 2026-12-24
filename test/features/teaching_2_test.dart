@@ -83,6 +83,15 @@ void main() {
 
     test('a correction tells only the families whose mark changed', () {
       final s = demoSchool();
+      s.attendance.correct(
+        classId: '8B',
+        date: monday,
+        marks: {
+          ...s.attendance.register('8B', monday)!.marks,
+          kofi: AttendanceMark.late,
+        },
+        by: Cast.okafor,
+      );
       final saved = s.attendance.register('8B', monday)!;
       final late = [
         for (final e in saved.marks.entries)

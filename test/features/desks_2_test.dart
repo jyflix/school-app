@@ -45,6 +45,13 @@ Finder _inRow(String title, String button) => find.descendant(
   matching: find.text(button),
 );
 
+/// A book with every copy out and nobody waiting for it.
+Book _allOut(School s) => s.library.books.firstWhere(
+  (b) =>
+      s.library.available(b.id) == 0 &&
+      s.library.reservations.every((r) => r.bookId != b.id),
+);
+
 AppButton _button(WidgetTester tester, String label) =>
     tester.widget(find.widgetWithText(AppButton, label));
 
@@ -225,23 +232,21 @@ void main() {
 
     testWidgets('reserves, waits, and collects', (tester) async {
       final s = demoSchool();
-      final jungle = s.library.openLoans
-          .where((l) => l.bookId == 'bk-jungle')
-          .toList();
-      expect(s.library.available('bk-jungle'), 0);
+      final book = _allOut(s);
+      final loan = s.library.openLoans.firstWhere((l) => l.bookId == book.id);
 
       await _as(
         tester,
         s,
         Role.student,
-        appPages.build(Feature.library, 'bk-jungle'),
+        appPages.build(Feature.library, book.id),
       );
       await _tap(tester, find.text('Reserve'));
       expect(find.text('You are 1st in line'), findsOneWidget);
-      expect(s.library.reservationOf('bk-jungle', Cast.maya)!.ready, isFalse);
+      expect(s.library.reservationOf(book.id, Cast.maya)!.ready, isFalse);
 
       // A copy comes back, and is kept for her.
-      s.library.returnBook(jungle.first.id);
+      s.library.returnBook(loan.id);
       await _as(tester, s, Role.student, appPages.build(Feature.reservations));
       expect(find.text('Collect it from the library desk.'), findsOneWidget);
       await shot(tester, 'reservations-ready');
@@ -252,17 +257,17 @@ void main() {
         Role.librarian,
         appPages.build(Feature.reservations),
       );
-      await _tap(tester, _inRow('The Jungle Book', 'Hand over'));
+      await _tap(tester, _inRow(book.title, 'Hand over'));
       await _tap(tester, find.text('Lend until 31 Mar'), 2200);
       expect(find.widgetWithText(Stamp, '31 MAR'), findsOneWidget);
       await shot(tester, 'hand-over');
-      expect(s.library.reservationOf('bk-jungle', Cast.maya), isNull);
+      expect(s.library.reservationOf(book.id, Cast.maya), isNull);
       expect(
         s.library.loansOf(Cast.maya).where((l) => l.isOut).map((l) => l.bookId),
-        contains('bk-jungle'),
+        contains(book.id),
       );
       await _tap(tester, find.text('Done'));
-      expect(find.text('The Jungle Book'), findsNothing);
+      expect(find.text(book.title), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -293,10 +298,10 @@ void main() {
 
     testWidgets('sees every state a book can be in', (tester) async {
       final s = demoSchool();
-      for (final (id, words) in const [
+      for (final (id, words) in [
         ('bk-secret', 'Due tomorrow'),
         ('bk-hound', 'You are 1st in line'),
-        ('bk-jungle', 'Every copy is out'),
+        (_allOut(s).id, 'Every copy is out'),
         ('bk-carol', 'On the shelf'),
       ]) {
         await _as(tester, s, Role.student, appPages.build(Feature.library, id));

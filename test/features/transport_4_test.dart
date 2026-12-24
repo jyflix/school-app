@@ -169,7 +169,7 @@ void main() {
       await tester.tap(find.text('Maya Fernandes'));
       await settle(tester);
       expect(find.text('Afternoon run, 3:12 pm'), findsNothing);
-      expect(find.text('Student profile'), findsWidgets);
+      expect(find.text('Grade 8B'), findsWidgets);
     });
 
     testWidgets('deals with a call for help', (tester) async {

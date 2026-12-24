@@ -469,10 +469,14 @@ void main() {
       );
       expect(find.text('Spanish, up 9'), findsOneWidget);
       expect(find.text('${s.recognition.pointsOf(Cast.maya)}'), findsOneWidget);
+      final earned = s.recognition
+          .badgesFor(Cast.maya)
+          .where((b) => b.earned)
+          .length;
       for (final (label, page) in [
         ('Open the report card', Feature.reportCard),
         ('Merit points', Feature.houses),
-        ('5 of 12 badges', Feature.achievements),
+        ('$earned of 12 badges', Feature.achievements),
       ]) {
         await press(tester, find.text(label));
         expect(topPage(tester), page.name, reason: label);

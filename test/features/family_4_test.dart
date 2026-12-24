@@ -278,9 +278,12 @@ void main() {
       await settle(tester);
       await _tap(tester, find.text('Grade 8 museum trip'), wait: 1300);
       expect(find.text('Maya Fernandes'), findsOneWidget);
+      final waiting = school.family
+          .unanswered('form-trip', classId: '8B')
+          .length;
       final before = school.inbox.forPerson(Cast.anita).length;
-      await _tap(tester, find.text('Remind 1 parent'));
-      expect(find.text('Reminded 1 parent just now'), findsOneWidget);
+      await _tap(tester, find.text('Remind $waiting parents'));
+      expect(find.text('Reminded $waiting parents just now'), findsOneWidget);
       final alerts = school.inbox.forPerson(Cast.anita);
       expect(alerts, hasLength(before + 1));
       expect(alerts.first.title, 'Still to sign: Grade 8 museum trip');
@@ -356,10 +359,13 @@ void main() {
   group('FamilyStore', () {
     test('unanswered lists who is still to reply, by class', () {
       final school = demoSchool();
-      expect(school.family.unanswered('form-trip').map((s) => s.id), [
-        Cast.maya,
-      ]);
-      expect(school.family.unanswered('form-trip', classId: '8A'), isEmpty);
+      final waiting = school.family.unanswered('form-trip');
+      expect(waiting.map((s) => s.id), contains(Cast.maya));
+      expect({for (final s in waiting) s.classId}, {'8A', '8B'});
+      expect(
+        school.family.unanswered('form-trip', classId: '8A'),
+        waiting.where((s) => s.classId == '8A'),
+      );
       expect(school.family.unanswered('nothing-here'), isEmpty);
     });
 
@@ -386,7 +392,18 @@ void main() {
         school.directory.studentsIn('5A').length,
       );
       expect(school.family.remind('nothing-here'), 0);
-      expect(school.family.remind('form-photo'), 0);
+
+      // Nobody is left to remind once everyone has answered.
+      for (final s in students) {
+        school.family.sign(
+          form.id,
+          studentId: s.id,
+          signedBy: s.guardianIds.first,
+          agreed: true,
+          signature: const [],
+        );
+      }
+      expect(school.family.remind(form.id), 0);
     });
   });
 }

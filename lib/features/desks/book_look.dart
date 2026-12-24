@@ -48,8 +48,8 @@ class BookLook {
 
   // Of many tried, these two give neighbours on the shelf different cloth and
   // different pictures most often.
-  static const _clothSalt = 'cloth626';
-  static const _printSalt = 'print3135';
+  static const _clothSalt = 'cloth2249';
+  static const _printSalt = 'print3869';
 
   /// Room for the tallest book on a shelf.
   static const shelf = 166.0;
@@ -77,7 +77,7 @@ class BookLook {
     (Color(0xFF1E6B52), Color(0xFFF6E7C1), Color(0xFFE59B3B)), // bottle
     (Color(0xFFA83A2B), Color(0xFFFCE9CF), Color(0xFFF0B25A)), // brick
     (Color(0xFF24407A), Color(0xFFF4DFA6), Color(0xFF7FB0E8)), // navy
-    (Color(0xFFC98A22), Color(0xFF2B1D0C), Color(0xFF8E2F20)), // ochre
+    (Color(0xFFC98A22), Color(0xFF241606), Color(0xFF8E2F20)), // ochre
     (Color(0xFF6A2E5E), Color(0xFFF7D6DF), Color(0xFFE59B3B)), // plum
     (Color(0xFF156F75), Color(0xFFE9F6EE), Color(0xFFF2A65A)), // teal
     (Color(0xFF2C6FAE), Color(0xFFFFF6E0), Color(0xFF14304F)), // sky

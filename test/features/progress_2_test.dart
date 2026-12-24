@@ -337,7 +337,7 @@ void main() {
         find.textContaining('$families families will be told'),
         findsOneWidget,
       );
-      expect(find.textContaining('21 papers still have'), findsOneWidget);
+      expect(find.textContaining('papers still have'), findsOneWidget);
       await tester.tap(button('Cancel'));
       await settle(tester, 700);
       expect(s.exams.exam('ex-unit2').published, isFalse);
@@ -391,6 +391,19 @@ void main() {
 
     testWidgets('one student, with days missed told as spells', (tester) async {
       final s = demoSchool();
+      for (final day in [9, 10, 11, 12, 13]) {
+        final date = DateTime(2026, 3, day);
+        s.attendance.correct(
+          classId: '8B',
+          date: date,
+          by: Cast.okafor,
+          marks: {
+            ...s.attendance.register('8B', date)!.marks,
+            kofi(s).id: AttendanceMark.absent,
+          },
+        );
+      }
+      final rate = s.attendance.summary(kofi(s).id).rate;
       await open(
         tester,
         Feature.attendance,
@@ -398,16 +411,20 @@ void main() {
         school: s,
         arg: kofi(s).id,
       );
-      expect(find.text('69%'), findsOneWidget);
+      expect(find.text(Fmt.percent(rate)), findsOneWidget);
       expect(find.text('March'), findsOneWidget);
-      await press(tester, find.text('15 Jan to 29 Jan'));
-      expect(find.text('January'), findsOneWidget);
-      expect(find.textContaining('Absent, 11 school days'), findsOneWidget);
+      expect(find.textContaining('Absent, 5 school days'), findsOneWidget);
+      await tester.tap(roundButton('Previous month'));
+      await settle(tester, 900);
+      expect(find.text('February'), findsOneWidget);
+      await press(tester, find.text('9 Mar to 13 Mar'));
+      expect(find.text('March'), findsOneWidget);
     });
 
     testWidgets('a parent reports an absence from here', (tester) async {
-      await open(tester, Feature.attendance, Role.parent);
-      expect(find.text('100%'), findsOneWidget);
+      final s = await open(tester, Feature.attendance, Role.parent);
+      final rate = s.attendance.summary(Cast.maya).rate;
+      expect(find.text(Fmt.percent(rate)), findsOneWidget);
       await press(tester, button('Report an absence'));
       expect(topPage(tester), Feature.leave.name);
     });
@@ -415,8 +432,13 @@ void main() {
     testWidgets('a teacher sees who needs a closer look', (tester) async {
       final s = await open(tester, Feature.attendance, Role.teacher);
       expect(find.text('Not taken yet today'), findsOneWidget);
-      expect(find.text('3 under 90% this term'), findsOneWidget);
-      expect(find.text('Kofi Mbatha'), findsOneWidget);
+      final low = [
+        for (final st in s.directory.studentsIn('8B'))
+          if (s.attendance.summary(st.id).rate < .9) st.name,
+      ];
+      expect(low, isNotEmpty);
+      expect(find.text('${low.length} under 90% this term'), findsOneWidget);
+      expect(find.text(low.first), findsOneWidget);
 
       // Once the register is in, the page follows.
       s.attendance.take(

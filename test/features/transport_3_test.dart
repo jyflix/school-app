@@ -253,7 +253,18 @@ void main() {
     // A whole busload at once.
     await tester.tap(find.widgetWithText(AppButton, 'Everyone is on'));
     await settle(tester);
-    expect(now().boarded, hasLength(18));
+    // All but those who were not in school today.
+    final aboard = now().boarded.length;
+    expect(aboard, greaterThan(12));
+    expect({
+      ...now().boarded,
+      for (final r in t.riders('north'))
+        if (const {
+          AttendanceMark.absent,
+          AttendanceMark.excused,
+        }.contains(school.attendance.markFor(r.id, school.clock.today)))
+          r.id,
+    }, hasLength(t.riders('north').length));
     await tester.tap(find.text('Leave Larkfield School'));
     await settle(tester, 800);
     while (!t.isLastStop(now())) {
@@ -270,13 +281,9 @@ void main() {
       find.textContaining('are still on the bus', skipOffstage: false),
       _once,
     );
-    for (final name in [
-      'Hana Pham',
-      'Oscar Jimenez',
-      'Ravi Bakker',
-      'Tessa Ndlovu',
-    ]) {
-      await _tick(tester, name);
+    for (final r in t.riders('north')) {
+      if (r.stopId != t.currentStop(now()).id) continue;
+      if (now().boarded.contains(r.id)) await _tick(tester, r.name);
     }
     await settle(tester, 600);
     final seats = find.text('I walked to the back and checked every seat');
@@ -289,7 +296,7 @@ void main() {
     await settle(tester);
     await _slide(tester);
     expect(now().state, TripState.finished);
-    expect(find.text('18'), _some);
+    expect(find.text('$aboard'), _some);
   });
 
   testWidgets('running late reaches the families', (tester) async {

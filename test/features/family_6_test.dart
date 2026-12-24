@@ -102,11 +102,10 @@ void main() {
         ('Week', Feature.timetable),
         ('All notices', Feature.notices),
       ]) {
-        final before = find.byType(Scaffold).evaluate().length;
         await _tap(tester, find.text(action).first, wait: 1300);
         expect(
-          find.byType(Scaffold).evaluate().length,
-          greaterThan(before),
+          _onTop(feature.title),
+          findsWidgets,
           reason: '$action should open ${feature.name}',
         );
         expect(tester.takeException(), isNull);
@@ -206,21 +205,20 @@ void main() {
       expect(find.text('100%'), findsOneWidget);
       expect(find.text('Class teacher of 8B'), findsOneWidget);
 
-      for (final label in [
-        'Attendance',
-        'Homework to do',
-        'Merit points',
-        'Leave early',
-        'Report an absence',
-        'Meetings',
-        'Health',
+      for (final (label, title) in [
+        ('Attendance', Feature.attendance.title),
+        ('Homework to do', Feature.homework.title),
+        ('Merit points', Feature.achievements.title),
+        ('Leave early', Feature.gatePass.title),
+        ('Report an absence', 'Report an absence'),
+        ('Meetings', Feature.meetings.title),
+        ('Health', Feature.health.title),
       ]) {
-        final before = find.byType(Scaffold).evaluate().length;
         await _tap(tester, find.text(label).first, wait: 1300);
         expect(
-          find.byType(Scaffold).evaluate().length,
-          greaterThan(before),
-          reason: '$label should open a page',
+          _onTop(title),
+          findsWidgets,
+          reason: '$label should open $title',
         );
         expect(tester.takeException(), isNull, reason: label);
         await _back(tester);

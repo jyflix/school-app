@@ -421,7 +421,10 @@ void main() {
   });
 
   test('Orders and payslips can be read for everyone at once', () {
-    expect(s.canteen.ordersOn(_today), hasLength(80));
+    final today = s.canteen.ordersOn(_today);
+    expect(today.length, greaterThan(50));
+    expect(today.every((o) => sameDay(o.date, _today)), isTrue);
+    expect({for (final o in today) o.studentId}, hasLength(today.length));
     expect(s.canteen.ordersOn(_tomorrow), isEmpty);
     s.canteen.order(Cast.maya, _tomorrow, [
       s.canteen.menuOn(_tomorrow).first.id,

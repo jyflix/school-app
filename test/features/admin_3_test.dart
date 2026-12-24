@@ -16,9 +16,14 @@ void main() {
 
   Finder button(String label) => find.widgetWithText(AppButton, label);
 
-  Future<void> press(WidgetTester tester, Finder finder, [int ms = 700]) async {
-    await tester.ensureVisible(finder);
+  /// Scrolls something into the middle of the screen, clear of the bars.
+  Future<void> show(WidgetTester tester, Finder finder) async {
+    await Scrollable.ensureVisible(tester.element(finder), alignment: .45);
     await tester.pump();
+  }
+
+  Future<void> press(WidgetTester tester, Finder finder, [int ms = 700]) async {
+    await show(tester, finder);
     await tester.tap(finder);
     await settle(tester, ms);
   }
@@ -83,14 +88,21 @@ void main() {
       Finder on(String label) =>
           find.descendant(of: card, matching: button(label));
       await press(tester, on('Change'));
-      expect(find.text('Has it now'), findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('Has it now')),
+        findsOneWidget,
+      );
       await press(tester, on('Keep as it is'));
       expect(now().coverTeacherId, offered.first.teacher.id);
 
       // Change it for good.
       await press(tester, on('Change'));
       final other = offered[1].teacher;
-      await press(tester, find.text(other.displayName), 1200);
+      await press(
+        tester,
+        find.descendant(of: card, matching: find.text(other.displayName)),
+        1200,
+      );
       expect(now().coverTeacherId, other.id);
       expect(tester.takeException(), isNull);
     });
@@ -204,16 +216,13 @@ void main() {
           expect(applicant(s, 'app-3').stage, AdmissionStage.applied);
           expect(cardOf(name), findsNothing);
 
-          await tester.tap(stop(AdmissionStage.applied));
-          await settle(tester, 900);
+          await press(tester, stop(AdmissionStage.applied), 900);
           await press(tester, onCard(name, 'Move to Interview'), 1600);
-          await tester.tap(stop(AdmissionStage.interview));
-          await settle(tester, 900);
+          await press(tester, stop(AdmissionStage.interview), 900);
           await press(tester, onCard(name, 'Move to Offered'), 1600);
           expect(applicant(s, 'app-3').stage, AdmissionStage.offered);
 
-          await tester.tap(stop(AdmissionStage.offered));
-          await settle(tester, 900);
+          await press(tester, stop(AdmissionStage.offered), 900);
           await press(tester, onCard(name, 'Choose a class'), 900);
           // Grade 8 has two classes; the smaller one is chosen to begin with.
           final before = s.directory.studentsIn('8A').length;
@@ -241,6 +250,7 @@ void main() {
     ) async {
       final s = await open(tester, Feature.admissions);
       const name = 'Ilse Vermeer';
+      await show(tester, cardOf(name));
       // A small push is not enough.
       await tester.drag(cardOf(name), const Offset(60, 0));
       await settle(tester, 600);

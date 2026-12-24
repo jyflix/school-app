@@ -257,10 +257,23 @@ void main() {
     testWidgets('are logged, and the register follows', (tester) async {
       final s = demoSchool();
       final selma = _student(s, 'Selma Lopez');
+      for (final day in [10, 11, 12]) {
+        final date = DateTime(2026, 3, day);
+        s.attendance.correct(
+          classId: selma.classId,
+          date: date,
+          by: Cast.okafor,
+          marks: {
+            ...s.attendance.register(selma.classId, date)!.marks,
+            selma.id: AttendanceMark.late,
+          },
+        );
+      }
       expect(
         s.attendance.markFor(selma.id, tuesday),
         isNot(AttendanceMark.late),
       );
+      final logged = s.frontDesk.latesOn(tuesday).length;
       await _as(tester, s, Role.frontDesk, appPages.build(Feature.lateLog));
       await _whoIsLate(tester, 'Selma Lopez');
       expect(find.text('2 h 24 min after the first bell'), findsOneWidget);
@@ -270,7 +283,7 @@ void main() {
       // It needs a reason first.
       await _tap(tester, find.text('Log Selma as late'));
       expect(find.text('Choose a reason first.'), findsOneWidget);
-      expect(s.frontDesk.latesOn(tuesday), hasLength(3));
+      expect(s.frontDesk.latesOn(tuesday), hasLength(logged));
       await _tap(tester, find.text('Traffic').last);
       await _tap(tester, find.text('Log Selma as late'));
 
@@ -279,8 +292,8 @@ void main() {
       expect(entry.reason, 'Traffic');
       expect(entry.at, tuesday);
       expect(s.attendance.markFor(selma.id, tuesday), AttendanceMark.late);
-      expect(find.text('4'), findsWidgets);
-      expect(find.text('Late on the register'), findsNWidgets(4));
+      expect(find.text('${logged + 1}'), findsWidgets);
+      expect(find.text('Late on the register'), findsNWidgets(logged + 1));
       expect(tester.takeException(), isNull);
     });
 
