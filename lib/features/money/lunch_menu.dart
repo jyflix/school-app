@@ -56,7 +56,7 @@ class LunchMenu extends StatelessWidget {
               title: name,
               top: 20,
               child: Rows(
-                indent: _DishRow.indent,
+                indent: _DishRow.indentIn(context),
                 children: [
                   for (final d in menu)
                     if (d.kind == kind)
@@ -101,8 +101,14 @@ class _DishRow extends StatefulWidget {
   final bool chosen;
   final VoidCallback? onTap;
 
-  static const _art = 84.0;
-  static const indent = _art + 16;
+  /// Large text needs the room more than the picture does.
+  static bool _tight(BuildContext context) => textRoom(context) < 270;
+  static double _artIn(BuildContext context) => _tight(context) ? 58 : 84;
+  static double _gapIn(BuildContext context) => _tight(context) ? 12 : 16;
+
+  /// Where the words start.
+  static double indentIn(BuildContext context) =>
+      _artIn(context) + _gapIn(context);
 
   @override
   State<_DishRow> createState() => _DishRowState();
@@ -123,6 +129,11 @@ class _DishRowState extends State<_DishRow> {
     final type = context.type;
     final dish = widget.dish;
     final blocked = widget.avoid.isNotEmpty;
+    final tight = _DishRow._tight(context);
+    final price = Text(
+      context.fmt.money(dish.price),
+      style: type.number.copyWith(color: blocked ? p.inkFaint : null),
+    );
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -133,7 +144,7 @@ class _DishRowState extends State<_DishRow> {
             gone: widget.chosen,
             faded: blocked,
           ),
-          const SizedBox(width: 16),
+          SizedBox(width: _DishRow._gapIn(context)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,6 +153,7 @@ class _DishRowState extends State<_DishRow> {
                   dish.name,
                   style: type.row.copyWith(color: blocked ? p.inkSoft : null),
                 ),
+                if (tight) price,
                 if (blocked)
                   StatusLine(
                     '${widget.student.firstName} is allergic to '
@@ -165,10 +177,7 @@ class _DishRowState extends State<_DishRow> {
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: 6,
             children: [
-              Text(
-                context.fmt.money(dish.price),
-                style: type.number.copyWith(color: blocked ? p.inkFaint : null),
-              ),
+              if (!tight) price,
               if (widget.onTap != null && !blocked)
                 _AddMark(added: widget.chosen),
             ],
@@ -206,17 +215,20 @@ class _Place extends StatelessWidget {
   final bool faded;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    key: place,
-    width: _DishRow._art,
-    height: _DishRow._art * .8,
-    child: gone
-        ? CustomPaint(painter: _RingPainter(context.colors.accent))
-        : Opacity(
-            opacity: faded ? .38 : 1,
-            child: DishArt(dish, width: _DishRow._art),
-          ),
-  );
+  Widget build(BuildContext context) {
+    final width = _DishRow._artIn(context);
+    return SizedBox(
+      key: place,
+      width: width,
+      height: width * .8,
+      child: gone
+          ? CustomPaint(painter: _RingPainter(context.colors.accent))
+          : Opacity(
+              opacity: faded ? .38 : 1,
+              child: DishArt(dish, width: width),
+            ),
+    );
+  }
 }
 
 /// The faint oval a plate leaves on a counter.

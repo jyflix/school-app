@@ -165,6 +165,8 @@ class _Categories extends StatelessWidget {
       RankedBars(
         items: [for (final c in items) (c.category.label, c.amount.toDouble())],
         format: context.fmt.money,
+        // The colour of money going out in the report too.
+        color: context.colors.series[1],
         onTap: (i) =>
             onOnly(items[i].category == only ? null : items[i].category),
       ),

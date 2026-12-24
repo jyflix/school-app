@@ -185,34 +185,49 @@ class _LineFields extends StatelessWidget {
   final VoidCallback? onRemove;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 10,
-    children: [
-      Expanded(
-        flex: 3,
-        child: AppField(
-          hint: 'Kit and materials',
-          controller: line.label,
-          onChanged: onChanged,
-        ),
-      ),
-      Expanded(
-        flex: 2,
-        child: MoneyField.bare(
-          controller: line.amount,
-          hint: '${context.fmt.currency}0',
-          onChanged: onChanged,
-        ),
-      ),
-      if (onRemove != null)
-        RoundButton(
-          icon: Symbols.close_rounded,
-          label: 'Remove this line',
-          onTap: onRemove,
-        ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final label = AppField(
+      hint: 'Kit and materials',
+      controller: line.label,
+      onChanged: onChanged,
+    );
+    final amount = MoneyField.bare(
+      controller: line.amount,
+      hint: '${context.fmt.currency}0',
+      onChanged: onChanged,
+    );
+    final remove = onRemove == null
+        ? null
+        : RoundButton(
+            icon: Symbols.close_rounded,
+            label: 'Remove this line',
+            onTap: onRemove,
+          );
+    if (textRoom(context) < 270) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          label,
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(child: amount),
+              ?remove,
+            ],
+          ),
+        ],
+      );
+    }
+    return Row(
+      spacing: 10,
+      children: [
+        Expanded(flex: 3, child: label),
+        Expanded(flex: 2, child: amount),
+        ?remove,
+      ],
+    );
+  }
 }
 
 /// The bill as families will get it, on a pile that grows with the number of

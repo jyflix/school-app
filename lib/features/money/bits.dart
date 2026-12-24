@@ -6,6 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 
+/// How wide the screen is for its text: with letters twice as large, only half
+/// as much fits beside other things.
+double textRoom(BuildContext context) =>
+    MediaQuery.widthOf(context) / MediaQuery.textScalerOf(context).scale(1);
+
 /// Where a bill stands, in a few words.
 ({String text, IconData icon, Tone tone}) billStatus(Invoice bill, Fmt fmt) {
   final days = daysBetween(fmt.now, bill.dueOn);
@@ -216,9 +221,7 @@ class ButtonPair extends StatelessWidget {
   static const gap = 10.0;
 
   /// Whether the two fit side by side.
-  static bool isRoomy(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(1) <
-      MediaQuery.widthOf(context) / 330;
+  static bool isRoomy(BuildContext context) => textRoom(context) > 330;
 
   @override
   Widget build(BuildContext context) => isRoomy(context)
