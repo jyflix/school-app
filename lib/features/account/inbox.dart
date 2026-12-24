@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,8 +6,8 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 
-/// Notifications, newest first. Swipe one away, or tap to go to what it is
-/// about.
+/// Notifications, newest first. Tap one to go to what it is about, swipe it
+/// away, or clear all that have been read.
 class InboxPage extends StatelessWidget {
   const InboxPage({super.key});
 
@@ -16,6 +17,7 @@ class InboxPage extends StatelessWidget {
     final inbox = context.watch<InboxStore>();
     final alerts = inbox.forPerson(me.id);
     final unread = inbox.unread(me.id);
+    final read = alerts.length - unread;
     final fmt = context.fmt;
     final days = <String, List<AppAlert>>{};
     for (final a in alerts) {
@@ -49,10 +51,36 @@ class InboxPage extends StatelessWidget {
               ],
             ),
           ),
+        if (alerts.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          Text('Swipe one sideways to remove it.', style: context.type.small),
+        ],
+        if (read > 0) ...[
+          const SizedBox(height: 12),
+          AppButton(
+            'Clear $read read',
+            wide: true,
+            kind: ButtonKind.soft,
+            icon: Symbols.delete_sweep_rounded,
+            onPressed: () => _removed(context, inbox, inbox.clearRead(me.id)),
+          ),
+        ],
       ],
     );
   }
 }
+
+/// Says that notifications are gone, and offers them back.
+void _removed(BuildContext context, InboxStore inbox, List<AppAlert> gone) =>
+    Toast.show(
+      context,
+      gone.length == 1
+          ? 'Notification removed'
+          : '${gone.length} notifications removed',
+      icon: Symbols.delete_rounded,
+      action: 'Undo',
+      onAction: () => gone.forEach(inbox.undoDismiss),
+    );
 
 class _AlertTile extends StatelessWidget {
   const _AlertTile(this.alert, {super.key});
@@ -64,45 +92,48 @@ class _AlertTile extends StatelessWidget {
     final p = context.colors;
     final inbox = context.read<InboxStore>();
     final urgent = alert.kind == AlertKind.urgent;
+    void remove() {
+      inbox.dismiss(alert.id);
+      _removed(context, inbox, [alert]);
+    }
+
     return Dismissible(
       key: ValueKey(alert.id),
       background: const _Bin(end: false),
       secondaryBackground: const _Bin(end: true),
-      onDismissed: (_) {
-        inbox.dismiss(alert.id);
-        Toast.show(
-          context,
-          'Notification removed',
-          icon: Symbols.delete_rounded,
-          action: 'Undo',
-          onAction: () => inbox.undoDismiss(alert),
-        );
-      },
-      child: ColoredBox(
-        color: p.canvas,
-        child: RowTile(
-          leading: IconMark(
-            alert.kind.icon,
-            quiet: alert.read,
-            color: urgent
-                ? p.badText
-                : alert.read
-                ? p.inkFaint
-                : null,
-          ),
-          title: alert.title,
-          titleStyle: alert.read
-              ? context.type.row.copyWith(
-                  color: p.inkSoft,
-                  fontWeight: FontWeight.w500,
-                )
-              : null,
-          subtitle: alert.body,
-          trailing: _When(alert),
-          onTap: () {
-            inbox.markRead(alert.id);
-            if (alert.link case final link?) context.openLink(link);
+      onDismissed: (_) => remove(),
+      child: MergeSemantics(
+        child: Semantics(
+          customSemanticsActions: {
+            const CustomSemanticsAction(label: 'Remove'): remove,
           },
+          child: ColoredBox(
+            color: p.canvas,
+            child: RowTile(
+              leading: IconMark(
+                alert.kind.icon,
+                quiet: alert.read,
+                color: urgent
+                    ? p.badText
+                    : alert.read
+                    ? p.inkFaint
+                    : null,
+              ),
+              title: alert.title,
+              titleStyle: alert.read
+                  ? context.type.row.copyWith(
+                      color: p.inkSoft,
+                      fontWeight: FontWeight.w500,
+                    )
+                  : null,
+              subtitle: alert.body,
+              trailing: _When(alert),
+              onTap: () {
+                inbox.markRead(alert.id);
+                if (alert.link case final link?) context.openLink(link);
+              },
+            ),
+          ),
         ),
       ),
     );

@@ -109,10 +109,8 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  FocusTimer _newTimer() {
-    final clock = context.read<SchoolClock>();
-    return FocusTimer(() => clock.now, Duration(minutes: _minutes));
-  }
+  FocusTimer _newTimer() =>
+      FocusTimer(context.read<SchoolClock>(), Duration(minutes: _minutes));
 
   int _lastStep = 0;
 

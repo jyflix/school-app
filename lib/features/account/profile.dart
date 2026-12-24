@@ -109,38 +109,12 @@ class ProfilePage extends StatelessWidget {
   }
 
   Future<void> _editPhone(BuildContext context, Person me) async {
-    final text = TextEditingController(text: me.phone);
     final phone = await showSheet<String>(
       context,
       title: 'Phone number',
       message: 'The school uses this to reach you.',
-      builder: (context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppField(
-            controller: text,
-            autofocus: true,
-            keyboard: TextInputType.phone,
-            action: TextInputAction.done,
-            formatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9+() -]')),
-            ],
-          ),
-          const SizedBox(height: 18),
-          ValueListenableBuilder(
-            valueListenable: text,
-            builder: (context, value, _) => AppButton(
-              'Save',
-              wide: true,
-              onPressed: value.text.replaceAll(RegExp(r'\D'), '').length < 7
-                  ? null
-                  : () => Navigator.pop(context, value.text.trim()),
-            ),
-          ),
-        ],
-      ),
+      builder: (context) => _PhoneForm(me.phone),
     );
-    text.dispose();
     if (phone == null || phone == me.phone || !context.mounted) return;
     context.read<DirectoryStore>().updatePerson(switch (me) {
       Student s => s.copyWith(phone: phone),
@@ -149,6 +123,51 @@ class ProfilePage extends StatelessWidget {
     });
     Toast.show(context, 'Phone number saved');
   }
+}
+
+/// Closes its sheet with the new number.
+class _PhoneForm extends StatefulWidget {
+  const _PhoneForm(this.phone);
+
+  final String phone;
+
+  @override
+  State<_PhoneForm> createState() => _PhoneFormState();
+}
+
+class _PhoneFormState extends State<_PhoneForm> {
+  late final _text = TextEditingController(text: widget.phone);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AppField(
+        controller: _text,
+        autofocus: true,
+        keyboard: TextInputType.phone,
+        action: TextInputAction.done,
+        formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+() -]'))],
+      ),
+      const SizedBox(height: 18),
+      ValueListenableBuilder(
+        valueListenable: _text,
+        builder: (context, value, _) => AppButton(
+          'Save',
+          wide: true,
+          onPressed: value.text.replaceAll(RegExp(r'\D'), '').length < 7
+              ? null
+              : () => Navigator.pop(context, value.text.trim()),
+        ),
+      ),
+    ],
+  );
 }
 
 /// The person against their own bit of sky.

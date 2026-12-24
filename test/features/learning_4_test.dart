@@ -213,7 +213,8 @@ void main() {
   group('focus timer', () {
     test('reads the clock and not the frames', () {
       var now = DateTime(2026, 3, 17, 10);
-      final timer = FocusTimer(() => now, const Duration(minutes: 25))..start();
+      final clock = SchoolClock(source: () => now, realTime: true);
+      final timer = FocusTimer(clock, const Duration(minutes: 25))..start();
       now = now.add(const Duration(minutes: 10));
       expect(timer.left, const Duration(minutes: 15));
       expect(timer.share, closeTo(.4, .001));
