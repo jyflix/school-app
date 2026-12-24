@@ -1,24 +1,19 @@
-import 'package:material_ui/material_ui.dart';
-
 import '../../app/nav.dart';
-import '../../app/today_frame.dart';
-import '../../core/core.dart';
+import 'check/check_page.dart';
+import 'family/bus_page.dart';
+import 'office/route_page.dart';
+import 'office/routes_page.dart';
+import 'riders/riders_page.dart';
+import 'trip/trip_page.dart';
 
-class DriverToday extends StatelessWidget {
-  const DriverToday({super.key});
-
-  @override
-  Widget build(BuildContext context) => TodayFrame(
-    momentAt: (minute) => bellMoment(context, minute),
-    children: const [],
-  );
-}
+export 'driver_today.dart' show DriverToday;
 
 /// Pages for this part of the app.
 final transportPages = <Feature, PageBuilder>{
-  Feature.trip: (arg) => PageFrame(title: Feature.trip.title),
-  Feature.riders: (arg) => PageFrame(title: Feature.riders.title),
-  Feature.vehicleCheck: (arg) => PageFrame(title: Feature.vehicleCheck.title),
-  Feature.bus: (arg) => PageFrame(title: Feature.bus.title),
-  Feature.transport: (arg) => PageFrame(title: Feature.transport.title),
+  Feature.trip: (_) => const TripPage(),
+  Feature.riders: (_) => const RidersPage(),
+  Feature.vehicleCheck: (_) => const CheckPage(),
+  Feature.bus: (routeId) => BusPage(routeId: routeId),
+  Feature.transport: (routeId) =>
+      routeId == null ? const RoutesPage() : RoutePage(routeId),
 };
