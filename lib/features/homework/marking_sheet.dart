@@ -27,6 +27,7 @@ class MarkingSheet extends StatefulWidget {
     required this.refused,
     required this.comment,
     required this.commentFocus,
+    this.hints = true,
   });
 
   final Submission work;
@@ -43,6 +44,9 @@ class MarkingSheet extends StatefulWidget {
   final int refused;
   final TextEditingController comment;
   final FocusNode commentFocus;
+
+  /// Off while the page is copied, so that only what is on the paper shows.
+  final bool hints;
 
   @override
   State<MarkingSheet> createState() => _MarkingSheetState();
@@ -73,7 +77,7 @@ class _MarkingSheetState extends State<MarkingSheet> {
         refused: widget.refused,
         comment: widget.comment,
         focus: widget.commentFocus,
-        hint: 'Write to ${widget.name.split(' ').first}',
+        hint: widget.hints ? 'Write to ${widget.name.split(' ').first}' : '',
       ),
       child: LayoutBuilder(
         builder: (context, box) {

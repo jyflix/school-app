@@ -167,8 +167,8 @@ class _MarkingPageState extends State<MarkingPage>
     }
     _commentFocus.unfocus();
     if (context.calm) return _send(homework, studentId, score, null);
-    // One frame from now the caret has gone and the page can be copied as it
-    // looks.
+    // One frame from now the caret and the hint have gone, and the page can be
+    // copied as it would look on paper.
     setState(() => _leaving = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _send(homework, studentId, score, _lift());
@@ -419,6 +419,7 @@ class _MarkingPageState extends State<MarkingPage>
                 refused: _refused,
                 comment: _comment,
                 commentFocus: _commentFocus,
+                hints: !_leaving,
               ),
             ),
           ),
