@@ -42,6 +42,12 @@ class HomeworkStore extends SchoolStore {
   Submission? submission(String homeworkId, String studentId) =>
       _submissions['$homeworkId/$studentId'];
 
+  /// Whether a student has put anything on the page yet.
+  bool isStarted(String homeworkId, String studentId) {
+    final work = submission(homeworkId, studentId);
+    return work != null && (work.text.trim().isNotEmpty || work.photo != null);
+  }
+
   /// Work handed in for one homework, oldest first. Drafts are left out.
   List<Submission> submissionsFor(String homeworkId) =>
       _submissions.values
@@ -83,6 +89,20 @@ class HomeworkStore extends SchoolStore {
         )
         .toList()
       ..sort((a, b) => a.submittedAt!.compareTo(b.submittedAt!));
+  }
+
+  /// When a class was last nudged about a homework. Null when it never was.
+  DateTime? nudgedAt(String homeworkId) {
+    DateTime? last;
+    for (final s in directory.studentsIn(byId(homeworkId).classId)) {
+      for (final a in inbox.forPerson(s.id)) {
+        // The words [nudge] sends, which tell it from news of the homework.
+        if (a.title != 'Still to hand in') continue;
+        if (a.link != 'homework:$homeworkId') continue;
+        if (last == null || a.at.isAfter(last)) last = a.at;
+      }
+    }
+    return last;
   }
 
   // Actions ------------------------------------------------------------------
