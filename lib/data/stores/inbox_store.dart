@@ -1,0 +1,82 @@
+import '../models/models.dart';
+import 'store.dart';
+
+/// Notifications. Other stores call [notify] so that an action by one role
+/// lands in front of the people it affects.
+class InboxStore extends SchoolStore {
+  InboxStore(super.clock, {List<AppAlert> alerts = const []})
+    : _alerts = [...alerts];
+
+  static const _keep = 400;
+
+  List<AppAlert> _alerts;
+
+  /// Newest first.
+  List<AppAlert> forPerson(String personId) =>
+      _alerts.where((a) => a.personId == personId).toList()
+        ..sort((a, b) => b.at.compareTo(a.at));
+
+  int unread(String personId) =>
+      _alerts.where((a) => a.personId == personId && !a.read).length;
+
+  void notify(
+    Iterable<String> personIds, {
+    required AlertKind kind,
+    required String title,
+    required String body,
+    String? link,
+  }) {
+    final at = now;
+    final fresh = [
+      for (final id in personIds.toSet())
+        AppAlert(
+          id: newId('al'),
+          personId: id,
+          kind: kind,
+          title: title,
+          body: body,
+          at: at,
+          link: link,
+        ),
+    ];
+    if (fresh.isEmpty) return;
+    commit(() {
+      _alerts = [...fresh, ..._alerts];
+      if (_alerts.length > _keep) _alerts = _alerts.sublist(0, _keep);
+    });
+  }
+
+  void markRead(String alertId) => commit(
+    () => _alerts = replaceWhere(
+      _alerts,
+      (a) => a.id == alertId,
+      (a) => a.markRead(),
+    ),
+  );
+
+  void markAllRead(String personId) => commit(
+    () => _alerts = replaceWhere(
+      _alerts,
+      (a) => a.personId == personId && !a.read,
+      (a) => a.markRead(),
+    ),
+  );
+
+  void dismiss(String alertId) =>
+      commit(() => _alerts = _alerts.where((a) => a.id != alertId).toList());
+
+  /// Puts back something the user just swiped away.
+  void undoDismiss(AppAlert alert) => commit(() => _alerts = [alert, ..._alerts]);
+
+  @override
+  String get key => 'inbox';
+
+  @override
+  Json toJson() => {
+    'alerts': [for (final a in _alerts) a.toJson()],
+  };
+
+  @override
+  void restore(Json json) =>
+      commit(() => _alerts = json.list('alerts', AppAlert.fromJson));
+}

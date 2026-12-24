@@ -1,0 +1,308 @@
+import '../models/models.dart';
+import 'directory_store.dart';
+import 'inbox_store.dart';
+import 'store.dart';
+
+/// Money in and money out. Every amount is in minor units (cents).
+class FinanceStore extends SchoolStore {
+  FinanceStore(
+    super.clock, {
+    required this.directory,
+    required this.inbox,
+    required List<Invoice> invoices,
+    required List<Payment> payments,
+    required List<Expense> expenses,
+    required List<Payslip> payslips,
+  }) : _invoices = {for (final i in invoices) i.id: i},
+       _payments = [...payments],
+       _expenses = [...expenses],
+       _payslips = [...payslips];
+
+  final DirectoryStore directory;
+  final InboxStore inbox;
+
+  Map<String, Invoice> _invoices;
+  List<Payment> _payments;
+  List<Expense> _expenses;
+  List<Payslip> _payslips;
+
+  String get _accountant => directory.firstWithRole(Role.accountant).id;
+
+  // Invoices -----------------------------------------------------------------
+
+  Invoice? invoice(String id) => _invoices[id];
+
+  /// All invoices, soonest due first, optionally for one student or class.
+  List<Invoice> invoices({String? studentId, String? classId}) =>
+      _invoices.values.where((i) {
+        if (studentId != null && i.studentId != studentId) return false;
+        if (classId == null) return true;
+        final s = directory.find(i.studentId);
+        return s is Student && s.classId == classId;
+      }).toList()..sort((a, b) => a.dueOn.compareTo(b.dueOn));
+
+  List<Invoice> unpaidFor(String studentId) =>
+      invoices(studentId: studentId).where((i) => !i.isPaid).toList();
+
+  InvoiceState stateOf(Invoice i) => i.stateAt(now);
+
+  List<Invoice> get overdue =>
+      invoices().where((i) => stateOf(i) == InvoiceState.overdue).toList();
+
+  /// Still owed across the school.
+  int get outstanding =>
+      _invoices.values.fold(0, (sum, i) => sum + (i.isPaid ? 0 : i.balance));
+  int get billed => _invoices.values.fold(0, (sum, i) => sum + i.total);
+
+  // Payments -----------------------------------------------------------------
+
+  /// Newest first.
+  List<Payment> payments({String? invoiceId, String? studentId}) =>
+      _payments
+          .where(
+            (p) =>
+                (invoiceId == null || p.invoiceId == invoiceId) &&
+                (studentId == null ||
+                    _invoices[p.invoiceId]?.studentId == studentId),
+          )
+          .toList()
+        ..sort((a, b) => b.paidAt.compareTo(a.paidAt));
+
+  int collectedOn(DateTime date) => _payments
+      .where((p) => sameDay(p.paidAt, date))
+      .fold(0, (sum, p) => sum + p.amount);
+
+  int collectedIn(DateTime month) => _payments
+      .where((p) => p.paidAt.year == month.year && p.paidAt.month == month.month)
+      .fold(0, (sum, p) => sum + p.amount);
+
+  int spentIn(DateTime month) => _expenses
+      .where(
+        (e) => e.spentOn.year == month.year && e.spentOn.month == month.month,
+      )
+      .fold(0, (sum, e) => sum + e.amount);
+
+  int payrollIn(DateTime month) => _payslips
+      .where((p) => p.month.year == month.year && p.month.month == month.month)
+      .fold(0, (sum, p) => sum + p.gross);
+
+  /// First days of the last [count] months, oldest first, ending this month.
+  List<DateTime> months(int count) => [
+    for (var i = count - 1; i >= 0; i--) DateTime(now.year, now.month - i),
+  ];
+
+  /// Records money received. Tells the parent when the office recorded it, and
+  /// the office when a parent paid.
+  Payment pay(
+    String invoiceId, {
+    required int amount,
+    required PayMethod method,
+    required String by,
+  }) {
+    final i = _invoices[invoiceId]!;
+    final paying = amount.clamp(0, i.balance);
+    final p = Payment(
+      id: 'R${(100000 + _payments.length * 7 + 13).toString()}',
+      invoiceId: invoiceId,
+      amount: paying,
+      method: method,
+      paidAt: now,
+      paidBy: by,
+    );
+    commit(() {
+      _payments = [p, ..._payments];
+      _invoices = {..._invoices, i.id: i.copyWith(paid: i.paid + paying)};
+    });
+    final student = directory.student(i.studentId);
+    if (directory.person(by).role == Role.parent) {
+      inbox.notify(
+        [_accountant],
+        kind: AlertKind.fee,
+        title: '${directory.nameOf(by)} paid',
+        body: '${i.title} for ${student.name}.',
+        link: 'invoices:$invoiceId',
+      );
+    } else {
+      inbox.notify(
+        student.guardianIds,
+        kind: AlertKind.fee,
+        title: 'Payment received',
+        body: '${i.title} for ${student.firstName}. Your receipt is ready.',
+        link: 'fees:$invoiceId',
+      );
+    }
+    return p;
+  }
+
+  void remind(Iterable<String> invoiceIds) {
+    final targets = [
+      for (final id in invoiceIds)
+        if (_invoices[id] case final Invoice i when !i.isPaid) i,
+    ];
+    commit(
+      () => _invoices = {
+        ..._invoices,
+        for (final i in targets) i.id: i.copyWith(remindedAt: now),
+      },
+    );
+    for (final i in targets) {
+      final student = directory.student(i.studentId);
+      inbox.notify(
+        student.guardianIds,
+        kind: AlertKind.fee,
+        title: 'Fee reminder for ${student.firstName}',
+        body: '${i.title} is waiting to be paid.',
+        link: 'fees:${i.id}',
+      );
+    }
+  }
+
+  /// Bills every student in the given classes. Returns how many were issued.
+  int issue({
+    required String title,
+    required List<InvoiceLine> lines,
+    required List<String> classIds,
+    required DateTime dueOn,
+  }) {
+    final fresh = [
+      for (final c in classIds)
+        for (final s in directory.studentsIn(c))
+          Invoice(
+            id: newId('inv'),
+            studentId: s.id,
+            title: title,
+            lines: lines,
+            issuedOn: clock.today,
+            dueOn: dueOn,
+          ),
+    ];
+    commit(
+      () => _invoices = {..._invoices, for (final i in fresh) i.id: i},
+    );
+    for (final i in fresh) {
+      final student = directory.student(i.studentId);
+      inbox.notify(
+        student.guardianIds,
+        kind: AlertKind.fee,
+        title: 'New invoice: $title',
+        body: 'For ${student.firstName}.',
+        link: 'fees:${i.id}',
+      );
+    }
+    return fresh.length;
+  }
+
+  // Spending -----------------------------------------------------------------
+
+  /// Newest first.
+  List<Expense> expenses({DateTime? month}) =>
+      _expenses
+          .where(
+            (e) =>
+                month == null ||
+                (e.spentOn.year == month.year && e.spentOn.month == month.month),
+          )
+          .toList()
+        ..sort((a, b) => b.spentOn.compareTo(a.spentOn));
+
+  /// Spending per category, largest first. Empty categories are left out.
+  List<({ExpenseCategory category, int amount})> byCategory({DateTime? month}) {
+    final totals = <ExpenseCategory, int>{};
+    for (final e in expenses(month: month)) {
+      totals[e.category] = (totals[e.category] ?? 0) + e.amount;
+    }
+    return [
+      for (final t in totals.entries) (category: t.key, amount: t.value),
+    ]..sort((a, b) => b.amount.compareTo(a.amount));
+  }
+
+  void addExpense({
+    required String title,
+    required String vendor,
+    required ExpenseCategory category,
+    required int amount,
+    required DateTime spentOn,
+    required String by,
+  }) => commit(
+    () => _expenses = [
+      Expense(
+        id: newId('exp'),
+        title: title,
+        vendor: vendor,
+        category: category,
+        amount: amount,
+        spentOn: spentOn,
+        recordedBy: by,
+      ),
+      ..._expenses,
+    ],
+  );
+
+  void removeExpense(String id) =>
+      commit(() => _expenses = _expenses.where((e) => e.id != id).toList());
+
+  // Payroll ------------------------------------------------------------------
+
+  static const _deductionRate = 0.18;
+
+  /// Newest first.
+  List<Payslip> payslipsFor(String staffId) =>
+      _payslips.where((p) => p.staffId == staffId).toList()
+        ..sort((a, b) => b.month.compareTo(a.month));
+
+  bool isPaid(String staffId, DateTime month) => _payslips.any(
+    (p) =>
+        p.staffId == staffId &&
+        p.month.year == month.year &&
+        p.month.month == month.month,
+  );
+
+  /// Staff still to be paid for a month.
+  List<Staff> unpaidStaff(DateTime month) => directory.staffMembers
+      .where((s) => !isPaid(s.id, month))
+      .toList();
+
+  Payslip preview(Staff s, DateTime month) => Payslip(
+    staffId: s.id,
+    month: DateTime(month.year, month.month),
+    gross: s.monthlyPay,
+    deductions: (s.monthlyPay * _deductionRate).round(),
+    paidAt: now,
+  );
+
+  /// Pays everyone who has not been paid for [month]. Returns the new payslips.
+  List<Payslip> runPayroll(DateTime month) {
+    final fresh = [for (final s in unpaidStaff(month)) preview(s, month)];
+    if (fresh.isEmpty) return fresh;
+    commit(() => _payslips = [..._payslips, ...fresh]);
+    inbox.notify(
+      [for (final p in fresh) p.staffId],
+      kind: AlertKind.fee,
+      title: 'You have been paid',
+      body: 'Your payslip is ready to view.',
+      link: 'payslips',
+    );
+    return fresh;
+  }
+
+  @override
+  String get key => 'finance';
+
+  @override
+  Json toJson() => {
+    'invoices': [for (final i in _invoices.values) i.toJson()],
+    'payments': [for (final p in _payments) p.toJson()],
+    'expenses': [for (final e in _expenses) e.toJson()],
+    'payslips': [for (final p in _payslips) p.toJson()],
+  };
+
+  @override
+  void restore(Json json) => commit(() {
+    _invoices = {
+      for (final i in json.list('invoices', Invoice.fromJson)) i.id: i,
+    };
+    _payments = json.list('payments', Payment.fromJson);
+    _expenses = json.list('expenses', Expense.fromJson);
+    _payslips = json.list('payslips', Payslip.fromJson);
+  });
+}

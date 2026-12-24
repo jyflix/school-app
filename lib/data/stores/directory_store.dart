@@ -1,0 +1,254 @@
+import '../models/models.dart';
+import 'store.dart';
+
+/// Who and what the school is made of: people, classes and subjects.
+class DirectoryStore extends SchoolStore {
+  DirectoryStore(
+    super.clock, {
+    required this._info,
+    required List<Person> people,
+    required List<SchoolClass> classes,
+  }) : _people = {for (final p in people) p.id: p},
+       _classes = {for (final c in classes) c.id: c};
+
+  static const subjects = <Subject>[
+    Subject('math', 'Maths'),
+    Subject('english', 'English'),
+    Subject('science', 'Science'),
+    Subject('history', 'History'),
+    Subject('geography', 'Geography'),
+    Subject('spanish', 'Spanish'),
+    Subject('computing', 'Computing'),
+    Subject('art', 'Art'),
+    Subject('music', 'Music'),
+    Subject('pe', 'PE'),
+    Subject('reading', 'Reading'),
+  ];
+
+  /// Subjects that have exams and appear on report cards.
+  static const examSubjects = [
+    'math',
+    'english',
+    'science',
+    'history',
+    'geography',
+    'spanish',
+    'computing',
+  ];
+
+  SchoolInfo _info;
+  Map<String, Person> _people;
+  Map<String, SchoolClass> _classes;
+
+  SchoolInfo get info => _info;
+  List<SchoolClass> get classes => _classes.values.toList();
+  List<Person> get people => _people.values.toList();
+
+  Person? find(String? id) => id == null ? null : _people[id];
+
+  Person person(String id) =>
+      _people[id] ?? (throw StateError('No person with id $id'));
+  Student student(String id) => person(id) as Student;
+  Guardian guardian(String id) => person(id) as Guardian;
+  Staff staff(String id) => person(id) as Staff;
+
+  /// A name that is always safe to show, even for someone who has left.
+  String nameOf(String? id) => find(id)?.displayName ?? 'Former member';
+
+  SchoolClass classById(String id) =>
+      _classes[id] ?? (throw StateError('No class with id $id'));
+
+  static Subject subject(String id) => subjects.firstWhere(
+    (s) => s.id == id,
+    orElse: () => throw StateError('No subject with id $id'),
+  );
+
+  List<Student> get students => _of<Student>();
+  List<Guardian> get guardians => _of<Guardian>();
+  List<Staff> get staffMembers => _of<Staff>();
+  List<Staff> get teachers =>
+      staffMembers.where((s) => s.role == Role.teacher).toList();
+
+  List<T> _of<T extends Person>() =>
+      _people.values.whereType<T>().where((p) => p.active).toList();
+
+  /// Active students of a class in roll order.
+  List<Student> studentsIn(String classId) =>
+      students.where((s) => s.classId == classId).toList()
+        ..sort((a, b) => a.roll.compareTo(b.roll));
+
+  List<Student> childrenOf(String guardianId) => [
+    for (final id in guardian(guardianId).childIds)
+      if (_people[id] case final Student child when child.active) child,
+  ];
+
+  List<Guardian> guardiansOf(String studentId) => [
+    for (final id in student(studentId).guardianIds)
+      if (_people[id] case final Guardian g when g.active) g,
+  ];
+
+  Staff homeroomTeacherOf(String studentId) =>
+      staff(classById(student(studentId).classId).homeroomTeacherId);
+
+  /// The first active person holding a role, e.g. the accountant.
+  Staff firstWithRole(Role role) =>
+      staffMembers.firstWhere((s) => s.role == role);
+
+  /// Everyone an [Audience] reaches: roles are matched directly; class filters
+  /// match students in those classes and the guardians of those students.
+  List<Person> reach(Audience audience) {
+    final everyone = _people.values.where((p) => p.active);
+    if (audience.isEveryone) return everyone.toList();
+    return everyone.where((p) => inAudience(p, audience)).toList();
+  }
+
+  bool inAudience(Person p, Audience a) {
+    if (a.roles.isNotEmpty && !a.roles.contains(p.role)) return false;
+    if (a.classIds.isEmpty) return true;
+    return switch (p) {
+      Student s => a.classIds.contains(s.classId),
+      Guardian g => childrenOf(
+        g.id,
+      ).any((c) => a.classIds.contains(c.classId)),
+      // Staff see class notices they were addressed by role in.
+      Staff _ => a.roles.contains(p.role) || a.roles.isEmpty,
+    };
+  }
+
+  /// Name search across everyone, best matches first.
+  List<Person> search(String query, {Set<Role>? roles}) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    int rank(Person p) {
+      final name = p.name.toLowerCase();
+      if (name.startsWith(q)) return 0;
+      if (name.split(' ').any((part) => part.startsWith(q))) return 1;
+      return name.contains(q) ? 2 : 3;
+    }
+
+    return _people.values
+        .where((p) => p.active && (roles == null || roles.contains(p.role)))
+        .where((p) => rank(p) < 3)
+        .toList()
+      ..sort((a, b) {
+        final byRank = rank(a).compareTo(rank(b));
+        return byRank != 0 ? byRank : a.name.compareTo(b.name);
+      });
+  }
+
+  // Actions ------------------------------------------------------------------
+
+  void updateInfo(SchoolInfo info) => commit(() => _info = info);
+
+  void updatePerson(Person person) =>
+      commit(() => _people = {..._people, person.id: person});
+
+  void setActive(String personId, {required bool active}) => updatePerson(
+    switch (person(personId)) {
+      Student s => s.copyWith(active: active),
+      Guardian g => g.copyWith(active: active),
+      Staff s => s.copyWith(active: active),
+    },
+  );
+
+  /// Enrols a new student, creating or linking the guardian.
+  Student enrol({
+    required String name,
+    required String classId,
+    required String guardianName,
+    required String guardianPhone,
+    House? house,
+  }) {
+    final roster = studentsIn(classId);
+    final roll =
+        roster.fold(0, (top, s) => s.roll > top ? s.roll : top) + 1;
+    final studentId = newId('stu');
+    final existing = guardians
+        .where((g) => g.phone == guardianPhone && g.name == guardianName)
+        .firstOrNull;
+    final guardian = existing == null
+        ? Guardian(
+            id: newId('par'),
+            name: guardianName,
+            email: _mail(guardianName),
+            phone: guardianPhone,
+            childIds: [studentId],
+          )
+        : existing.copyWith(childIds: [...existing.childIds, studentId]);
+    final student = Student(
+      id: studentId,
+      name: name,
+      email: _mail(name),
+      phone: guardianPhone,
+      classId: classId,
+      roll: roll,
+      house: house ?? House.values[roll % House.values.length],
+      guardianIds: [guardian.id],
+      born: DateTime(now.year - classById(classId).grade - 5, 6, 15),
+      bloodGroup: 'Not recorded',
+    );
+    commit(
+      () => _people = {
+        ..._people,
+        guardian.id: guardian,
+        student.id: student,
+      },
+    );
+    return student;
+  }
+
+  Staff hire({
+    required String name,
+    required Role role,
+    required String title,
+    required String phone,
+    int monthlyPay = 320000,
+    List<String> subjectIds = const [],
+  }) {
+    final member = Staff(
+      id: newId('stf'),
+      role: role,
+      name: name,
+      email: _mail(name),
+      phone: phone,
+      honorific: '',
+      title: title,
+      joined: clock.today,
+      monthlyPay: monthlyPay,
+      subjectIds: subjectIds,
+    );
+    updatePerson(member);
+    return member;
+  }
+
+  void setHomeroom(String classId, String teacherId) => commit(
+    () => _classes = {
+      ..._classes,
+      classId: classById(classId).copyWith(homeroomTeacherId: teacherId),
+    },
+  );
+
+  String _mail(String name) {
+    final slug = name.toLowerCase().replaceAll(RegExp('[^a-z]+'), '.');
+    return '$slug@${_info.email.split('@').last}';
+  }
+
+  @override
+  String get key => 'directory';
+
+  @override
+  Json toJson() => {
+    'info': _info.toJson(),
+    'people': [for (final p in _people.values) p.toJson()],
+    'classes': [for (final c in _classes.values) c.toJson()],
+  };
+
+  @override
+  void restore(Json json) => commit(() {
+    _info = SchoolInfo.fromJson(json.object('info'));
+    _people = {for (final p in json.list('people', Person.fromJson)) p.id: p};
+    _classes = {
+      for (final c in json.list('classes', SchoolClass.fromJson)) c.id: c,
+    };
+  });
+}

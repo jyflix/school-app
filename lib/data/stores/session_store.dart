@@ -1,0 +1,105 @@
+import '../models/models.dart';
+import 'directory_store.dart';
+import 'store.dart';
+
+enum Appearance { system, light, dark }
+
+/// Who is signed in on this device, and how they like the app to behave.
+class SessionStore extends SchoolStore {
+  SessionStore(super.clock, {required this.directory});
+
+  final DirectoryStore directory;
+
+  /// Every demo account shares this password. A real build replaces
+  /// [signIn] with a call to the school's identity provider.
+  static const demoPassword = 'sundial';
+
+  String? _personId;
+  String? _childId;
+  Appearance _appearance = Appearance.system;
+  bool _reduceMotion = false;
+  bool _haptics = true;
+  bool _changedDemo = false;
+
+  bool get isSignedIn => _personId != null && directory.find(_personId) != null;
+
+  /// The signed-in person. Only read this below the sign-in screen.
+  Person get me => directory.person(_personId!);
+  Role get role => me.role;
+
+  Appearance get appearance => _appearance;
+  bool get reduceMotion => _reduceMotion;
+  bool get haptics => _haptics;
+
+  /// True once anyone has changed demo data on this device.
+  bool get changedDemo => _changedDemo;
+
+  /// The student whose data the current screen should show: a student sees
+  /// themselves, a parent sees the child they picked.
+  Student get focusStudent => switch (me) {
+    Student s => directory.student(s.id),
+    Guardian g => _childOf(g),
+    Staff _ => directory.students.first,
+  };
+
+  Student _childOf(Guardian g) {
+    final children = directory.childrenOf(g.id);
+    return children.where((c) => c.id == _childId).firstOrNull ??
+        children.first;
+  }
+
+  /// Checks an email and password. Returns what went wrong, or null.
+  String? signIn(String email, String password) {
+    final match = directory.people
+        .where(
+          (p) => p.active && p.email.toLowerCase() == email.trim().toLowerCase(),
+        )
+        .firstOrNull;
+    if (match == null) return 'No account uses that email';
+    if (password != demoPassword) return 'That password is not right';
+    signInAs(match.id);
+    return null;
+  }
+
+  void signInAs(String personId) => commit(() {
+    _personId = personId;
+    _childId = null;
+  });
+
+  void signOut() => commit(() => _personId = null);
+
+  void pickChild(String childId) => commit(() => _childId = childId);
+
+  void setAppearance(Appearance value) => commit(() => _appearance = value);
+  void setReduceMotion({required bool on}) => commit(() => _reduceMotion = on);
+  void setHaptics({required bool on}) => commit(() => _haptics = on);
+
+  void setRealTime({required bool on}) => commit(() => clock.useRealTime = on);
+
+  void noteChange() => _changedDemo = true;
+
+  @override
+  String get key => 'session';
+
+  @override
+  Json toJson() => {
+    'personId': _personId,
+    'childId': _childId,
+    'appearance': _appearance.name,
+    'reduceMotion': _reduceMotion,
+    'haptics': _haptics,
+    'realTime': clock.useRealTime,
+    'changedDemo': _changedDemo,
+  };
+
+  @override
+  void restore(Json json) => commit(() {
+    _personId = json.strOr('personId');
+    _childId = json.strOr('childId');
+    _appearance = Appearance.values.byName(json.str('appearance'));
+    _reduceMotion = json.flag('reduceMotion');
+    _haptics = json.flag('haptics');
+    _changedDemo = json.flag('changedDemo');
+    clock.useRealTime = json.flag('realTime');
+  });
+}
