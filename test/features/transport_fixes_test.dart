@@ -303,6 +303,24 @@ void main() {
       }
     });
 
+    testWidgets('sees when a child who came late came in', (tester) async {
+      // Nobody had driven the bus yet when the day began.
+      final (school, advance) = tickingSchool(DateTime(2026, 3, 17, 7));
+      advance(const Duration(hours: 2, minutes: 12));
+      school.frontDesk.logLate(Cast.leo, 'Overslept');
+      await _today(tester, school, child: Cast.leo);
+      expect(find.text('9:12'), findsOneWidget);
+    });
+
+    testWidgets('is reminded of a club that meets while the bus leaves', (
+      tester,
+    ) async {
+      // Leo has football on a Friday.
+      final (school, _) = tickingSchool(DateTime(2026, 3, 20, 13));
+      await _today(tester, school, child: Cast.leo, height: 3000);
+      expect(find.textContaining('unless Leo stays for'), findsOneWidget);
+    });
+
     testWidgets('sees notices for the child they have picked', (tester) async {
       final school = demoSchool();
       const goggles = 'Bring your goggles';
