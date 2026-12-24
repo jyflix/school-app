@@ -98,7 +98,7 @@ class RiderStatus {
     return RiderStatus(
       '$who ${self ? 'get' : 'gets'} ${morning ? 'on' : 'off'} at $place',
       lateLeaving(transport, trip)
-          ? 'The bus has not set off yet.'
+          ? 'This page changes as soon as the bus leaves.'
           : morning
           ? 'Be at the stop by ${fmt.minute(transport.timeAt(trip, stop!))}.'
           : self

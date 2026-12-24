@@ -161,17 +161,18 @@ void main() {
       final (school, _) = tickingSchool(DateTime(2026, 3, 17, 14, 55));
       final t = school.transport..start('north', TripRun.afternoon);
       t.tickOn(t.trip('north', TripRun.afternoon), Cast.maya);
+      // It is three minutes behind, and has not left.
       await _show(tester, school, Feature.transport, Cast.mbeki, arg: 'north');
       final stop = find.text('Lakeside');
       await tester.ensureVisible(stop);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(stop);
       await settle(tester);
-      expect(find.text('Afternoon run, 3:12 pm'), findsOneWidget);
+      expect(find.text('Afternoon run, 3:15 pm'), findsOneWidget);
       expect(find.text('On the bus'), findsOneWidget);
       await tester.tap(find.text('Maya Fernandes'));
       await settle(tester);
-      expect(find.text('Afternoon run, 3:12 pm'), findsNothing);
+      expect(find.text('Afternoon run, 3:15 pm'), findsNothing);
       expect(find.text('Grade 8B'), findsWidgets);
     });
 
@@ -189,7 +190,7 @@ void main() {
       await tester.tap(find.text('Undo'));
       await settle(tester, 1000);
       expect(find.text('Help needed on the North loop'), findsOneWidget);
-      // It is still there for the principal, who has their own copy.
+      // Undone, it is there again for the principal as well.
       await _show(tester, school, Feature.transport, Cast.cho, arg: 'north');
       expect(find.text('Help needed on the North loop'), findsOneWidget);
     });
@@ -277,7 +278,8 @@ void main() {
       expect(school.inbox.forPerson(Cast.nowak), hasLength(before + 1));
       say(travelling: true);
       expect(now().skipped, isEmpty);
-      expect(school.inbox.forPerson(Cast.nowak), hasLength(before + 2));
+      // The driver hears how it stands, in place of what was said before.
+      expect(school.inbox.forPerson(Cast.nowak), hasLength(before + 1));
     });
   });
 }
