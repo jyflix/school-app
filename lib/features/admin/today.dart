@@ -234,6 +234,10 @@ class _Decision extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
+    final due = by == null
+        ? null
+        : Tag(by!, icon: Symbols.schedule_rounded, tone: Tone.warn);
+    final below = context.largeText || context.cramped;
     return Pressable(
       onTap: () => context.open(feature, arg: arg),
       dip: .985,
@@ -263,15 +267,17 @@ class _Decision extends StatelessWidget {
                   Text(
                     detail,
                     style: type.small,
-                    maxLines: 2,
+                    maxLines: below ? 4 : 2,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (below && due != null)
+                    Padding(padding: const EdgeInsets.only(top: 6), child: due),
                 ],
               ),
             ),
             const SizedBox(width: 10),
-            if (by case final time?)
-              Tag(time, icon: Symbols.schedule_rounded, tone: Tone.warn)
+            if (due != null && !below)
+              due
             else
               Icon(Symbols.chevron_right_rounded, color: p.inkFaint, size: 22),
           ],

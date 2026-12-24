@@ -307,9 +307,7 @@ void main() {
       expect(find.text('Top-up from Anita Fernandes'), findsWidgets);
     });
 
-    testWidgets('for today is final, and closes when lunch starts', (
-      tester,
-    ) async {
+    testWidgets('for today can be changed until lunch starts', (tester) async {
       final (school, advance) = tickingSchool();
       s = school;
       await open(
@@ -319,7 +317,7 @@ void main() {
         size: const Size(390, 1500),
       );
       expect(
-        find.text('Order by 11:40 am. It cannot be changed afterwards.'),
+        find.text('Order by 11:40 am. You can change it until then.'),
         findsOne,
       );
       expect(find.text('Top up'), findsNothing);
@@ -327,11 +325,13 @@ void main() {
       await settle(tester, 700);
       await tester.tap(find.text(r'Order lunch for $2.20'));
       await settle(tester, 700);
-      expect(
-        find.text('Ordered for today. It can no longer be changed.'),
-        findsOne,
-      );
-      expect(find.text('Cancel lunch'), findsNothing);
+      expect(find.text('Ordered for today'), findsOne);
+      expect(find.text('Change or cancel it by 11:40 am.'), findsOne);
+      await tester.tap(find.text('Water'));
+      await settle(tester, 900);
+      await tester.tap(find.textContaining('Change order to'));
+      await settle(tester, 700);
+      expect(s.canteen.orderFor(Cast.maya, _today)!.dishIds, hasLength(2));
 
       // After lunch the page moves on to tomorrow by itself.
       advance(const Duration(hours: 2));

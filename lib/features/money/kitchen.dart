@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'bits.dart';
 import 'dish_art.dart';
 import 'lunch_menu.dart';
 
@@ -33,12 +34,16 @@ class _KitchenPageState extends State<KitchenPage> {
     // The menu's order, so a dish keeps its place whatever sells best.
     final dishes = [...menu]
       ..sort((a, b) => a.kind.index.compareTo(b.kind.index));
-    final careful = [
-      for (final o in orders)
-        if (directory.find(o.studentId) case final Student s
-            when s.allergies.isNotEmpty)
-          s,
-    ]..sort((a, b) => a.name.compareTo(b.name));
+    final stop = <(Student, List<DishClash>)>[], careful = <Student>[];
+    for (final o in orders) {
+      if (directory.find(o.studentId) case final Student s
+          when s.allergies.isNotEmpty) {
+        final found = canteen.clashes(o);
+        found.isEmpty ? careful.add(s) : stop.add((s, found));
+      }
+    }
+    careful.sort((a, b) => a.name.compareTo(b.name));
+    stop.sort((a, b) => a.$1.name.compareTo(b.$1.name));
 
     return PageFrame(
       title: 'Lunch',
@@ -63,6 +68,26 @@ class _KitchenPageState extends State<KitchenPage> {
             orders.length,
             of: directory.students.length,
           ),
+          // Ordered before the allergy was known.
+          if (stop.isNotEmpty)
+            Section(
+              title: 'Do not serve',
+              child: Rows(
+                indent: 58,
+                children: [
+                  for (final (s, found) in stop)
+                    RowTile(
+                      leading: Avatar(s),
+                      title: '${s.displayName}, ${s.classId}',
+                      subtitleWidget: StatusLine(
+                        clashLine(found),
+                        icon: Symbols.block_rounded,
+                        tone: Tone.bad,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           Section(
             title: orders.isEmpty ? 'On the menu' : 'To cook',
             child: Rows(
@@ -150,15 +175,28 @@ class _CookRow extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final count = this.count;
+    // With large text the number goes under the picture, so that the words have
+    // room.
+    final below = context.largeText || context.cramped;
+    final picture = Opacity(
+      opacity: count == 0 ? .4 : 1,
+      child: DishArt(dish, width: 78),
+    );
+    final number = count == null
+        ? null
+        : Odometer(
+            '$count',
+            style: type.figure.copyWith(
+              fontSize: 44,
+              color: count == 0 ? p.inkFaint : null,
+            ),
+          );
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            Opacity(
-              opacity: count == 0 ? .4 : 1,
-              child: DishArt(dish, width: 78),
-            ),
+            if (below) Column(children: [picture, ?number]) else picture,
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -169,15 +207,9 @@ class _CookRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (count != null) ...[
+            if (!below && number != null) ...[
               const SizedBox(width: 12),
-              Odometer(
-                '$count',
-                style: type.figure.copyWith(
-                  fontSize: 44,
-                  color: count == 0 ? p.inkFaint : null,
-                ),
-              ),
+              number,
             ],
           ],
         ),

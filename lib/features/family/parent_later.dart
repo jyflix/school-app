@@ -42,6 +42,13 @@ class LaterToday extends StatelessWidget {
                   for (final id in order.dishIds) canteen.dish(id).name,
                 ]),
                 subtitle: 'Lunch at ${fmt.minute(lunch.start)}',
+                trailing: canteen.clashes(order).isNotEmpty
+                    ? const Tag(
+                        'Allergy',
+                        icon: Symbols.warning_rounded,
+                        tone: Tone.bad,
+                      )
+                    : null,
                 onTap: openLunch,
               )
             else if (minute < lunch.end)

@@ -211,18 +211,20 @@ List<FeeMonth> feesByMonth(FinanceStore finance, {int take = 6}) {
   );
 }
 
-Finding feesFinding(FinanceStore finance, Fmt fmt) {
-  final billed = finance.billed;
-  if (billed == 0) return _tooEarly('Nothing has been billed yet.');
-  final owed = finance.outstanding;
+/// Fees billed since [termStart], as the fees page and the money report count
+/// them.
+Finding feesFinding(FinanceStore finance, DateTime termStart, Fmt fmt) {
+  final (:billed, :paid) = finance.billedSince(termStart);
+  if (billed == 0) return _tooEarly('Nothing has been billed this term.');
+  final owed = billed - paid;
   if (owed == 0) {
     return (
       answer: 'Yes',
       tone: Tone.good,
-      detail: 'Everything that was billed has been paid.',
+      detail: 'Everything that was billed this term has been paid.',
     );
   }
-  final share = (billed - owed) / billed;
+  final share = paid / billed;
   final late = finance.overdue.length;
   return (
     answer: share >= .95
@@ -236,7 +238,7 @@ Finding feesFinding(FinanceStore finance, Fmt fmt) {
         ? Tone.warn
         : Tone.bad,
     detail:
-        '${Fmt.percent(share)} of what was billed is paid. '
+        '${Fmt.percent(share)} of what was billed this term is paid. '
         '${fmt.money(owed)} is still to come, and '
         '${late == 0 ? 'no bill is' : Fmt.count(late, 'bill is', 'bills are')} '
         'overdue.',

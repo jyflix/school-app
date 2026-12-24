@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'bits.dart';
+import 'lunch_menu.dart' show clashLine;
 import 'wallet.dart';
 
 /// The bottom of the lunch page: the tray, what it comes to, and the one thing
@@ -90,19 +91,30 @@ class LunchTrayBar extends StatelessWidget {
     final canteen = context.watch<CanteenStore>();
     final on = fmt.dayInline(day);
     final order = this.order;
+    final past = day.isBefore(dayOf(fmt.now));
+    final unsafe = order == null ? const <DishClash>[] : canteen.clashes(order);
+    if (order != null && unsafe.isNotEmpty && !past && !_changed) {
+      return _Unsafe(
+        student,
+        unsafe,
+        onCancel: canChange ? () => _cancel(context, order) : null,
+      );
+    }
     if (!canChange) {
       return _Quiet(
         order == null
             ? closed
                   ? 'Lunch has been served today. Choose another day.'
                   : 'No lunch was ordered.'
-            : day.isBefore(dayOf(fmt.now))
+            : past
             ? 'This was lunch $on.'
             : 'Ordered for today. It can no longer be changed.',
         icon: order == null
             ? Symbols.no_meals_rounded
-            : Symbols.check_circle_rounded,
-        tone: order == null ? Tone.plain : Tone.good,
+            : unsafe.isEmpty
+            ? Symbols.check_circle_rounded
+            : Symbols.history_rounded,
+        tone: order == null || unsafe.isNotEmpty ? Tone.plain : Tone.good,
       );
     }
     if (order != null && !_changed) {
@@ -167,7 +179,9 @@ class LunchTrayBar extends StatelessWidget {
       danger: true,
     );
     if (!sure || !context.mounted) return;
-    context.read<CanteenStore>().cancelOrder(order.id);
+    if (!context.read<CanteenStore>().cancelOrder(order.id)) {
+      return Toast.problem(context, 'Orders for that day have closed.');
+    }
     onDone();
   }
 }
@@ -195,6 +209,45 @@ class _Placed extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// What was ordered has something in it the student must not have.
+class _Unsafe extends StatelessWidget {
+  const _Unsafe(this.student, this.clashes, {required this.onCancel});
+
+  final Student student;
+  final List<DishClash> clashes;
+
+  /// Null once orders have closed.
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = context.read<SessionStore>().me.id == student.id;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: StatusLine(
+            '${clashLine(clashes)}, which '
+            '${mine ? 'you are' : '${student.firstName} is'} allergic to.'
+            '${onCancel == null ? ' Orders have closed, so speak to the front desk.' : ''}',
+            icon: Symbols.warning_rounded,
+            tone: Tone.bad,
+          ),
+        ),
+        if (onCancel != null)
+          AppButton(
+            'Cancel lunch',
+            wide: true,
+            kind: ButtonKind.danger,
+            onPressed: onCancel,
+          ),
+      ],
     );
   }
 }

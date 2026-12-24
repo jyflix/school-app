@@ -195,6 +195,7 @@ class _DetailsState extends State<_Details> {
             EditRow(
               label: 'Email',
               value: info.email,
+              shown: breakable(info.email),
               icon: Symbols.mail_rounded,
               keyboard: TextInputType.emailAddress,
               problem: (t) => _emailShape.hasMatch(t)

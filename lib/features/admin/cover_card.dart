@@ -122,6 +122,9 @@ class _CoverCardState extends State<CoverCard> {
     );
   }
 
+  /// Large text leaves no room for anything beside a name.
+  bool get _below => context.largeText || context.cramped;
+
   Widget _change() => AppButton(
     'Change',
     kind: ButtonKind.plain,
@@ -152,10 +155,11 @@ class _CoverCardState extends State<CoverCard> {
                   '${coverTime(context, _cover)}',
                   style: context.type.small,
                 ),
+                if (_below && !_choosing) _change(),
               ],
             ),
           ),
-          if (!_choosing) _change(),
+          if (!_below && !_choosing) _change(),
         ],
       ),
     );
@@ -168,6 +172,15 @@ class _CoverCardState extends State<CoverCard> {
     final away = directory.nameOf(_cover.absentTeacherId);
     final id = _shown ?? _cover.coverTeacherId ?? _cover.absentTeacherId;
     final covered = id != _cover.absentTeacherId;
+    final end = covered && !_choosing
+        ? _change()
+        : covered
+        ? null
+        : const Tag(
+            'No teacher',
+            tone: Tone.warn,
+            icon: Symbols.person_off_rounded,
+          );
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
       decoration: BoxDecoration(
@@ -208,19 +221,17 @@ class _CoverCardState extends State<CoverCard> {
                           : 'Away: ${_cover.note.toLowerCase()}',
                       style: context.type.small,
                     ),
+                    if (_below && end != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: end,
+                      ),
                   ],
                 ),
               ),
             ),
           ),
-          if (covered && !_choosing)
-            _change()
-          else if (!covered)
-            const Tag(
-              'No teacher',
-              tone: Tone.warn,
-              icon: Symbols.person_off_rounded,
-            ),
+          if (!_below) ?end,
         ],
       ),
     );

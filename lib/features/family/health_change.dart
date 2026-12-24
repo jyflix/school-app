@@ -175,6 +175,8 @@ class _EditAllergiesState extends State<_EditAllergies> {
           .student(widget.student.id)
           .copyWith(allergies: [..._picked, if (other.isNotEmpty) other]),
     );
+    // Lunch may already be ordered.
+    context.read<CanteenStore>().recheck(widget.student.id);
     Haptic.success(context);
     Navigator.of(context).pop();
   }

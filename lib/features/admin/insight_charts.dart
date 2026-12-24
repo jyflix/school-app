@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/nav.dart';
@@ -8,6 +10,10 @@ import 'findings.dart';
 
 String _percent(double v) => '${v.round()}%';
 String _exact(double v) => '${v.toStringAsFixed(1)}%';
+
+/// How far an axis has to reach to cover [points]. In fours, so that no label
+/// lands between two whole numbers and repeats the one before.
+double _reach(double points) => 4.0 * math.max(1, (points / 4).ceil());
 
 /// Room for the dot at the end of a line, which the unfolding would cut off.
 const _lineEnd = EdgeInsetsDirectional.only(end: 8);
@@ -45,6 +51,11 @@ class AttendanceChart extends StatelessWidget {
             series: series,
             format: _exact,
             axisFormat: _percent,
+            low:
+                100 -
+                _reach(
+                  100 - weeks.map((w) => w.rate * 100).fold(100, math.min),
+                ),
             high: 100,
             area: true,
             height: 190,
@@ -97,6 +108,8 @@ class ResultsChart extends StatelessWidget {
       for (final MapEntry(key: grade, value: scores) in grades.entries)
         ChartSeries('Grade $grade', scores),
     ];
+    final all = [for (final scores in grades.values) ...scores.nonNulls];
+    final low = all.fold(100.0, math.min).floorToDouble();
     return _WithLink(
       'See every exam',
       Feature.exams,
@@ -112,6 +125,8 @@ class ResultsChart extends StatelessWidget {
             series: series,
             format: _exact,
             axisFormat: _percent,
+            low: low,
+            high: low + _reach(all.fold(low, math.max) - low),
             height: 210,
           ),
         ),

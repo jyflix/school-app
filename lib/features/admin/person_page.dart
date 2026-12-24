@@ -315,10 +315,7 @@ class _Contact extends StatelessWidget {
           EditRow(
             label: 'Email, used to sign in',
             value: person.email,
-            // Lets a long address break before the @ and after a dot.
-            shown: person.email
-                .replaceAll('.', '.\u200B')
-                .replaceFirst('@', '\u200B@'),
+            shown: breakable(person.email),
             icon: Symbols.mail_rounded,
             keyboard: TextInputType.emailAddress,
             problem: (t) => _emailProblem(directory, t),
