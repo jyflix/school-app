@@ -505,7 +505,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.text('Approved for Ayaan Morales.'), findsOneWidget);
-      expect(find.byType(LeaveLetter), findsOneWidget);
+      final letter = find.byType(LeaveLetter);
+      expect(letter, findsOneWidget);
+      // The next letter is in its place at once. Only the pause that keeps a
+      // second tap off it is still running.
+      final place = tester.getRect(letter);
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(tester.getRect(letter), place);
+      await tester.pump();
       expect(tester.hasRunningAnimations, isFalse);
     });
 
@@ -532,7 +539,7 @@ void main() {
         role: Role.admin,
       );
       await settle(tester);
-      expect(find.text('That request is gone'), findsOneWidget);
+      expect(find.text('That request is not here any more'), findsOneWidget);
     });
   });
 }

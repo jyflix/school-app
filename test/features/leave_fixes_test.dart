@@ -176,7 +176,10 @@ void main() {
     s.directory.setHomeroom('8B', Cast.moreno);
     await show(tester, s, page(Feature.leave, r.id), role: Role.teacher);
     expect(find.text('Withdraw this request'), findsNothing);
-    expect(find.text('Fever since last night'), findsNothing);
+    expect(
+      find.textContaining('Fever since', findRichText: true),
+      findsNothing,
+    );
   });
 
   testWidgets('asking for a child who is in school points to a gate pass', (

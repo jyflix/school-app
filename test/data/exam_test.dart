@@ -47,4 +47,27 @@ void main() {
         lines.length;
     expect(s.exams.averageBeside(Cast.maya, exam), closeTo(mean, .001));
   });
+
+  test('releasing results tells those who have some, wherever they are', () {
+    final exam = s.exams.exams.lastWhere(
+      (e) => !e.published && s.exams.overall(Cast.maya, e.id) != null,
+    );
+    s.directory.moveToClass(Cast.maya, '8A');
+    final joined = s.directory.enrol(
+      name: 'Wren Holloway',
+      classId: '8B',
+      guardianName: 'Ada Holloway',
+      guardianPhone: '+1 555 0100',
+    );
+    s.exams.publish(exam.id);
+    List<String> links(String id) => [
+      for (final a in s.inbox.forPerson(id)) a.link ?? '',
+    ];
+    expect(links(Cast.maya), contains('reportCard:${exam.id}'));
+    // Nothing to open yet, so nothing to announce.
+    expect(links(joined.id), isNot(contains('reportCard:${exam.id}')));
+    final told = s.inbox.forPerson(Cast.maya).length;
+    s.exams.publish(exam.id);
+    expect(s.inbox.forPerson(Cast.maya), hasLength(told));
+  });
 }

@@ -254,7 +254,10 @@ void main() {
       await press(tester, find.text('Computing'));
       await press(tester, button('Schedule exams'));
       expect(find.text('Schedule Spring check?'), findsOneWidget);
-      final families = familiesIn(s.directory, {'5A', '8B'});
+      final families = familiesOf([
+        ...s.directory.studentsIn('5A'),
+        ...s.directory.studentsIn('8B'),
+      ]);
       expect(
         find.textContaining('$families families will be told the dates'),
         findsOneWidget,
@@ -328,9 +331,7 @@ void main() {
 
     testWidgets('results go home only once the office agrees', (tester) async {
       final s = await open(tester, Feature.exams, Role.admin);
-      final families = familiesIn(s.directory, {
-        for (final c in s.directory.classes) c.id,
-      });
+      final families = familiesOf(s.directory.students);
       await press(tester, button('Release results'));
       expect(find.text('Release Unit test 2?'), findsOneWidget);
       expect(

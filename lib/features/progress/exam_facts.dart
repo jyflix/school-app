@@ -33,10 +33,9 @@ extension MarkingState on Marking {
   double get share => of == 0 ? 1 : done / of;
 }
 
-/// How many families have a child in these classes. Brothers and sisters share
-/// their guardians, so they count once.
-int familiesIn(DirectoryStore directory, Set<String> classIds) => {
-  for (final s in directory.students)
-    if (classIds.contains(s.classId))
-      s.guardianIds.isEmpty ? s.id : ([...s.guardianIds]..sort()).join('|'),
+/// How many families these students come from. Brothers and sisters share their
+/// guardians, so they count once.
+int familiesOf(Iterable<Student> students) => {
+  for (final s in students)
+    s.guardianIds.isEmpty ? s.id : ([...s.guardianIds]..sort()).join('|'),
 }.length;

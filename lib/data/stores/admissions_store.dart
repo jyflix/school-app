@@ -80,7 +80,7 @@ class AdmissionsStore extends SchoolStore {
     );
     move(id, AdmissionStage.enrolled);
     inbox.notify(
-      [directory.classById(classId).homeroomTeacherId],
+      [directory.leadOf(classId).id],
       kind: AlertKind.notice,
       title: '${a.name} is joining $classId',
       body: 'A new student for your class.',
