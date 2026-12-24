@@ -71,7 +71,8 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     child: widget.child,
     builder: (context, child) {
       final t = _t.value;
-      if (t == 1) return child!;
+      // The wrappers stay when it is over. Taking them away would rebuild the
+      // child from scratch and restart whatever it was doing.
       return Opacity(
         opacity: t.clamp(0, 1),
         child: Transform.translate(
@@ -154,7 +155,7 @@ class Unfold extends StatelessWidget {
       child: AnimatedAlign(
         duration: duration,
         curve: Motion.enter,
-        alignment: Alignment.topCenter,
+        alignment: AlignmentDirectional.topStart,
         heightFactor: open ? 1 : 0,
         child: AnimatedOpacity(
           duration: duration,

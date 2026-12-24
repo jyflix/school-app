@@ -185,6 +185,7 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
       startsAt: _at(photo, 9),
       endsAt: _at(photo, 13),
       place: 'Front steps',
+      asksReply: false,
     ),
     SchoolEvent(
       id: 'ev-football',
@@ -222,6 +223,7 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
       endsAt: _at(addDays(art, 4), 15),
       place: 'Whole school',
       allDay: true,
+      asksReply: false,
     ),
     SchoolEvent(
       id: 'ev-fair',
@@ -246,6 +248,7 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
       endsAt: _at(trip, 16),
       place: 'City Science Museum',
       audience: const Audience(classIds: {'8A', '8B'}),
+      asksReply: false,
     ),
     SchoolEvent(
       id: 'ev-concert',
@@ -268,6 +271,7 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
       endsAt: _at(closed, 23, 59),
       place: 'Larkfield School',
       allDay: true,
+      asksReply: false,
     ),
   ];
 }
@@ -348,6 +352,7 @@ List<Club> demoClubs(List<Student> students) {
   return [
     Club(
       id: 'cl-garden',
+      emblem: 'garden',
       name: 'Eco garden',
       about:
           'Grow food, build bug hotels and work out what the slugs are up to.',
@@ -360,6 +365,7 @@ List<Club> demoClubs(List<Student> students) {
     ),
     Club(
       id: 'cl-robot',
+      emblem: 'robot',
       name: 'Robotics',
       about: 'Build it, code it, watch it drive into a wall, fix it.',
       leadId: Cast.zhang,
@@ -371,6 +377,7 @@ List<Club> demoClubs(List<Student> students) {
     ),
     Club(
       id: 'cl-choir',
+      emblem: 'music',
       name: 'Choir',
       about: 'No audition. If you can hum, you can join.',
       leadId: Cast.reyes,
@@ -382,6 +389,7 @@ List<Club> demoClubs(List<Student> students) {
     ),
     Club(
       id: 'cl-chess',
+      emblem: 'chess',
       name: 'Chess',
       about: 'Beginners welcome. Mr Petrov only beats you kindly.',
       leadId: Cast.petrov,
@@ -393,6 +401,7 @@ List<Club> demoClubs(List<Student> students) {
     ),
     Club(
       id: 'cl-football',
+      emblem: 'football',
       name: 'Football',
       about: 'Mixed training for every level, whatever the weather.',
       leadId: Cast.brown,
@@ -404,6 +413,7 @@ List<Club> demoClubs(List<Student> students) {
     ),
     Club(
       id: 'cl-drama',
+      emblem: 'drama',
       name: 'Drama',
       about: 'This term: a murder mystery where the audience picks the ending.',
       leadId: Cast.whitlock,
@@ -415,6 +425,7 @@ List<Club> demoClubs(List<Student> students) {
     ),
     Club(
       id: 'cl-art',
+      emblem: 'art',
       name: 'Open studio',
       about: 'Paint, clay and printing. Bring an idea or borrow one.',
       leadId: Cast.lindholm,
@@ -426,6 +437,7 @@ List<Club> demoClubs(List<Student> students) {
     ),
     Club(
       id: 'cl-debate',
+      emblem: 'debate',
       name: 'Debate',
       about: 'Learn to argue both sides, then swap.',
       leadId: Cast.solberg,

@@ -44,6 +44,9 @@ abstract final class Toast {
         ?._show(_ToastData(message, Symbols.error_rounded, null, null, false));
   }
 
+  /// Sends the current message away early, e.g. because it would cover a button.
+  static void clear(BuildContext context) => _host(context)?._dismiss();
+
   static _ToastHostState? _host(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_ToastScope>()?.host ??
       context.findAncestorStateOfType<_ToastHostState>();
@@ -86,7 +89,7 @@ class _ToastHostState extends State<ToastHost>
   }
 
   void _dismiss() {
-    if (_controller.value < .9) _controller.forward(from: .9);
+    if (_data != null && _controller.value < .9) _controller.forward(from: .9);
   }
 
   @override
@@ -224,30 +227,34 @@ Future<T?> showSheet<T>(
 
   /// Colours for the sheet, when they differ from the page's.
   ThemeData? theme,
-}) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  useRootNavigator: true,
-  useSafeArea: true,
-  sheetAnimationStyle: context.calm
-      ? AnimationStyle.noAnimation
-      : const AnimationStyle(
-          duration: Motion.slow,
-          curve: Motion.enter,
-          reverseDuration: Motion.base,
-          reverseCurve: Curves.easeIn,
-        ),
-  constraints: const BoxConstraints(maxWidth: Layout.maxWidth),
-  backgroundColor: theme?.extension<Palette>()?.raised,
-  builder: (context) => Theme(
-    data: theme ?? Theme.of(context),
-    child: _Sheet(
-      title: title,
-      message: message,
-      child: Builder(builder: builder),
+}) {
+  // A message still on screen would sit on top of the sheet's buttons.
+  Toast.clear(context);
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    useSafeArea: true,
+    sheetAnimationStyle: context.calm
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: Motion.slow,
+            curve: Motion.enter,
+            reverseDuration: Motion.base,
+            reverseCurve: Curves.easeIn,
+          ),
+    constraints: const BoxConstraints(maxWidth: Layout.maxWidth),
+    backgroundColor: theme?.extension<Palette>()?.raised,
+    builder: (context) => Theme(
+      data: theme ?? Theme.of(context),
+      child: _Sheet(
+        title: title,
+        message: message,
+        child: Builder(builder: builder),
+      ),
     ),
-  ),
-);
+  );
+}
 
 class _Sheet extends StatelessWidget {
   const _Sheet({this.title, this.message, required this.child});

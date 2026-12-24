@@ -105,6 +105,7 @@ final class SchoolEvent {
     required this.place,
     this.audience = Audience.everyone,
     this.allDay = false,
+    this.asksReply = true,
     this.rsvps = const {},
     this.createdBy,
   });
@@ -118,6 +119,9 @@ final class SchoolEvent {
   final String place;
   final Audience audience;
   final bool allDay;
+
+  /// Whether people are asked if they are coming.
+  final bool asksReply;
 
   /// Person id to reply.
   final Map<String, Rsvp> rsvps;
@@ -138,6 +142,7 @@ final class SchoolEvent {
     place: place,
     audience: audience,
     allDay: allDay,
+    asksReply: asksReply,
     rsvps: rsvps ?? this.rsvps,
     createdBy: createdBy,
   );
@@ -152,6 +157,7 @@ final class SchoolEvent {
     'place': place,
     'audience': audience.toJson(),
     'allDay': allDay,
+    'asksReply': asksReply,
     'rsvps': {for (final e in rsvps.entries) e.key: e.value.name},
     'createdBy': createdBy,
   };
@@ -166,6 +172,7 @@ final class SchoolEvent {
     place: j.str('place'),
     audience: Audience.fromJson(j.object('audience')),
     allDay: j.flag('allDay'),
+    asksReply: j.flag('asksReply'),
     rsvps: {
       for (final e in j.object('rsvps').entries)
         e.key: Rsvp.values.byName(e.value! as String),
@@ -413,6 +420,7 @@ final class Club {
     required this.place,
     required this.capacity,
     required this.memberIds,
+    this.emblem = 'star',
   });
 
   final String id;
@@ -427,6 +435,9 @@ final class Club {
   final int capacity;
   final Set<String> memberIds;
 
+  /// Which picture is on the club's patch.
+  final String emblem;
+
   bool get isFull => memberIds.length >= capacity;
 
   Club copyWith({Set<String>? memberIds}) => Club(
@@ -439,6 +450,7 @@ final class Club {
     place: place,
     capacity: capacity,
     memberIds: memberIds ?? this.memberIds,
+    emblem: emblem,
   );
 
   Json toJson() => {
@@ -451,6 +463,7 @@ final class Club {
     'place': place,
     'capacity': capacity,
     'memberIds': memberIds.toList(),
+    'emblem': emblem,
   };
 
   factory Club.fromJson(Json j) => Club(
@@ -463,6 +476,7 @@ final class Club {
     place: j.str('place'),
     capacity: j.integer('capacity'),
     memberIds: j.strings('memberIds').toSet(),
+    emblem: j.str('emblem'),
   );
 }
 

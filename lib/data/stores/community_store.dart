@@ -134,6 +134,7 @@ class CommunityStore extends SchoolStore {
     required String place,
     required String createdBy,
     bool allDay = false,
+    bool asksReply = true,
     Audience audience = Audience.everyone,
   }) {
     final e = SchoolEvent(
@@ -146,6 +147,7 @@ class CommunityStore extends SchoolStore {
       place: place,
       audience: audience,
       allDay: allDay,
+      asksReply: asksReply,
       createdBy: createdBy,
     );
     commit(() => _events = [..._events, e]);
@@ -231,6 +233,32 @@ class CommunityStore extends SchoolStore {
   Club club(String id) => _clubs.firstWhere((c) => c.id == id);
   List<Club> clubsOf(String studentId) =>
       _clubs.where((c) => c.memberIds.contains(studentId)).toList();
+
+  Club startClub({
+    required String name,
+    required String about,
+    required String leadId,
+    required int weekday,
+    required int time,
+    required String place,
+    required int capacity,
+    String emblem = 'star',
+  }) {
+    final c = Club(
+      id: newId('club'),
+      name: name,
+      about: about,
+      leadId: leadId,
+      weekday: weekday,
+      time: time,
+      place: place,
+      capacity: capacity,
+      memberIds: const {},
+      emblem: emblem,
+    );
+    commit(() => _clubs = [..._clubs, c]);
+    return c;
+  }
 
   /// Joins or leaves. Returns false when the club is full.
   bool toggleClub(String clubId, String studentId) {

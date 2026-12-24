@@ -259,7 +259,7 @@ class _Board extends StatelessWidget {
                   width: 18,
                   height: 18,
                   decoration: BoxDecoration(
-                    color: p.sun,
+                    color: p.accent,
                     shape: BoxShape.circle,
                     border: Border.all(color: p.canvas, width: 2.5),
                   ),

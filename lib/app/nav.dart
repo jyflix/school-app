@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/stores/inbox_store.dart';
 import '../data/stores/session_store.dart';
 import 'feature.dart';
 
@@ -30,7 +31,11 @@ extension AppNavigation on BuildContext {
   /// Goes to a feature: switches tab if it is one of this role's tabs, else
   /// opens it on top of the current page.
   Future<void> open(Feature feature, {String? arg}) async {
-    final role = read<SessionStore>().role;
+    final session = read<SessionStore>();
+    final role = session.role;
+    if (arg != null) {
+      read<InboxStore>().markAbout(session.me.id, '${feature.name}:$arg');
+    }
     if (arg == null && Feature.tabsFor(role).contains(feature)) {
       Navigator.of(this, rootNavigator: true).popUntil((r) => r.isFirst);
       read<CurrentTab>().value = feature;

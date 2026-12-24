@@ -80,6 +80,14 @@ final class Fmt {
     return day(t);
   }
 
+  /// [ago] in the middle of a sentence: `Mr Okafor, yesterday`.
+  String agoInline(DateTime t) {
+    final text = ago(t);
+    return text == 'Just now' || text == 'Yesterday'
+        ? text.toLowerCase()
+        : text;
+  }
+
   /// `45 min`, `1 h`, `1 h 20 min`.
   static String minutes(int total) {
     if (total < 60) return '$total min';

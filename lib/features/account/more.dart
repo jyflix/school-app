@@ -95,7 +95,12 @@ class _MorePageState extends State<MorePage> {
     final features = [...starts, ...contains];
     final people = q.length < 2
         ? const <Person>[]
-        : context.read<DirectoryStore>().search(q).take(8).toList();
+        : context
+              .read<DirectoryStore>()
+              .search(q)
+              .where((p) => canFind(context.read<SessionStore>().me, p))
+              .take(8)
+              .toList();
     if (features.isEmpty && people.isEmpty) {
       return const EmptyState(
         title: 'No matches',

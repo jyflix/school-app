@@ -294,13 +294,10 @@ enum Feature {
     Role.admin,
     Role.frontDesk,
   }, 'applicants enquiries enrol new students'),
-  helpdesk(
-    'Helpdesk',
-    Symbols.build_rounded,
-    FeatureGroup.office,
-    _staff,
-    'tickets repairs broken it support',
-  ),
+  helpdesk('Helpdesk', Symbols.build_rounded, FeatureGroup.office, {
+    Role.parent,
+    ..._staff,
+  }, 'tickets repairs broken it support ask the office problem'),
   school('School details', Symbols.domain_rounded, FeatureGroup.office, {
     Role.admin,
   }, 'settings name address classes subjects'),

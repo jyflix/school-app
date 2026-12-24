@@ -17,6 +17,30 @@ String describe(BuildContext context, Person person) {
   };
 }
 
+/// Whether [me] can look [other] up and write to them. Staff can find anyone.
+/// Students find staff and their own class; parents find staff and their own
+/// children.
+bool canFind(Person me, Person other) => switch (me) {
+  Staff() => true,
+  Student s => switch (other) {
+    Staff() => true,
+    Student o => o.classId == s.classId,
+    Guardian() => s.guardianIds.contains(other.id),
+  },
+  Guardian g => other is Staff || g.childIds.contains(other.id),
+};
+
+/// Whether [me] is shown [other]'s phone number. Teachers are reached by chat
+/// and email; the front desk and the drivers can be called by families.
+bool canCall(Person me, Person other) => switch (me) {
+  Staff() => true,
+  Guardian g =>
+    g.childIds.contains(other.id) ||
+        other.role == Role.frontDesk ||
+        other.role == Role.driver,
+  Student s => s.guardianIds.contains(other.id),
+};
+
 /// A person in a list.
 class PersonTile extends StatelessWidget {
   const PersonTile(
