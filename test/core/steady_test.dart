@@ -5,6 +5,7 @@ import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
 import 'package:school_app/app/today_frame.dart';
 import 'package:school_app/core/core.dart';
+import 'package:school_app/data/data.dart';
 
 import '../support/harness.dart';
 
@@ -61,29 +62,31 @@ void main() {
     });
   });
 
-  testWidgets('the sky drifts without building or laying out anything', (
-    tester,
-  ) async {
-    useScreen(tester, Screens.phone);
-    // Frozen time, so that nothing but the scenery moves.
-    await pumpPage(tester, demoSchool(), appPages.build(Feature.today, null));
-    await settle(tester, 4000);
-    expect(tester.binding.hasScheduledFrame, isTrue);
+  for (final role in Role.values) {
+    testWidgets('${role.name}: the sky drifts without rebuilding Today', (
+      tester,
+    ) async {
+      useScreen(tester, Screens.phone);
+      // The clock stands still, so nothing but the scenery moves.
+      await pumpPage(
+        tester,
+        demoSchool(),
+        appPages.build(Feature.today, null),
+        role: role,
+      );
+      await settle(tester, 4000);
+      expect(tester.binding.hasScheduledFrame, isTrue);
 
-    final built = <Object>[];
-    debugOnRebuildDirtyWidget = (e, _) => built.add(e.widget);
-    addTearDown(() => debugOnRebuildDirtyWidget = null);
-    final sky = find.byWidgetPredicate(
-      (w) => w is CustomPaint && w.painter is SkyPainter,
-    );
-    final before = tester.widget(sky.first);
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    debugOnRebuildDirtyWidget = null;
-    expect(built, isEmpty);
-    expect(tester.widget(sky.first), same(before));
-  });
+      final built = <Widget>[];
+      debugOnRebuildDirtyWidget = (e, _) => built.add(e.widget);
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      debugOnRebuildDirtyWidget = null;
+      expect(built, isEmpty);
+    });
+  }
 
   testWidgets('moving the sun with a screen reader ends where it began', (
     tester,
