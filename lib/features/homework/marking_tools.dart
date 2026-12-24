@@ -105,7 +105,7 @@ class _Tool extends StatelessWidget {
             painter: _ToolPainter(
               tool,
               up: up,
-              pen: (ink: p.pen, cone: look.back, tip: p.ink),
+              pen: (ink: p.pen, cone: look.back),
               face: look.face,
               handle: p.isDark ? look.back : p.hill,
               pocket: p.tint(p.accent, .14),

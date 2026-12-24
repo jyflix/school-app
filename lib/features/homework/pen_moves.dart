@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/data.dart';
 
-/// The colours of a red pen: its ink and barrel, the cone, and the tip.
-typedef PenLook = ({Color ink, Color cone, Color tip});
+/// The colours of a red pen: its ink, which the barrel shares, and the cone.
+typedef PenLook = ({Color ink, Color cone});
 
 /// One thing a hand does with a pen, and how long it takes.
 sealed class PenMove {
@@ -187,7 +187,7 @@ void paintPen(
     )
     ..drawPath(
       shape(const [Offset(-2.2, -10), Offset(2.2, -10), Offset(0, 0)]),
-      fill(look.tip),
+      fill(look.ink),
     )
     ..drawRRect(
       RRect.fromRectAndCorners(
@@ -197,7 +197,13 @@ void paintPen(
       ),
       fill(look.ink),
     )
-    ..drawRect(const Rect.fromLTRB(1.5, -118, 6, -27), fill(dark))
+    ..drawRRect(
+      RRect.fromRectAndCorners(
+        const Rect.fromLTRB(1.5, -118, 6, -27),
+        topRight: const Radius.circular(4),
+      ),
+      fill(dark),
+    )
     ..drawRect(const Rect.fromLTRB(-6, -44, 6, -39), fill(look.cone))
     ..restore();
 }

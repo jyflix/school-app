@@ -132,11 +132,7 @@ class ScoreRuler extends StatelessWidget {
                     edge: p.isDark
                         ? const Color(0xFF6C5930)
                         : const Color(0xFFD9BC80),
-                    look: (
-                      ink: p.pen,
-                      cone: PaperLook.of(context).back,
-                      tip: p.ink,
-                    ),
+                    look: (ink: p.pen, cone: PaperLook.of(context).back),
                     numbers: numbers,
                     scaler: scaler,
                   ),

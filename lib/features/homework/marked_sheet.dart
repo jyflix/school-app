@@ -122,7 +122,7 @@ class _MarkedSheetState extends State<MarkedSheet>
                           marks,
                           animation: _controller,
                           still: !_plays,
-                          look: (ink: p.pen, cone: look.back, tip: look.ink),
+                          look: (ink: p.pen, cone: look.back),
                         ),
                         child: Sheet(
                           name: widget.name,

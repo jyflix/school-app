@@ -140,11 +140,7 @@ class _Stack extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: Sheet.maxWidth),
             child: CustomPaint(
               painter: _UnderPainter(math.min(count - 1, 4), look),
-              foregroundPainter: _RestingPen((
-                ink: p.pen,
-                cone: look.back,
-                tip: look.ink,
-              )),
+              foregroundPainter: _RestingPen((ink: p.pen, cone: look.back)),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
                 child: Transform.rotate(
