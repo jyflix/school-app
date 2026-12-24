@@ -10,6 +10,10 @@ class RegisterDraft {
   bool get isEmpty => marks.isEmpty && ticked.isEmpty;
 }
 
+/// Something a register shows beside a mark. The short words fit on a seat, and
+/// the full ones follow the mark in a sentence.
+typedef SeatNote = ({String short, String full, bool gone});
+
 /// One class on one day: what is saved, and what has been marked on top of it.
 class RegisterSheet {
   RegisterSheet({
@@ -19,6 +23,8 @@ class RegisterSheet {
     required this.saved,
     required Map<String, AttendanceMark> suggested,
     required this._draft,
+    this.arrivals = const {},
+    this.notes = const {},
   }) : _suggested = suggested,
        marks = {
          for (final s in students)
@@ -34,6 +40,24 @@ class RegisterSheet {
   final Map<String, AttendanceMark> marks;
   final Map<String, AttendanceMark> _suggested;
   final RegisterDraft? _draft;
+
+  /// When the front desk logged each student who came in late.
+  final Map<String, SeatNote> arrivals;
+
+  /// Where students are who are not in the room, or who may not be coming.
+  final Map<String, SeatNote> notes;
+
+  /// What to add to a student's mark. An arrival time goes with being late, and
+  /// having left early with having been there.
+  SeatNote? noteFor(String id) => switch (marks[id]!) {
+    AttendanceMark.late => notes[id] ?? arrivals[id],
+    AttendanceMark.present => notes[id],
+    AttendanceMark.absent || AttendanceMark.excused => null,
+  };
+
+  /// Whether any late mark here came from the front desk.
+  bool get hasArrivals =>
+      arrivals.keys.any((id) => marks[id] == AttendanceMark.late);
 
   bool get isTaken => saved != null;
 

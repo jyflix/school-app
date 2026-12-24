@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'helpers.dart';
+import 'register_sheet.dart';
 
 /// One student at their desk, seen from above and facing the board.
 ///
@@ -19,6 +20,7 @@ class RegisterSeat extends StatelessWidget {
     required this.ticked,
     required this.onTap,
     required this.onHold,
+    this.note,
     this.hop,
   });
 
@@ -32,6 +34,9 @@ class RegisterSeat extends StatelessWidget {
   final bool ticked;
   final VoidCallback onTap;
   final VoidCallback onHold;
+
+  /// When they came in, or where they have gone.
+  final SeatNote? note;
 
   /// How far this seat is through the wave, 0 to 1. Null when none is passing.
   final double? hop;
@@ -54,7 +59,8 @@ class RegisterSeat extends StatelessWidget {
     final duration = context.motion(Motion.slow);
     final desk = _desk + (_textScale(context) - 1) * 24;
     final present = mark == AttendanceMark.present;
-    final here = present || mark == AttendanceMark.late;
+    final gone = note?.gone ?? false;
+    final here = (present || mark == AttendanceMark.late) && !gone;
     final fill = switch (mark) {
       AttendanceMark.present => p.raised,
       AttendanceMark.late => p.tint(p.warn, .24),
@@ -72,6 +78,7 @@ class RegisterSeat extends StatelessWidget {
       label: [
         student.name,
         markWord(mark).toLowerCase(),
+        ?note?.full,
         if (present && !ticked) 'not ticked yet',
       ].join(', '),
       excludeChildSemantics: true,
@@ -133,12 +140,15 @@ class RegisterSeat extends StatelessWidget {
                 Positioned(
                   // A tick sits on the shoulder and a word under the chin, so
                   // neither covers the initials.
-                  top: desk - 8 + _avatar - (present ? 18 : 9),
+                  top: desk - 8 + _avatar - (present && note == null ? 18 : 9),
                   child: Transform.translate(
-                    offset: Offset(present ? 16 : 0, 0),
+                    offset: Offset(present && note == null ? 16 : 0, 0),
                     child: Transform.scale(
                       scale: hop == null ? 1 : pop,
-                      child: MarkBadge(present && !ticked ? null : mark),
+                      child: MarkBadge(
+                        present && !ticked && note == null ? null : mark,
+                        words: note?.short,
+                      ),
                     ),
                   ),
                 ),
@@ -215,9 +225,12 @@ class _ChairPainter extends CustomPainter {
 /// The small sign for a mark: a tick for present, a word for the rest. It pops
 /// in whenever the mark changes. Null shows nothing.
 class MarkBadge extends StatelessWidget {
-  const MarkBadge(this.mark, {super.key});
+  const MarkBadge(this.mark, {super.key, this.words});
 
   final AttendanceMark? mark;
+
+  /// Says more than the mark alone, such as `Late 9:02`.
+  final String? words;
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
@@ -227,20 +240,24 @@ class MarkBadge extends StatelessWidget {
     switchOutCurve: Motion.exit,
     transitionBuilder: (child, animation) =>
         ScaleTransition(scale: animation, child: child),
-    child: KeyedSubtree(key: ValueKey(mark), child: _sign(context)),
+    child: KeyedSubtree(key: ValueKey((mark, words)), child: _sign(context)),
   );
 
   Widget _sign(BuildContext context) {
     final p = context.colors;
     final mark = this.mark;
     if (mark == null) return const SizedBox(width: 22, height: 22);
-    final tick = mark == AttendanceMark.present;
-    final (fill, ink) = markColors(mark, p);
+    final tick = mark == AttendanceMark.present && words == null;
+    final (fill, ink) = mark == AttendanceMark.present && !tick
+        ? (p.ink, p.canvas)
+        : markColors(mark, p);
     return Container(
       height: 22,
       width: tick ? 22 : null,
       alignment: tick ? Alignment.center : null,
-      padding: tick ? null : const EdgeInsetsDirectional.fromSTEB(5, 0, 7, 0),
+      padding: tick
+          ? null
+          : EdgeInsetsDirectional.fromSTEB(words == null ? 5 : 7, 0, 7, 0),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(99),
@@ -256,9 +273,10 @@ class MarkBadge extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 3,
               children: [
-                Icon(mark.icon, size: 14, fill: 1, color: ink),
+                if (words == null)
+                  Icon(mark.icon, size: 14, fill: 1, color: ink),
                 Text(
-                  mark.label,
+                  words ?? mark.label,
                   textScaler: TextScaler.noScaling,
                   style: context.type.label.copyWith(
                     fontSize: 12,

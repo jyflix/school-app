@@ -127,6 +127,7 @@ class RegisterRoom extends StatelessWidget {
       name: names[s.id]!,
       mark: sheet.marks[s.id]!,
       ticked: sheet.isTicked(s.id),
+      note: sheet.noteFor(s.id),
       hop: hop,
       onTap: () => onTap(s),
       onHold: () => onHold(s),

@@ -21,6 +21,7 @@ class RegisterList extends StatelessWidget {
           student: s,
           mark: sheet.marks[s.id]!,
           ticked: sheet.isTicked(s.id),
+          note: sheet.noteFor(s.id)?.full,
           options: [
             AttendanceMark.present,
             AttendanceMark.late,
@@ -39,6 +40,7 @@ class _Line extends StatelessWidget {
     required this.student,
     required this.mark,
     required this.ticked,
+    required this.note,
     required this.options,
     required this.onPick,
   });
@@ -46,6 +48,7 @@ class _Line extends StatelessWidget {
   final Student student;
   final AttendanceMark mark;
   final bool ticked;
+  final String? note;
   final List<AttendanceMark> options;
   final ValueChanged<AttendanceMark> onPick;
 
@@ -63,8 +66,11 @@ class _Line extends StatelessWidget {
             children: [
               Text(student.name, style: type.row),
               Swap(
-                value: mark,
-                child: Text(markWord(mark), style: type.small),
+                value: (mark, note),
+                child: Text(
+                  [markWord(mark), ?note].join(', '),
+                  style: type.small,
+                ),
               ),
             ],
           ),
