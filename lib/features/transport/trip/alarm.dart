@@ -160,21 +160,24 @@ class _Face extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Emergency',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.type.label.copyWith(
-                      fontWeight: FontWeight.w700,
+                  // These shrink rather than being cut: it has to be readable.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Emergency',
+                      style: context.type.label.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  Text(
-                    holding ? 'Keep holding' : told ?? 'Press and hold',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.type.caption.copyWith(
-                      color: holding || told != null ? p.badText : p.inkSoft,
-                      height: 1.2,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      holding ? 'Keep holding' : told ?? 'Press and hold',
+                      style: context.type.caption.copyWith(
+                        color: holding || told != null ? p.badText : p.inkSoft,
+                        height: 1.2,
+                      ),
                     ),
                   ),
                 ],

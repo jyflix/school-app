@@ -6,6 +6,7 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../map/bus_tracker.dart';
 import '../shared/contact_row.dart';
+import '../shared/large_text.dart';
 import '../shared/plate.dart';
 import '../shared/route_map.dart';
 import '../shared/stop_line.dart';
@@ -109,15 +110,15 @@ class _BusPageState extends State<BusPage> {
                 detail: 'Drives the ${ride.route.name}',
               ),
               const SizedBox(height: 10),
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Plate(ride.route.plate),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Look for this number plate at the stop.',
-                      style: context.type.small,
-                    ),
+                  Text(
+                    'Look for this number plate at the stop.',
+                    style: context.type.small,
                   ),
                 ],
               ),
@@ -280,6 +281,14 @@ class _StopRow extends StatelessWidget {
     final next = ride.live && index == trip.stopIndex;
     final passed = ride.live && index < trip.stopIndex;
     final color = passed ? p.inkFaint : p.ink;
+    final time = Text(
+      context.fmt.minute(dueAt(trip, stop)),
+      style: type.number.copyWith(
+        fontSize: mine ? 18 : 16,
+        color: color,
+        fontWeight: mine ? FontWeight.w700 : null,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -299,6 +308,7 @@ class _StopRow extends StatelessWidget {
                     trip.moving ? 'Next stop' : 'The bus is here',
                     style: type.small.copyWith(color: p.inkSoft),
                   ),
+                if (context.largeText) time,
               ],
             ),
           ),
@@ -307,14 +317,7 @@ class _StopRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Avatar(ride.rider, size: 30),
             ),
-          Text(
-            context.fmt.minute(dueAt(trip, stop)),
-            style: type.number.copyWith(
-              fontSize: mine ? 18 : 16,
-              color: color,
-              fontWeight: mine ? FontWeight.w700 : null,
-            ),
-          ),
+          if (!context.largeText) time,
         ],
       ),
     );

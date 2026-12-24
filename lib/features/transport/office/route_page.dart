@@ -7,6 +7,7 @@ import '../../../data/data.dart';
 import '../check/past_checks.dart';
 import '../map/bus_tracker.dart';
 import '../shared/contact_row.dart';
+import '../shared/large_text.dart';
 import '../shared/plate.dart';
 import '../shared/route_map.dart';
 import '../shared/seat_plan.dart';
@@ -160,6 +161,10 @@ class _Seats extends StatelessWidget {
     final riders = transport.riders(route.id).length;
     final count = live ? onBoard(transport, trip).length : riders;
     final free = route.capacity - riders;
+    final seats = Text(
+      free <= 0 ? 'Full' : '${Fmt.count(free, 'seat')} free',
+      style: type.small,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -167,20 +172,18 @@ class _Seats extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            CountUp(count.toDouble(), style: type.figure),
+            CountUp(count, style: type.figure),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                live ? 'on board, $riders riders in all' : 'riders',
+                live ? 'on board, of $riders riders' : 'riders',
                 style: type.heading,
               ),
             ),
-            Text(
-              free <= 0 ? 'Full' : '${Fmt.count(free, 'seat')} free',
-              style: type.small,
-            ),
+            if (!context.largeText) seats,
           ],
         ),
+        if (context.largeText) seats,
         const SizedBox(height: 12),
         Semantics(
           label: '$count of ${route.capacity} seats taken',
@@ -221,14 +224,20 @@ class _StopRow extends StatelessWidget {
       stop.name,
       style: type.row.copyWith(color: passed ? p.inkFaint : p.ink),
     );
+    final large = context.largeText;
     // Nobody gets on at school in the morning, or off there in the afternoon.
     if (riders.isEmpty) {
-      return Row(
-        children: [
-          Expanded(child: name),
-          time,
-        ],
-      );
+      return large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [name, time],
+            )
+          : Row(
+              children: [
+                Expanded(child: name),
+                time,
+              ],
+            );
     }
     return Pressable(
       onTap: () => showStopRiders(context, trip, stop),
@@ -243,12 +252,15 @@ class _StopRow extends StatelessWidget {
                 children: [
                   name,
                   Text(_count(context, riders), style: type.small),
+                  if (large) time,
                 ],
               ),
             ),
-            AvatarStack(riders, size: 28, max: 4),
-            const SizedBox(width: 12),
-            time,
+            if (!large) ...[
+              AvatarStack(riders, size: 28, max: 4),
+              const SizedBox(width: 12),
+              time,
+            ],
           ],
         ),
       ),

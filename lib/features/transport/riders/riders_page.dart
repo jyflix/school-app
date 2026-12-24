@@ -7,6 +7,7 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../map/buses_painter.dart' show paintSchool;
 import '../map/map_ink.dart';
+import '../shared/large_text.dart';
 import '../shared/words.dart';
 import '../trip/rider_tiles.dart' show AllergyTag;
 import 'rider_sheet.dart';
@@ -201,29 +202,31 @@ class _StopHeader extends StatelessWidget {
   final int riders;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 22, bottom: 10),
-    child: Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              stop.name,
-              style: context.type.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) {
+    final name = Semantics(
+      header: true,
+      child: Text(stop.name, style: context.type.title),
+    );
+    final time = Text(
+      context.fmt.minute(dueAt(trip, stop)),
+      style: context.type.heading.copyWith(color: context.colors.inkSoft),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 10),
+      child: context.largeText
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [time, name],
+            )
+          : Row(
+              children: [
+                Expanded(child: name),
+                const SizedBox(width: 10),
+                time,
+              ],
             ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          context.fmt.minute(dueAt(trip, stop)),
-          style: context.type.heading.copyWith(color: context.colors.inkSoft),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 class _RiderTile extends StatelessWidget {
@@ -257,20 +260,21 @@ class _RiderTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 9),
               child: Row(
                 children: [
-                  AnimatedOpacity(
-                    duration: context.motion(Motion.base),
-                    opacity: away == null ? 1 : .4,
-                    child: Avatar(rider, size: 48, live: aboard),
-                  ),
-                  const SizedBox(width: 14),
+                  // The name needs the room more than the picture does.
+                  if (!context.largeText) ...[
+                    AnimatedOpacity(
+                      duration: context.motion(Motion.base),
+                      opacity: away == null ? 1 : .4,
+                      child: Avatar(rider, size: 48, live: aboard),
+                    ),
+                    const SizedBox(width: 14),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           rider.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: type.row.copyWith(
                             color: away == null ? null : p.inkFaint,
                           ),
@@ -282,8 +286,6 @@ class _RiderTile extends StatelessWidget {
                         if (away == null && parent != null)
                           Text(
                             '${parent.name}, ${parent.relation.toLowerCase()}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                             style: type.small.copyWith(color: p.inkFaint),
                           ),
                         if (away != null || rider.allergies.isNotEmpty)
@@ -294,7 +296,10 @@ class _RiderTile extends StatelessWidget {
                               runSpacing: 4,
                               children: [
                                 if (away != null)
-                                  Tag(away, icon: Symbols.event_busy_rounded),
+                                  FullTag(
+                                    away,
+                                    icon: Symbols.event_busy_rounded,
+                                  ),
                                 if (rider.allergies.isNotEmpty)
                                   AllergyTag(rider),
                               ],

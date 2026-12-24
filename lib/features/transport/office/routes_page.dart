@@ -9,6 +9,7 @@ import '../../../data/data.dart';
 import '../check/past_checks.dart' show checkWords;
 import '../map/bus_map.dart';
 import '../map/bus_tracker.dart';
+import '../shared/large_text.dart';
 import '../shared/route_colors.dart';
 import '../shared/words.dart';
 import '../trip/stop_work.dart';
@@ -259,15 +260,15 @@ class _RouteTile extends StatelessWidget {
     final today = sameDay(trip.date, transport.now);
     return [
       if (delayWords(trip) case final late?)
-        Tag(late, icon: Symbols.schedule_rounded, tone: Tone.warn),
+        FullTag(late, icon: Symbols.schedule_rounded, tone: Tone.warn),
       if (check != null && !check.allClear)
-        Tag(
+        FullTag(
           checkWords(check),
           icon: Symbols.priority_high_rounded,
           tone: Tone.bad,
         )
       else if (check == null && today && trip.state != TripState.finished)
-        const Tag('Not checked today', icon: Symbols.fact_check_rounded),
+        const FullTag('Not checked today', icon: Symbols.fact_check_rounded),
     ];
   }
 }

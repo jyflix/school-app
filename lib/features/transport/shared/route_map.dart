@@ -48,14 +48,15 @@ class _RouteMapState extends State<RouteMap> {
                 buses: [MapBus(trip: widget.trip, motion: widget.motion)],
                 follow: close,
                 homes: widget.homes,
+                corner: const Size(62, 62),
                 label:
                     'Map of the ${widget.route.name}. '
                     '${whereabouts(context, widget.trip)}.',
               ),
             ),
             if (live)
-              PositionedDirectional(
-                end: 10,
+              Positioned(
+                right: 10,
                 top: 10,
                 child: RoundButton(
                   icon: close
