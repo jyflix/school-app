@@ -149,63 +149,69 @@ class AttendanceSection extends StatelessWidget {
       onAction: canOpen
           ? () => context.open(Feature.attendance, arg: student.id)
           : null,
-      child: Row(
-        children: [
-          SunMeter(
-            s.rate,
-            width: 148,
-            label: 'Days in school',
-            child: ExcludeSemantics(
-              child: Text(
-                Fmt.percent(s.rate),
-                textScaler: TextScaler.noScaling,
-                style: type.title,
-              ),
-            ),
-          ),
-          const SizedBox(width: 22),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 3,
+      child: s.days == 0
+          ? Text(
+              'No registers since ${student.firstName} joined.',
+              style: type.body,
+            )
+          : Row(
               children: [
-                for (final (mark, n) in [
-                  (AttendanceMark.present, s.present),
-                  (AttendanceMark.late, s.late),
-                  (AttendanceMark.absent, s.absent),
-                  (AttendanceMark.excused, s.excused),
-                ])
-                  if (n > 0 || mark == AttendanceMark.present)
-                    MergeSemantics(
-                      child: Row(
-                        children: [
-                          Icon(
-                            mark.icon,
-                            size: 18,
-                            fill: 1,
-                            color: mark.colorIn(p),
-                          ),
-                          const SizedBox(width: 8),
-                          Text('$n', style: type.number),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              // The one fact here that is about right now.
-                              mark == AttendanceMark.late &&
-                                      store.markFor(student.id, today) == mark
-                                  ? 'late, today too'
-                                  : mark.label.toLowerCase(),
-                              style: type.small,
+                SunMeter(
+                  s.rate,
+                  width: 148,
+                  label: 'Days in school',
+                  child: ExcludeSemantics(
+                    child: Text(
+                      Fmt.percent(s.rate),
+                      textScaler: TextScaler.noScaling,
+                      style: type.title,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 22),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 3,
+                    children: [
+                      for (final (mark, n) in [
+                        (AttendanceMark.present, s.present),
+                        (AttendanceMark.late, s.late),
+                        (AttendanceMark.absent, s.absent),
+                        (AttendanceMark.excused, s.excused),
+                      ])
+                        if (n > 0 || mark == AttendanceMark.present)
+                          MergeSemantics(
+                            child: Row(
+                              children: [
+                                Icon(
+                                  mark.icon,
+                                  size: 18,
+                                  fill: 1,
+                                  color: mark.colorIn(p),
+                                ),
+                                const SizedBox(width: 8),
+                                Text('$n', style: type.number),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    // The one fact here that is about right now.
+                                    mark == AttendanceMark.late &&
+                                            store.markFor(student.id, today) ==
+                                                mark
+                                        ? 'late, today too'
+                                        : mark.label.toLowerCase(),
+                                    style: type.small,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

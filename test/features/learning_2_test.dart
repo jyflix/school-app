@@ -76,7 +76,10 @@ void main() {
 
     await tapText(tester, 'Done');
     expect(find.text('Your best so far'), findsOneWidget);
-    expect(s.learning.attemptsFor(quiz.id), hasLength(1));
+    final mine = s.learning
+        .attemptsFor(quiz.id)
+        .where((a) => a.studentId == Cast.maya);
+    expect(mine, hasLength(1));
   });
 
   testWidgets('an answer locks, and the clock waits for "Next"', (

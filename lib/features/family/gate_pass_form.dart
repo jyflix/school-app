@@ -195,7 +195,7 @@ class _GatePassFormState extends State<GatePassForm> {
                       (double == null
                           ? null
                           : '${child.firstName} already has a pass for '
-                                '${context.fmt.dayTime(double.pickupAt)}. '
+                                '${context.fmt.dayTimeInline(double.pickupAt)}. '
                                 'Cancel that one first to change it.'),
                 ),
               ],

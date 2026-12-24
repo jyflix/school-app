@@ -77,6 +77,14 @@ ThemeData themeFrom(Palette p) {
     highlightColor: Colors.transparent,
     hoverColor: p.ink.withValues(alpha: .04),
     focusColor: p.accent.withValues(alpha: .12),
+    // Android's own thumb takes its colour from the highlight, which is off.
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStatePropertyAll(p.ink.withValues(alpha: .28)),
+      thickness: const WidgetStatePropertyAll(3),
+      radius: const Radius.circular(3),
+      crossAxisMargin: 2,
+      mainAxisMargin: 4,
+    ),
     dividerTheme: DividerThemeData(color: p.line, thickness: 1, space: 1),
     iconTheme: IconThemeData(
       color: p.ink,

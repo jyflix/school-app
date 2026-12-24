@@ -71,6 +71,9 @@ final class Fmt {
   /// `Today, 5:00 pm`.
   String dayTime(DateTime t) => '${day(t)}, ${time(t)}';
 
+  /// [dayTime] in the middle of a sentence: `a pass for tomorrow, 1:30 pm`.
+  String dayTimeInline(DateTime t) => '${dayInline(t)}, ${time(t)}';
+
   /// How long ago: `Just now`, `12 min ago`, `Yesterday`.
   String ago(DateTime t) {
     final gap = now.difference(t);

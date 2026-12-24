@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/child_switch.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
+import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/family/family.dart';
 
@@ -96,18 +97,14 @@ void main() {
       expect(_onTop('Sign for Maya'), findsOneWidget);
       await _back(tester);
 
-      for (final (action, feature) in [
-        ('Pay', Feature.fees),
-        ('Order', Feature.canteen),
-        ('Week', Feature.timetable),
-        ('All notices', Feature.notices),
+      for (final (action, title) in [
+        ('Pay', 'Museum trip'),
+        ('Order', Feature.canteen.title),
+        ('Week', Feature.timetable.title),
+        ('All notices', Feature.notices.title),
       ]) {
         await _tap(tester, find.text(action).first, wait: 1300);
-        expect(
-          _onTop(feature.title),
-          findsWidgets,
-          reason: '$action should open ${feature.name}',
-        );
+        expect(_onTop(title), findsWidgets, reason: '$action opens $title');
         expect(tester.takeException(), isNull);
         await _back(tester);
       }
@@ -202,7 +199,8 @@ void main() {
       await pumpPage(tester, school, _page(Feature.child), role: Role.parent);
       await settle(tester);
       expect(find.text('Maya Fernandes'), findsWidgets);
-      expect(find.text('100%'), findsOneWidget);
+      final rate = school.attendance.summary(Cast.maya).rate;
+      expect(find.text(Fmt.percent(rate)), findsOneWidget);
       expect(find.text('Class teacher of 8B'), findsOneWidget);
 
       for (final (label, title) in [

@@ -33,8 +33,8 @@ class HealthCard extends StatelessWidget {
     );
     final own = me.id == student.id;
     return PageFrame(
-      title: own ? Feature.health.title : student.name,
-      subtitle: own ? null : 'Class ${student.classId}',
+      title: forDesk ? student.name : Feature.health.title,
+      subtitle: forDesk ? 'Class ${student.classId}' : null,
       bottom: forDesk
           ? AppButton(
               'Log a visit',

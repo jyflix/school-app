@@ -120,8 +120,10 @@ class _Figures extends StatelessWidget {
 
     final attendance = Stat(
       label: 'Attendance',
-      value: Fmt.percent(summary.rate),
-      detail: missed == 0
+      value: summary.days == 0 ? 'New' : Fmt.percent(summary.rate),
+      detail: summary.days == 0
+          ? 'No registers yet'
+          : missed == 0
           ? 'Every day this term'
           : '${Fmt.count(missed, 'day')} missed',
       tone: summary.rate >= .9 ? Tone.plain : Tone.warn,

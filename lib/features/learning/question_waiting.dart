@@ -97,7 +97,9 @@ class _WaitingQuestionState extends State<WaitingQuestion> {
                 children: [
                   Text(person?.displayName ?? 'Former member', style: type.row),
                   Text(
-                    [?room, context.fmt.dayTime(doubt.askedAt)].join(', '),
+                    room == null
+                        ? context.fmt.dayTime(doubt.askedAt)
+                        : '$room, ${context.fmt.dayTimeInline(doubt.askedAt)}',
                     style: type.small,
                   ),
                 ],

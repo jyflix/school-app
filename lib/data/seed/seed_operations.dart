@@ -1690,11 +1690,23 @@ List<Applicant> demoApplicants(DateTime now) {
 ) {
   final day = _school(now, 5);
   final slots = <MeetingSlot>[];
-  final others = [
-    for (final s in students)
-      if (s.guardianIds.first != Cast.anita) s,
-  ];
+  final lessons = demoLessons();
   for (final t in staff.where((s) => s.role == Role.teacher)) {
+    final classes = {
+      for (final l in lessons)
+        if (l.teacherId == t.id) l.classId,
+    };
+    // Families of the students they teach, without the parent in the demo, who
+    // should find these times empty of their own bookings.
+    final families =
+        [
+          for (final s in students)
+            if (classes.contains(s.classId) &&
+                s.guardianIds.first != Cast.anita)
+              s,
+        ]..sort(
+          (a, b) => stableHash('${t.id}${a.id}') - stableHash('${t.id}${b.id}'),
+        );
     for (var i = 0; i < 12; i++) {
       final slot = MeetingSlot(
         id: 'slot-${t.id}-$i',
@@ -1703,7 +1715,7 @@ List<Applicant> demoApplicants(DateTime now) {
       );
       // One teacher has no time left, as one always does.
       final taken = t.id == 'tch-petrov' || stableUnit(slot.id) < .38;
-      final family = others[stableHash('fam/${slot.id}') % others.length];
+      final family = families[i];
       if (t.id == Cast.diallo && i == 2) {
         slots.add(slot.book(Cast.anita, Cast.leo, 'Reading at home'));
       } else if (taken) {

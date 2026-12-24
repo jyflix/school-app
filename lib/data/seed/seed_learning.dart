@@ -623,8 +623,19 @@ demoExams(DateTime now, List<Student> students) {
   final papers = <ExamPaper>[];
   final marks = <String, Map<String, double>>{};
   for (final (examIndex, exam) in exams.indexed) {
-    var date = exam.startsOn;
-    for (final subject in _examSubjects) {
+    // Everything starts on a Monday. Exams take a day each, over two weeks. A
+    // test week has only five days, so its last two papers follow another.
+    final testWeek = daysBetween(exam.startsOn, exam.endsOn) < 7;
+    for (final (i, subject) in _examSubjects.indexed) {
+      final second = testWeek && i > 4;
+      final date = addDays(
+        exam.startsOn,
+        i < 5
+            ? i
+            : second
+            ? i - 2
+            : i + 2,
+      );
       for (final c in demoClasses) {
         final id = '${exam.id}-${c.id}-$subject';
         papers.add(
@@ -633,8 +644,13 @@ demoExams(DateTime now, List<Student> students) {
             examId: exam.id,
             classId: c.id,
             subjectId: subject,
-            startsAt: DateTime(date.year, date.month, date.day, 9),
-            minutes: exam.id == 'ex-final' || exam.id == 'ex-mid' ? 90 : 45,
+            startsAt: DateTime(
+              date.year,
+              date.month,
+              date.day,
+              second ? 11 : 9,
+            ),
+            minutes: testWeek ? 45 : 90,
             room: c.room,
             topics: _topics[subject]!,
           ),
@@ -655,7 +671,6 @@ demoExams(DateTime now, List<Student> students) {
           for (final s in take) s.id: _mark(s.id, subject, examIndex),
         };
       }
-      date = nextSchoolDay(date);
     }
   }
   return (exams: exams, papers: papers, marks: marks);

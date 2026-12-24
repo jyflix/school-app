@@ -307,12 +307,7 @@ class MarkKeypad extends StatelessWidget {
                   children: [
                     Swap(
                       value: student.id,
-                      child: Text(
-                        student.name,
-                        style: type.heading,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: FitText(student.name, style: type.heading),
                     ),
                     problem == null
                         ? _progress(context)
@@ -358,16 +353,18 @@ class MarkKeypad extends StatelessWidget {
       spacing: 4,
       children: [
         if (average != null)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Average ', style: style),
-              Odometer(
-                average!,
-                style: style.copyWith(color: context.colors.ink),
-              ),
-              Text(',', style: style),
-            ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                Text('Average ', style: style),
+                Odometer(
+                  average!,
+                  style: style.copyWith(color: context.colors.ink),
+                ),
+                Text(',', style: style),
+              ],
+            ),
           ),
         Text('$left left', style: style),
       ],

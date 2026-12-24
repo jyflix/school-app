@@ -65,12 +65,15 @@ class AttendanceStore extends SchoolStore {
       date: dayOf(date),
       marks: {
         for (final s in directory.studentsIn(classId))
-          s.id: _backStory(s, date),
+          if (!_beforeJoining(s, date)) s.id: _backStory(s, date),
       },
       takenBy: directory.classById(classId).homeroomTeacherId,
       takenAt: DateTime(date.year, date.month, date.day, 8, 14),
     );
   }
+
+  static bool _beforeJoining(Student s, DateTime date) =>
+      s.joinedOn != null && date.isBefore(s.joinedOn!);
 
   AttendanceMark _backStory(Student s, DateTime date) {
     final habit = stableUnit('habit-${s.id}');
@@ -93,6 +96,7 @@ class AttendanceStore extends SchoolStore {
     final saved = _registers[_key(student.classId, date)];
     if (saved != null) return saved.marks[studentId];
     if (date.isBefore(_termStart) || !date.isBefore(_recordedFrom)) return null;
+    if (_beforeJoining(student, date)) return null;
     return _backStory(student, date);
   }
 

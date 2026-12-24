@@ -324,10 +324,11 @@ void main() {
       await open(tester, Feature.invoices, role: Role.accountant);
       await tester.tap(roundButton('Choose several'));
       await settle(tester, 500);
-      await tester.tap(find.text('Tessa Ndlovu, 7B'));
-      await tester.pump();
-      await tester.tap(find.text('Astrid Mendoza, 7A'));
-      await settle(tester, 400);
+      for (final bill in s.finance.overdue.take(2)) {
+        final student = s.directory.student(bill.studentId);
+        await tester.tap(find.text('${student.name}, ${student.classId}'));
+        await settle(tester, 400);
+      }
       await tester.tap(find.text('Remind 2 parents'));
       await settle(tester, 600);
       expect(find.text('2 reminders sent'), findsOne);

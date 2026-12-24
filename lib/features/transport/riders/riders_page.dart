@@ -191,7 +191,11 @@ class _RoadPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RoadPainter old) => true;
+  bool shouldRepaint(_RoadPainter old) =>
+      old.p != p ||
+      old.row.mark != row.mark ||
+      old.row.above != row.above ||
+      old.row.below != row.below;
 }
 
 class _StopHeader extends StatelessWidget {

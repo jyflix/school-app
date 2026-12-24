@@ -79,6 +79,7 @@ final class Student extends Person {
     this.allergies = const [],
     this.routeId,
     this.stopId,
+    this.joinedOn,
     super.active,
   }) : super(role: Role.student);
 
@@ -93,6 +94,9 @@ final class Student extends Person {
   /// Bus route and stop, when the student rides the school bus.
   final String? routeId;
   final String? stopId;
+
+  /// Set for a student who joined after the term had begun.
+  final DateTime? joinedOn;
 
   Student copyWith({
     String? name,
@@ -118,6 +122,7 @@ final class Student extends Person {
     allergies: allergies ?? this.allergies,
     routeId: routeId,
     stopId: stopId,
+    joinedOn: joinedOn,
     active: active ?? this.active,
   );
 
@@ -137,6 +142,7 @@ final class Student extends Person {
     'allergies': allergies,
     'routeId': routeId,
     'stopId': stopId,
+    'joinedOn': joinedOn?.toIso8601String(),
     'active': active,
   };
 
@@ -154,6 +160,7 @@ final class Student extends Person {
     allergies: j.strings('allergies'),
     routeId: j.strOr('routeId'),
     stopId: j.strOr('stopId'),
+    joinedOn: j.dateOr('joinedOn'),
     active: j.flag('active'),
   );
 }

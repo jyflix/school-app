@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
@@ -292,5 +293,9 @@ class _BusSidePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BusSidePainter old) => true;
+  bool shouldRepaint(_BusSidePainter old) =>
+      old.away != away ||
+      old.p != p ||
+      !listEquals(old.levels, levels) ||
+      !listEquals(old.broken, broken);
 }

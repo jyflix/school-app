@@ -40,7 +40,10 @@ void main() {
 
       // The driver sees it before setting off.
       await _show(tester, school, Feature.trip, Cast.nowak);
-      expect(find.text('Maya is not travelling'), findsOneWidget);
+      expect(
+        find.textContaining(RegExp('Maya.* not travelling')),
+        findsOneWidget,
+      );
 
       await _show(tester, school, Feature.bus, Cast.anita);
       final again = find.text('Maya takes the bus this afternoon');

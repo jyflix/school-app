@@ -460,7 +460,7 @@ List<LostItem> demoLost(DateTime now) => [
   ),
   LostItem(
     id: 'lost-2',
-    name: 'Grey hoodie, size M',
+    name: 'Grey hoodie, medium',
     place: 'Music room',
     details: 'No name inside.',
     foundOn: _at(_school(now, -2), 14),

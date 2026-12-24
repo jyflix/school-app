@@ -232,7 +232,7 @@ class QuizLookBack extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PageFrame(
     title: '${attempt.correct} of ${quiz.questions.length} right',
-    subtitle: '${quiz.title}, ${context.fmt.dayTime(attempt.finishedAt)}',
+    subtitle: '${quiz.title}, ${context.fmt.dayTimeInline(attempt.finishedAt)}',
     children: [QuizReview(quiz, attempt.answers)],
   );
 }

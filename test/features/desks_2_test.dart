@@ -160,7 +160,8 @@ void main() {
       final s = demoSchool();
       final loan = s.library.overdue.first;
       await _as(tester, s, Role.librarian, const LendingDesk(takingBack: true));
-      await _tap(tester, _inRow('Little Women', 'Take back'));
+      final title = s.library.book(loan.bookId).title;
+      await _tap(tester, _inRow(title, 'Take back'));
       expect(find.text('12 days late'), findsWidgets);
       expect(find.text(r'$3'), findsOneWidget);
       await shot(tester, 'take-back-late');

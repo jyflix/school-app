@@ -233,7 +233,7 @@ class _Family extends StatelessWidget {
               value: bill.remindedAt,
               child: StatusLine(switch (bill.remindedAt) {
                 null => 'No reminder sent yet',
-                final at => 'Last reminder: ${fmt.dayTime(at)}',
+                final at => 'Last reminder: ${fmt.dayTimeInline(at)}',
               }, icon: Symbols.notifications_rounded),
             ),
           ],

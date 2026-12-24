@@ -21,13 +21,19 @@ class FocusPage extends StatefulWidget {
 }
 
 class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
-  /// Keeps the clouds drifting and looks at the clock on every frame. It must
-  /// go on when animations are off, because the time does.
+  /// Looks at the clock on every frame of a session. It must go on when
+  /// animations are off, because the time does.
   late final _frames = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 90),
     animationBehavior: AnimationBehavior.preserve,
   )..addListener(_look);
+
+  /// Where the clouds have drifted to, from 0 to 1 and round again. They hold
+  /// still while the phone lies untouched.
+  double _clouds = 0;
+  double _lastFrame = 0;
+  bool _drifting = true;
 
   /// Takes the sun where it has to go when it is not keeping time: down into
   /// the night, back up, or round to a new morning.
@@ -72,7 +78,26 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
     super.initState();
     _timer = _newTimer();
     _glide.addListener(() => _scene.value++);
-    _frames.repeat();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _drifting = !context.calm && Awake.of(context);
+    _keepFrames();
+  }
+
+  /// Runs the frames only while something needs them, to spare the battery.
+  void _keepFrames() {
+    final needed = _drifting || _stage == FocusStage.running;
+    if (needed == _frames.isAnimating) return;
+    _lastFrame = _frames.value;
+    needed ? _frames.repeat() : _frames.stop();
+  }
+
+  void _setStage(FocusStage stage) {
+    _stage = stage;
+    _keepFrames();
   }
 
   @override
@@ -101,8 +126,10 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
     final seconds = (left.inMilliseconds / 1000).ceil();
     final changed = seconds != _secondsLeft.value;
     if (changed) _secondsLeft.value = seconds;
-    final step = (_frames.value * 90 * 20).floor();
-    if (context.calm ? changed : step != _lastStep) {
+    if (_drifting) _clouds = (_clouds + (_frames.value - _lastFrame) % 1) % 1;
+    _lastFrame = _frames.value;
+    final step = (_clouds * 90 * 20).floor();
+    if (changed || step != _lastStep) {
       _lastStep = step;
       _scene.value++;
     }
@@ -128,17 +155,17 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
     _timer
       ..pause()
       ..start();
-    setState(() => _stage = FocusStage.running);
+    setState(() => _setStage(FocusStage.running));
   }
 
   void _pause() {
     _timer.pause();
-    setState(() => _stage = FocusStage.paused);
+    setState(() => _setStage(FocusStage.paused));
   }
 
   void _resume() {
     _timer.start();
-    setState(() => _stage = FocusStage.running);
+    setState(() => _setStage(FocusStage.running));
   }
 
   /// Saves the session once and lets the stars out.
@@ -154,7 +181,7 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
     Haptic.success(context);
     setState(() {
       _saved = minutes;
-      _stage = FocusStage.done;
+      _setStage(FocusStage.done);
     });
     _moveSun(from, _night, const Duration(milliseconds: 3600));
   }
@@ -162,7 +189,7 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
   void _drop() {
     final from = _t;
     setState(() {
-      _stage = FocusStage.choosing;
+      _setStage(FocusStage.choosing);
       _timer = _newTimer();
       _secondsLeft.value = _minutes * 60;
     });
@@ -172,7 +199,7 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
   /// A new day: the moon sets, the sun rises and climbs back up.
   void _again() {
     setState(() {
-      _stage = FocusStage.choosing;
+      _setStage(FocusStage.choosing);
       _timer = _newTimer();
       _secondsLeft.value = _minutes * 60;
     });
@@ -184,7 +211,7 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
   Future<bool> _stop() async {
     final wasRunning = _timer.isRunning;
     _timer.pause();
-    setState(() => _stage = FocusStage.paused);
+    setState(() => _setStage(FocusStage.paused));
     final done = _timer.minutesDone;
     final answer = done < _worthKeeping
         ? await confirm(
@@ -225,55 +252,55 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
         }
         Navigator.pop(context);
       },
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final size = box.biggest;
-          final top = media.padding.top;
-          // Large text needs more of the hill and leaves less sky.
-          final need = 372 * math.min(media.textScaler.scale(16) / 16, 1.5);
-          final double horizon = (size.height - need - media.padding.bottom)
-              .clamp(
-                math.min<double>(size.height * .3, 250),
-                size.height * .56,
-              );
-          final arc = SunArc(
-            width: size.width,
-            top: math.min(top + 92, horizon - 80),
-            horizon: horizon,
-            inset: math.max(44, size.width / 2 - 300),
-          );
-          return ListenableBuilder(
-            listenable: _scene,
-            child: Positioned(
-              left: 0,
-              right: 0,
-              top: horizon + 30,
-              bottom: 0,
-              child: FocusHill(
-                stage: _stage,
-                minutes: _minutes,
-                subjectId: _subjectId,
-                secondsLeft: _secondsLeft,
-                endsAt: () => _timer.endsAt,
-                saved: _saved,
-                onMinutes: _choose,
-                onSubject: (id) => setState(() => _subjectId = id),
-                onStart: _start,
-                onPause: _pause,
-                onResume: _resume,
-                onStop: _stop,
-                onAgain: _again,
+      child: Scaffold(
+        backgroundColor: p.hill,
+        body: LayoutBuilder(
+          builder: (context, box) {
+            final size = box.biggest;
+            final top = media.padding.top;
+            // Large text needs more of the hill and leaves less sky.
+            final need = 372 * math.min(media.textScaler.scale(16) / 16, 1.5);
+            final double horizon = (size.height - need - media.padding.bottom)
+                .clamp(
+                  math.min<double>(size.height * .3, 250),
+                  size.height * .56,
+                );
+            final arc = SunArc(
+              width: size.width,
+              top: math.min(top + 92, horizon - 80),
+              horizon: horizon,
+              inset: math.max(44, size.width / 2 - 300),
+            );
+            return ListenableBuilder(
+              listenable: _scene,
+              child: Positioned(
+                left: 0,
+                right: 0,
+                top: horizon + 30,
+                bottom: 0,
+                child: FocusHill(
+                  stage: _stage,
+                  minutes: _minutes,
+                  subjectId: _subjectId,
+                  secondsLeft: _secondsLeft,
+                  endsAt: () => _timer.endsAt,
+                  saved: _saved,
+                  onMinutes: _choose,
+                  onSubject: (id) => setState(() => _subjectId = id),
+                  onStart: _start,
+                  onPause: _pause,
+                  onResume: _resume,
+                  onStop: _stop,
+                  onAgain: _again,
+                ),
               ),
-            ),
-            builder: (context, hill) {
-              final t = _t;
-              final sky = SkyColors.at(t, dark: p.isDark);
-              return AnnotatedRegion<SystemUiOverlayStyle>(
-                value: overlayFor(
-                  sky.brightness,
-                ).copyWith(systemNavigationBarIconBrightness: Brightness.light),
-                child: Material(
-                  color: p.hill,
+              builder: (context, hill) {
+                final t = _t;
+                final sky = SkyColors.at(t, dark: p.isDark);
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: overlayFor(sky.brightness).copyWith(
+                    systemNavigationBarIconBrightness: Brightness.light,
+                  ),
                   child: Stack(
                     children: [
                       Positioned.fill(
@@ -285,12 +312,8 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
                               hill: p.hill,
                               hillShade: p.hillShade,
                               dark: p.isDark,
-                              breath: context.calm
-                                  ? 0
-                                  : (_frames.value * 15) % 1,
-                              drift: context.calm
-                                  ? .3
-                                  : (_frames.value + .3) % 1,
+                              breath: (_clouds * 15) % 1,
+                              drift: (_clouds + .3) % 1,
                               sunRadius: 34,
                               // Its shadow would fall across the time left.
                               showSundial: false,
@@ -302,11 +325,11 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
                       hill!,
                     ],
                   ),
-                ),
-              );
-            },
-          );
-        },
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

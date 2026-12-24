@@ -448,5 +448,10 @@ void main() {
     final parent = s.directory.guardiansOf(student.id).single;
     expect(s.session.signIn(parent.email, SessionStore.demoPassword), isNull);
     expect(s.session.focusStudent.id, student.id);
+    // Nobody can have been late or away before they came.
+    expect(s.attendance.summary(student.id).days, 0);
+    final monday = s.attendance.register('8A', DateTime(2026, 3, 16))!;
+    expect(monday.marks, isNot(contains(student.id)));
+    expect(monday.marks, hasLength(before));
   });
 }

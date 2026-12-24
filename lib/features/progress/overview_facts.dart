@@ -47,6 +47,7 @@ class OverviewFacts extends StatelessWidget {
                 ? 'No registers yet'
                 : 'In school ${Fmt.percent(term.rate)} of days',
             detail: switch (streak) {
+              _ when term.days == 0 => 'The first is on your next school day',
               0 => 'Late or away on the last school day',
               1 => 'On time on the last school day',
               _ => 'On time $streak days in a row',

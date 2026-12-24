@@ -189,6 +189,7 @@ class DirectoryStore extends SchoolStore {
       guardianIds: [guardian.id],
       born: DateTime(now.year - classById(classId).grade - 5, 6, 15),
       bloodGroup: 'Not recorded',
+      joinedOn: dayOf(now),
     );
     commit(
       () => _people = {..._people, guardian.id: guardian, student.id: student},
