@@ -1,0 +1,87 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_app/data/data.dart';
+import 'package:school_app/data/storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import '../support/school.dart';
+
+void main() {
+  test('every store survives being saved and read back', () {
+    final from = demoSchool();
+    // A different day, so every store starts from different data.
+    final to = demoSchool(DateTime(2027, 9, 8, 13));
+    for (final (i, store) in from.stores.indexed) {
+      final saved = jsonEncode(store.toJson());
+      final other = to.stores[i];
+      expect(other.key, store.key);
+      other.restore((jsonDecode(saved) as Map).cast<String, Object?>());
+      expect(jsonEncode(other.toJson()), saved, reason: store.key);
+    }
+    expect({for (final s in from.stores) s.key}, hasLength(from.stores.length));
+  });
+
+  group('SchoolStorage', () {
+    late SchoolStorage storage;
+    late SharedPreferencesAsync prefs;
+
+    setUp(() {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      prefs = SharedPreferencesAsync();
+      storage = SchoolStorage(prefs);
+    });
+
+    Future<School> open(DateTime at) =>
+        SchoolStorage.load(SchoolClock.fixed(at), SchoolStorage(prefs));
+
+    test('remembers who signed in and what they changed', () async {
+      final first = await SchoolStorage.load(SchoolClock.fixed(tuesday), storage);
+      first.session.signInAs(Cast.maya);
+      first.homework.submit('hw-8b-lab', Cast.maya, text: 'All done');
+      await storage.flush();
+
+      final again = await open(tuesday.add(const Duration(minutes: 5)));
+      expect(again.session.me.id, Cast.maya);
+      expect(again.homework.submission('hw-8b-lab', Cast.maya)!.text, 'All done');
+      expect(again.inbox.forPerson(Cast.okafor).first.title, contains('Maya'));
+    });
+
+    test('keeps changes on later days', () async {
+      final first = await SchoolStorage.load(SchoolClock.fixed(tuesday), storage);
+      first.homework.submit('hw-8b-lab', Cast.maya, text: 'All done');
+      await storage.flush();
+      final later = await open(tuesday.add(const Duration(days: 9)));
+      expect(later.homework.submission('hw-8b-lab', Cast.maya)!.text, 'All done');
+      expect(later.homework.byId('hw-8b-lab').setOn.isBefore(tuesday), isTrue);
+    });
+
+    test('refreshes untouched demo data, but stays signed in', () async {
+      final first = await SchoolStorage.load(SchoolClock.fixed(tuesday), storage);
+      first.session.signInAs(Cast.bell);
+      await storage.flush();
+      final later = await open(tuesday.add(const Duration(days: 30)));
+      expect(later.session.me.id, Cast.bell);
+      expect(later.homework.byId('hw-8b-lab').setOn.isAfter(tuesday), isTrue);
+    });
+
+    test('starts clean when the saved data cannot be read', () async {
+      await prefs.setString('sundial.v1.session', '{"personId": 4');
+      final s = await open(tuesday);
+      expect(s.session.isSignedIn, isFalse);
+      expect(s.directory.students, isNotEmpty);
+    });
+
+    test('clearing forgets everything', () async {
+      final first = await SchoolStorage.load(SchoolClock.fixed(tuesday), storage);
+      first.session.signInAs(Cast.maya);
+      await storage.flush();
+      await storage.clear();
+      expect(await prefs.getKeys(), isEmpty);
+      expect((await open(tuesday)).session.isSignedIn, isFalse);
+    });
+  });
+}

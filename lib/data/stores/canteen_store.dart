@@ -67,7 +67,17 @@ class CanteenStore extends SchoolStore {
   }
 
   /// Places or replaces an order. Returns why not, or null when it worked.
+  ///
+  /// Dishes that clash with a recorded allergy are always refused, whoever is
+  /// ordering.
   String? order(String studentId, DateTime date, List<String> dishIds) {
+    if (dishIds.isEmpty) return 'Pick at least one dish';
+    for (final id in dishIds) {
+      final unsafe = conflicts(dish(id), studentId);
+      if (unsafe.isEmpty) continue;
+      return '${dish(id).name} contains ${unsafe.first.toLowerCase()}, which '
+          '${directory.student(studentId).firstName} is allergic to';
+    }
     final total = dishIds.fold(0, (sum, id) => sum + dish(id).price);
     final previous = orderFor(studentId, date);
     if (balance(studentId) + (previous?.total ?? 0) < total) {

@@ -444,7 +444,14 @@ const demoMenu = <int, List<String>>{
       WalletEntry(studentId: s.id, label: 'Balance brought forward', amount: 800 + pick % 4200, at: _at(_school(today, -10), 9)),
     );
     if (pick % 100 > 58) continue;
-    final dishes = [menu[pick % 2], menu[3 + pick % 2]];
+    final dishes = [
+      for (final id in [menu[pick % 2], menu[3 + pick % 2]])
+        if (demoDishes.firstWhere((d) => d.id == id).contains.every(
+          (c) => !s.allergies.contains(c),
+        ))
+          id,
+    ];
+    if (dishes.isEmpty) continue;
     orders.add(
       MealOrder(
         id: 'meal-${s.id}',
