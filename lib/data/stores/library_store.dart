@@ -290,7 +290,9 @@ class LibraryStore extends SchoolStore {
       queueFor(bookId).where((r) => r.personId == personId).firstOrNull;
 
   /// Reserves a book. It is held straight away when a copy is on the shelf.
-  void reserve(String bookId, String personId) {
+  /// Readers hear about it when the librarian does it for them, and the
+  /// librarian when they do it themselves.
+  void reserve(String bookId, String personId, {String? by}) {
     if (reservationOf(bookId, personId) != null) return;
     final r = Reservation(
       id: newId('res'),
@@ -300,12 +302,19 @@ class LibraryStore extends SchoolStore {
       ready: available(bookId) > 0,
     );
     commit(() => _reservations = [..._reservations, r]);
+    final own = by == null || by == personId;
     inbox.notify(
-      [directory.firstWithRole(Role.librarian).id],
+      [own ? directory.firstWithRole(Role.librarian).id : personId],
       kind: AlertKind.library,
-      title: '${directory.nameOf(personId)} reserved a book',
-      body: book(bookId).title,
-      link: 'reservations',
+      title: own
+          ? '${directory.nameOf(personId)} reserved a book'
+          : '${book(bookId).title} is reserved for you',
+      body: own
+          ? book(bookId).title
+          : r.ready
+          ? 'Pick it up from the library desk.'
+          : 'You will hear when a copy is in.',
+      link: own ? 'reservations' : 'library:$bookId',
       about: r.id,
     );
   }

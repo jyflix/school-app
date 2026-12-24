@@ -23,8 +23,8 @@ class _NewEventPageState extends State<NewEventPage> {
   late Audience? _audience = AudienceField.initial(context, _me);
   late DateTime _date = _firstDate();
   EventKind _kind = EventKind.academic;
-  int _from = 15 * 60;
-  int _to = 16 * 60;
+  late int _from = _firstTime();
+  late int _to = _from + 60;
   bool _allDay = false;
   bool _asks = true;
   bool _tried = false;
@@ -34,6 +34,15 @@ class _NewEventPageState extends State<NewEventPage> {
     final today = dayOf(context.read<SchoolClock>().now);
     final day = widget.day;
     return day == null || day.isBefore(today) ? today : day;
+  }
+
+  /// Three o'clock, or the next full hour when that has passed today.
+  int _firstTime() {
+    const usual = 15 * 60;
+    final now = context.read<SchoolClock>().now;
+    return sameDay(_date, now) && now.hour >= 15
+        ? ((now.hour + 1) * 60).clamp(usual, 22 * 60)
+        : usual;
   }
 
   @override

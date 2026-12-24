@@ -61,7 +61,11 @@ class Refusal extends StatelessWidget {
       tone: Tone.warn,
       icon: Symbols.block_rounded,
       action: waiting ? null : 'Reserve it for $name',
-      onAction: () => library.reserve(book.id, person.id),
+      onAction: () => library.reserve(
+        book.id,
+        person.id,
+        by: context.read<SessionStore>().me.id,
+      ),
     );
   }
 
