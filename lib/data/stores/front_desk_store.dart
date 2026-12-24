@@ -85,6 +85,27 @@ class FrontDeskStore extends SchoolStore {
     ),
   );
 
+  /// Puts back a visitor who was signed out by mistake, unless their badge has
+  /// gone to someone else since.
+  void undoSignOut(String visitorId) {
+    final taken = {for (final v in inside) v.badge};
+    commit(
+      () => _visitors = replaceWhere(
+        _visitors,
+        (v) => v.id == visitorId && !v.isInside && !taken.contains(v.badge),
+        (v) => Visitor(
+          id: v.id,
+          name: v.name,
+          phone: v.phone,
+          purpose: v.purpose,
+          hostId: v.hostId,
+          badge: v.badge,
+          arrivedAt: v.arrivedAt,
+        ),
+      ),
+    );
+  }
+
   // Gate passes --------------------------------------------------------------
 
   /// Active first, then by pickup time.

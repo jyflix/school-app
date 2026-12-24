@@ -121,6 +121,25 @@ class LibraryStore extends SchoolStore {
       .where((l) => l.returnedOn != null && sameDay(l.returnedOn!, date))
       .length;
 
+  /// Everything lent or taken back on a date, latest first.
+  List<Loan> activityOn(DateTime date) =>
+      _loans
+          .where(
+            (l) =>
+                sameDay(l.issuedOn, date) ||
+                (l.returnedOn != null && sameDay(l.returnedOn!, date)),
+          )
+          .toList()
+        ..sort(
+          (a, b) =>
+              (b.returnedOn ?? b.issuedOn).compareTo(a.returnedOn ?? a.issuedOn),
+        );
+
+  /// Every time a book has been out, latest first.
+  List<Loan> historyOf(String bookId) =>
+      _loans.where((l) => l.bookId == bookId).toList()
+        ..sort((a, b) => b.issuedOn.compareTo(a.issuedOn));
+
   int fineFor(Loan loan) => loan.daysLate(now) * finePerDay;
 
   /// Why someone cannot borrow a book right now, or null when they can.
@@ -172,32 +191,29 @@ class LibraryStore extends SchoolStore {
         (l) => l.copyWith(returnedOn: now, fine: fine),
       ),
     );
-    final next = queueFor(l.bookId).where((r) => !r.ready).firstOrNull;
-    if (next != null) {
-      commit(
-        () => _reservations = replaceWhere(
-          _reservations,
-          (r) => r.id == next.id,
-          (r) => r.markReady(),
-        ),
-      );
-      inbox.notify(
-        [next.personId],
-        kind: AlertKind.library,
-        title: '${book(l.bookId).title} is ready',
-        body: 'Pick it up from the library desk.',
-        link: 'library:${l.bookId}',
-      );
-    }
+    _holdForNext(l.bookId);
     return loan(loanId);
   }
 
-  /// Extends a loan. Returns why not, or null when it worked.
-  String? renew(String loanId) {
+  /// Puts a loan back as it was, after the wrong book was taken back.
+  void undoReturn(Loan before) => commit(
+    () =>
+        _loans = replaceWhere(_loans, (l) => l.id == before.id, (_) => before),
+  );
+
+  /// Why a loan cannot be renewed, or null when it can.
+  String? renewBlock(String loanId) {
     final l = loan(loanId);
     if (l == null || !l.isOut) return 'This book is already back';
     if (l.renewals >= maxRenewals) return 'Renewed $maxRenewals times already';
     if (queueFor(l.bookId).isNotEmpty) return 'Someone else is waiting for it';
+    return null;
+  }
+
+  /// Extends a loan. Returns why not, or null when it worked.
+  String? renew(String loanId) {
+    final block = renewBlock(loanId);
+    if (block != null) return block;
     commit(
       () => _loans = replaceWhere(
         _loans,
@@ -266,6 +282,31 @@ class LibraryStore extends SchoolStore {
   void cancelReservation(String id) => commit(
     () => _reservations = _reservations.where((r) => r.id != id).toList(),
   );
+
+  /// Puts a free copy aside for the next person waiting, for when someone ahead
+  /// of them gave theirs up.
+  void holdFree(String bookId) {
+    if (available(bookId) > 0) _holdForNext(bookId);
+  }
+
+  void _holdForNext(String bookId) {
+    final next = queueFor(bookId).where((r) => !r.ready).firstOrNull;
+    if (next == null) return;
+    commit(
+      () => _reservations = replaceWhere(
+        _reservations,
+        (r) => r.id == next.id,
+        (r) => r.markReady(),
+      ),
+    );
+    inbox.notify(
+      [next.personId],
+      kind: AlertKind.library,
+      title: '${book(bookId).title} is ready',
+      body: 'Pick it up from the library desk.',
+      link: 'library:$bookId',
+    );
+  }
 
   @override
   String get key => 'library';
