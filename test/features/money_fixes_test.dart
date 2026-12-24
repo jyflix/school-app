@@ -4,6 +4,8 @@ import 'package:school_app/app/feature.dart';
 import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/account/student_today.dart';
+import 'package:school_app/features/family/parent_today.dart';
 import 'package:school_app/features/money/bits.dart';
 
 import '../support/harness.dart';
@@ -183,5 +185,21 @@ void main() {
     );
     await settle(tester);
     expect(find.text('Reminded today'), findsOne);
+  });
+
+  testWidgets('today warns of an unsafe lunch', (tester) async {
+    for (final (who, page) in const [
+      (Cast.anita, ParentToday()),
+      (Cast.maya, StudentToday()),
+    ]) {
+      final s = unsafeLunch()..session.signInAs(who);
+      if (who == Cast.anita) s.session.pickChild(Cast.maya);
+      useScreen(tester, const Size(390, 2400));
+      await pumpPage(tester, s, page);
+      await settle(tester);
+      expect(find.text('Allergy'), findsOne, reason: who);
+      await shot(tester, 'unsafe-today-$who');
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }
