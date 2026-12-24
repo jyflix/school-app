@@ -529,46 +529,26 @@ const _examSubjects = [
   'computing',
 ];
 
-const _topics = <String, List<String>>{
-  'math': [
-    'Ratio and proportion',
-    'Percentages',
-    'Linear equations',
-    'Area and volume',
-  ],
-  'english': ['Reading a new text', 'Writing to persuade', 'Punctuation'],
-  'science': [
-    'Cells and energy',
-    'Particles',
-    'Forces',
-    'Working scientifically',
-  ],
-  'history': ['The Industrial Revolution', 'Using sources'],
-  'geography': ['Rivers', 'Map skills', 'Weather and climate'],
-  'spanish': ['Past tense', 'Food and shopping', 'Listening'],
-  'computing': ['Loops', 'Lists', 'Staying safe online'],
-};
-
 /// Maya's and Leo's marks tell a story: Spanish recovering, computing strong,
-/// history the one to watch.
+/// history the one to watch. One mark for each exam up to Unit test 2.
 const _story = <String, Map<String, List<double>>>{
   Cast.maya: {
-    'math': [76, 81, 86],
-    'english': [84, 83, 88],
-    'science': [87, 90, 93],
-    'history': [78, 74, 71],
-    'geography': [79, 82, 84],
-    'spanish': [61, 68, 77],
-    'computing': [90, 92, 95],
+    'math': [76, 81, 86, 89],
+    'english': [84, 83, 88, 86],
+    'science': [87, 90, 93, 94],
+    'history': [78, 74, 71, 75],
+    'geography': [79, 82, 84, 82],
+    'spanish': [61, 68, 77, 81],
+    'computing': [90, 92, 95, 97],
   },
   Cast.leo: {
-    'math': [88, 90, 91],
-    'english': [69, 72, 75],
-    'science': [85, 86, 90],
-    'history': [73, 76, 74],
-    'geography': [80, 78, 83],
-    'spanish': [71, 75, 79],
-    'computing': [82, 88, 87],
+    'math': [88, 90, 91, 93],
+    'english': [69, 72, 75, 78],
+    'science': [85, 86, 90, 88],
+    'history': [73, 76, 74, 77],
+    'geography': [80, 78, 83, 85],
+    'spanish': [71, 75, 79, 76],
+    'computing': [82, 88, 87, 91],
   },
 };
 
@@ -620,6 +600,7 @@ demoExams(DateTime now, List<Student> students) {
     ),
   ];
 
+  final syllabus = demoUnits();
   final papers = <ExamPaper>[];
   final marks = <String, Map<String, double>>{};
   for (final (examIndex, exam) in exams.indexed) {
@@ -652,7 +633,14 @@ demoExams(DateTime now, List<Student> students) {
             ),
             minutes: testWeek ? 45 : 90,
             room: c.room,
-            topics: _topics[subject]!,
+            // What the class has got to on its Syllabus page.
+            topics: [
+              for (final u in syllabus)
+                if (u.classId == c.id &&
+                    u.subjectId == subject &&
+                    u.doneTopics > 0)
+                  u.title,
+            ],
           ),
         );
         if (examIndex > 3) continue;
@@ -678,7 +666,7 @@ demoExams(DateTime now, List<Student> students) {
 
 double _mark(String studentId, String subject, int exam) {
   final story = _story[studentId]?[subject];
-  if (story != null) return story[math.min(exam, story.length - 1)];
+  if (story != null) return story[exam];
   final ability = 52 + stableUnit('able/$studentId') * 40;
   final flair = (stableUnit('$studentId+$subject') - .5) * 18;
   final trend = (stableUnit('trend/$studentId') - .4) * 3.2 * exam;

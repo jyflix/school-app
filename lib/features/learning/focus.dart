@@ -50,8 +50,8 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
   String? _subjectId;
   late FocusTimer _timer;
 
-  /// Minutes saved by the session that just ended.
-  int _saved = 0;
+  /// The session that was just kept.
+  SavedSession? _saved;
 
   static const _noon = .5;
   static const _night = 1.24;
@@ -176,11 +176,12 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
     context.read<LearningStore>().logFocus(
       context.read<SessionStore>().focusStudent.id,
       minutes,
+      finishedAt: _timer.stoppedAt,
       subjectId: _subjectId,
     );
     Haptic.success(context);
     setState(() {
-      _saved = minutes;
+      _saved = (minutes: minutes, at: _timer.stoppedAt);
       _setStage(FocusStage.done);
     });
     _moveSun(from, _night, const Duration(milliseconds: 3600));
@@ -247,8 +248,9 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
       canPop: !studying,
       onPopInvokedWithResult: (popped, _) async {
         if (popped || !await _stop() || !context.mounted) return;
-        if (_stage == FocusStage.done) {
-          Toast.show(context, '${Fmt.minutes(_saved)} added to today');
+        if (_saved case final s? when _stage == FocusStage.done) {
+          final day = context.fmt.dayInline(s.at);
+          Toast.show(context, '${Fmt.minutes(s.minutes)} added to $day');
         }
         Navigator.pop(context);
       },

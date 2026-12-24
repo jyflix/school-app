@@ -128,20 +128,37 @@ class RecognitionStore extends SchoolStore {
     );
     commit(() => _merits = [m, ..._merits]);
     final s = directory.student(studentId);
-    final signed = points > 0 ? '+$points' : '$points';
-    inbox.notify(
-      [studentId, ...s.guardianIds],
-      kind: AlertKind.merit,
-      title: points > 0
-          ? '$signed for ${s.firstName}'
-          : 'A note about ${s.firstName}',
-      body: '$reason, from ${directory.nameOf(givenBy)}.',
-      link: 'achievements:$studentId',
+    final from = directory.nameOf(givenBy);
+    final up = points > 0;
+    void tell(Iterable<String> people, String title, String body) =>
+        inbox.notify(
+          people,
+          kind: AlertKind.merit,
+          title: title,
+          body: body,
+          link: 'achievements:$studentId',
+          about: m.id,
+        );
+    tell(
+      [studentId],
+      up ? '+$points for you' : 'A reminder for you',
+      up
+          ? '$reason, from $from.'
+          : '$from took off ${points.abs()} merit '
+                '${points == -1 ? 'point' : 'points'}.',
+    );
+    tell(
+      s.guardianIds,
+      up ? '+$points for ${s.firstName}' : 'A note about ${s.firstName}',
+      '$reason, from $from.',
     );
   }
 
-  void undoAward(String meritId) =>
-      commit(() => _merits = _merits.where((m) => m.id != meritId).toList());
+  /// Takes a merit away again, and the news of it.
+  void undoAward(String meritId) {
+    commit(() => _merits = _merits.where((m) => m.id != meritId).toList());
+    inbox.withdraw(meritId);
+  }
 
   /// Every badge with a student's progress. Earned badges first.
   List<Award> badgesFor(String studentId) {
@@ -195,7 +212,8 @@ class RecognitionStore extends SchoolStore {
         name: 'Quick mind',
         how: 'Finish 3 quizzes',
         goal: 3,
-        current: attempts.length,
+        // Trying one again is good practice, but not another quiz.
+        current: {for (final a in attempts) a.quizId}.length,
       ),
       Award(
         id: 'perfect',

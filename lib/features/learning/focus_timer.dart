@@ -24,6 +24,9 @@ class FocusTimer {
   /// What was left when it last stopped.
   Duration _left;
 
+  /// When the studying last stopped.
+  late DateTime _stoppedAt;
+
   bool get isRunning => _endsAt != null;
 
   Duration get left {
@@ -37,13 +40,22 @@ class FocusTimer {
   /// Whole minutes studied so far.
   int get minutesDone => (length - left).inMinutes;
 
-  /// When it will be over if it is not paused again.
-  DateTime get endsAt => _now().add(left);
+  /// When it will be over if it is not paused again. Once the time is up, when
+  /// that was.
+  DateTime get endsAt => _endsAt ?? _now().add(_left);
+
+  /// When the studying stopped, for a timer that is no longer running. Not when
+  /// someone came back to a phone that had been put away.
+  DateTime get stoppedAt => _stoppedAt;
 
   void start() => _endsAt ??= _now().add(_left);
 
   void pause() {
+    final end = _endsAt;
+    if (end == null) return;
+    final now = _now();
     _left = left;
+    _stoppedAt = end.isBefore(now) ? end : now;
     _endsAt = null;
   }
 }
