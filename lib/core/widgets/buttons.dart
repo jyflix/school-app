@@ -7,6 +7,7 @@ import '../motion/effects.dart';
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
 import '../theme/theme.dart';
+import 'roomy.dart';
 
 enum ButtonKind {
   /// The one thing to do on this screen.
@@ -27,7 +28,7 @@ enum ButtonKind {
 /// For work that takes a moment, give a [task] in place of [onPressed]. The
 /// label turns into a small orbiting sun while it runs, then a tick if it
 /// returned true.
-class AppButton extends StatefulWidget {
+class AppButton extends StatefulWidget implements Roomy {
   const AppButton(
     this.label, {
     super.key,

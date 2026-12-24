@@ -4,7 +4,7 @@ import '../core/core.dart';
 import '../data/data.dart';
 
 /// When something is due, coloured by how close it is.
-class DueTag extends StatelessWidget {
+class DueTag extends StatelessWidget implements Roomy {
   const DueTag(this.due, {super.key});
 
   final DateTime due;

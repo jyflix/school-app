@@ -141,10 +141,8 @@ class _SunBarState extends State<SunBar> with SingleTickerProviderStateMixin {
               ),
             ),
             const SizedBox(height: 1),
-            Text(
+            FitText(
               tab.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               textScaler: scaler,
               style: style.copyWith(color: on ? p.ink : p.inkSoft),
             ),

@@ -6,6 +6,7 @@ import '../motion/motion.dart';
 import '../motion/pressable.dart';
 import '../theme/theme.dart';
 import 'buttons.dart';
+import 'roomy.dart';
 
 /// A tinted area that groups related content. Use it when a group needs to
 /// stand apart; most lists sit straight on the page.
@@ -148,6 +149,8 @@ class RowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.type;
     final p = context.colors;
+    final below =
+        trailing is Roomy && MediaQuery.textScalerOf(context).scale(1) >= 1.25;
     final row = Padding(
       padding: padding,
       child: ConstrainedBox(
@@ -178,10 +181,18 @@ class RowTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                     ),
+                  if (below)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: trailing,
+                    ),
                 ],
               ),
             ),
-            if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+            if (trailing != null && !below) ...[
+              const SizedBox(width: 12),
+              trailing!,
+            ],
             if (trailing == null && onTap != null) ...[
               const SizedBox(width: 8),
               Icon(Symbols.chevron_right_rounded, color: p.inkFaint, size: 22),
@@ -226,7 +237,7 @@ class Rows extends StatelessWidget {
 enum Tone { plain, accent, live, good, warn, bad }
 
 /// A short status word in a pill.
-class Tag extends StatelessWidget {
+class Tag extends StatelessWidget implements Roomy {
   const Tag(this.label, {super.key, this.icon, this.tone = Tone.plain});
 
   final String label;

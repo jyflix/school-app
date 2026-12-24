@@ -15,6 +15,7 @@ import '../motion/pressable.dart';
 import '../motion/reveal.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
+import '../widgets/fit_text.dart';
 import 'sky_colors.dart';
 import 'sky_painter.dart';
 
@@ -125,7 +126,7 @@ class SkyHero extends StatelessWidget {
           hero: this,
           inset: media.padding.top,
           tall: short + (text - 1) * 150,
-          compact: 58 + (text - 1) * 24,
+          compact: 58 + (text - 1) * 38,
           hillShare: 112 * text,
         ),
       ),
@@ -455,7 +456,7 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                       bottom: 18,
                       child: Opacity(
                         opacity: block,
-                        child: _momentBlock(type, p, moment, minute),
+                        child: _momentBlock(type, p, moment, minute, width),
                       ),
                     ),
                 ],
@@ -533,11 +534,10 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
+      FitText(
         widget.hero.greeting,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         style: type.title.copyWith(color: color, height: 1.1),
+        smallest: .6,
       ),
       Text(
         context.fmt.weekday(context.read<SchoolClock>().now),
@@ -572,9 +572,36 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     ],
   );
 
-  Widget _momentBlock(AppType type, Palette p, DayMoment m, int minute) {
+  Widget _momentBlock(
+    AppType type,
+    Palette p,
+    DayMoment m,
+    int minute,
+    double width,
+  ) {
     final onTap = widget.hero.onTapMoment;
     final key = '${m.eyebrow}|${m.title}|${m.detail}';
+    final badge = m.badge == null
+        ? null
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.hillShade,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Text(
+                m.badge!,
+                style: type.number.copyWith(
+                  color: Colors.white,
+                  fontSize: 14.5,
+                ),
+              ),
+            ),
+          );
+    // Large text on a small phone leaves no room beside the title, so the
+    // badge moves up a line.
+    final tight = width / MediaQuery.textScalerOf(context).scale(1) < 300;
     final block = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -586,13 +613,12 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     if (m.live && !_dragging) ...[
                       const LiveDot(size: 8),
                       const SizedBox(width: 8),
                     ],
-                    Flexible(
+                    Expanded(
                       child: Text(
                         m.eyebrow,
                         maxLines: 1,
@@ -603,13 +629,15 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                         ),
                       ),
                     ),
+                    if (tight && badge != null) ...[
+                      const SizedBox(width: 12),
+                      badge,
+                    ],
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(
+                FitText(
                   m.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: type.display.copyWith(
                     color: Colors.white,
                     fontSize: 28,
@@ -626,25 +654,7 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
             ),
           ),
         ),
-        if (m.badge != null) ...[
-          const SizedBox(width: 12),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: p.hillShade,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: Text(
-                m.badge!,
-                style: type.number.copyWith(
-                  color: Colors.white,
-                  fontSize: 14.5,
-                ),
-              ),
-            ),
-          ),
-        ],
+        if (!tight && badge != null) ...[const SizedBox(width: 12), badge],
       ],
     );
     if (onTap == null) return block;

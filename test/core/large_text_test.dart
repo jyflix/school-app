@@ -1,0 +1,77 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:school_app/core/core.dart';
+import 'package:school_app/data/data.dart';
+
+import '../support/harness.dart';
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  Future<void> show(WidgetTester tester, Widget child, double textScale) async {
+    useScreen(tester, Screens.small);
+    await pumpPage(
+      tester,
+      demoSchool(),
+      Scaffold(body: Center(child: child)),
+      role: Role.student,
+      textScale: textScale,
+    );
+    await settle(tester);
+  }
+
+  testWidgets('a tag moves under the title when text is large', (tester) async {
+    const row = RowTile(
+      title: 'Photosynthesis lab write-up',
+      subtitle: 'About 35 min',
+      trailing: Tag('Tomorrow'),
+    );
+    await show(tester, row, 1);
+    expect(
+      tester.getTopLeft(find.text('Tomorrow')).dx,
+      greaterThan(
+        tester.getTopRight(find.text('Photosynthesis lab write-up')).dx,
+      ),
+    );
+
+    await show(tester, row, 1.6);
+    expect(
+      tester.getTopLeft(find.text('Tomorrow')).dy,
+      greaterThan(tester.getBottomLeft(find.text('About 35 min')).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a small trailing piece stays beside the title', (tester) async {
+    const row = RowTile(
+      title: 'Alerts',
+      trailing: Icon(Icons.check, key: Key('end')),
+    );
+    await show(tester, row, 1.6);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('end'))).dx,
+      greaterThan(tester.getTopRight(find.text('Alerts')).dx),
+    );
+  });
+
+  testWidgets('one line of text shrinks to fit before it is cut', (
+    tester,
+  ) async {
+    double sizeOf(String text) =>
+        tester.widget<Text>(find.text(text)).style!.fontSize!;
+    Widget line(String text, double width) => SizedBox(
+      width: width,
+      child: FitText(text, style: const TextStyle(fontSize: 30)),
+    );
+
+    await show(tester, line('Maths', 260), 1);
+    expect(sizeOf('Maths'), 30);
+
+    await show(tester, line('Good morning, Maya', 230), 1);
+    expect(sizeOf('Good morning, Maya'), inExclusiveRange(21, 30));
+
+    await show(tester, line('Good morning, Maximiliana', 120), 1);
+    expect(sizeOf('Good morning, Maximiliana'), closeTo(21, .01));
+    expect(tester.takeException(), isNull);
+  });
+}
