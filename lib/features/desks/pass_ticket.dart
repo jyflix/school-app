@@ -65,7 +65,7 @@ class PassTicket extends StatelessWidget {
                       _Who(pass),
                       if (stamp case final stamp?)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 0, 14, 22),
+                          padding: const EdgeInsets.fromLTRB(0, 0, 10, 12),
                           child: stamp,
                         ),
                     ],
@@ -96,7 +96,7 @@ class _Who extends StatelessWidget {
     final small = type.small.copyWith(color: BadgeInk.inkSoft);
     final large = hasLargeText(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -109,7 +109,7 @@ class _Who extends StatelessWidget {
                 : CrossAxisAlignment.center,
             spacing: large ? 10 : 16,
             children: [
-              Avatar(student, size: 92),
+              Avatar(student, size: 76),
               Flexible(
                 fit: large ? FlexFit.loose : FlexFit.tight,
                 child: Column(
@@ -131,22 +131,18 @@ class _Who extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Text('Leaving with', style: small),
           Text(
             '${pass.pickupBy}, ${pass.relation.toLowerCase()}',
             style: type.heading.copyWith(color: BadgeInk.ink),
           ),
-          const SizedBox(height: 12),
-          Text('Expected', style: small),
+          const SizedBox(height: 6),
           Text(
-            fmt.dayTime(pass.pickupAt),
-            style: type.heading.copyWith(color: BadgeInk.ink),
+            'Due ${fmt.dayTimeInline(pass.pickupAt)}',
+            style: type.body.copyWith(color: BadgeInk.ink),
           ),
-          if (pass.reason.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(pass.reason, style: type.body.copyWith(color: BadgeInk.ink)),
-          ],
+          if (pass.reason.isNotEmpty) Text(pass.reason, style: small),
         ],
       ),
     );

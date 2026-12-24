@@ -6,6 +6,7 @@ import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/desks/badge.dart';
+import 'package:school_app/features/desks/pass_code.dart';
 
 import '../support/harness.dart';
 
@@ -208,6 +209,41 @@ void main() {
       expect(find.textContaining('was already used today'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    for (final (size, scale) in [
+      (Screens.phone, 1.0),
+      (const Size(360, 640), 1.0),
+      (const Size(320, 568), 1.6),
+    ]) {
+      testWidgets('every key and the code fit a '
+          '${size.width.round()} by ${size.height.round()} screen', (
+        tester,
+      ) async {
+        useScreen(tester, size);
+        final s = demoSchool();
+        for (final arg in [null, 'pass-1']) {
+          await pumpPage(
+            tester,
+            s,
+            KeyedSubtree(
+              key: ValueKey(arg),
+              child: appPages.build(Feature.passes, arg),
+            ),
+            role: Role.frontDesk,
+            textScale: scale,
+          );
+          await settle(tester);
+          final keys = tester.getRect(find.byType(Keypad));
+          expect(keys.bottom, lessThanOrEqualTo(size.height));
+          await _code(tester, '40');
+          // The digits stand above the keys, not behind them.
+          final places = tester.getRect(find.byType(CodePlaces));
+          expect(places.bottom, lessThan(keys.top));
+          expect(places.top, greaterThan(56));
+          await shot(tester, 'keys-${size.height.round()}-$arg');
+        }
+      });
+    }
 
     testWidgets('only the code on this pass opens its page', (tester) async {
       final s = demoSchool();

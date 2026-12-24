@@ -29,31 +29,29 @@ class _PassesPageState extends State<PassesPage> {
     final expected = desk.passes().where(
       (p) => p.state == PassState.active && sameDay(p.pickupAt, today),
     );
-    return PageFrame(
-      title: Feature.passes.title,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: Segments<bool>(
-            value: _list,
-            options: [
-              (false, 'Check a pass'),
-              (
-                true,
-                expected.isEmpty ? 'Expected' : '${expected.length} expected',
-              ),
-            ],
-            onChanged: (v) => setState(() => _list = v),
+    return PassCheck(
+      builder: (context, ticket, foot) => PageFrame(
+        title: Feature.passes.title,
+        bottom: _list ? null : foot,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Segments<bool>(
+              value: _list,
+              options: [
+                (false, 'Check a pass'),
+                (
+                  true,
+                  expected.isEmpty ? 'Expected' : '${expected.length} expected',
+                ),
+              ],
+              onChanged: (v) => setState(() => _list = v),
+            ),
           ),
-        ),
-        // Both stay alive, so a half-typed code is still there on the way back.
-        Visibility(
-          visible: !_list,
-          maintainState: true,
-          child: const PassCheck(),
-        ),
-        if (_list) _AllPasses(today: today),
-      ],
+          Visibility(visible: !_list, maintainState: true, child: ticket),
+          if (_list) _AllPasses(today: today),
+        ],
+      ),
     );
   }
 }
@@ -182,17 +180,11 @@ class PassPage extends StatelessWidget {
         atDesk &&
         pass.state != PassState.cancelled &&
         sameDay(pass.pickupAt, context.fmt.now);
-    return PageFrame(
+    Widget page(Widget ticket, [Widget? foot]) => PageFrame(
       title: 'Gate pass',
+      bottom: foot,
       children: [
-        if (canCheck)
-          PassCheck(expecting: pass.id)
-        else
-          PassTicket(
-            pass: pass,
-            stamp: passStamp(context, pass),
-            stub: _StubNote(pass),
-          ),
+        ticket,
         Section(
           title: 'Made by',
           child: PersonTile(
@@ -224,6 +216,19 @@ class PassPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+    if (canCheck) {
+      return PassCheck(
+        expecting: pass.id,
+        builder: (context, ticket, foot) => page(ticket, foot),
+      );
+    }
+    return page(
+      PassTicket(
+        pass: pass,
+        stamp: passStamp(context, pass),
+        stub: _StubNote(pass),
+      ),
     );
   }
 }

@@ -8,12 +8,19 @@ import 'pass_ticket.dart';
 
 /// Checks a gate pass: type the six digits, see who is leaving with whom, and
 /// slide to let them go.
+///
+/// It hands the page two pieces to put in place. The ticket scrolls with the
+/// page. The foot is what a thumb does next, and stays at the bottom, so that no
+/// key is ever below the edge of the screen.
 class PassCheck extends StatefulWidget {
-  const PassCheck({super.key, this.expecting});
+  const PassCheck({super.key, this.expecting, required this.builder});
 
   /// The pass someone is here with, when that is already known. Only its own
   /// code will do.
   final String? expecting;
+
+  final Widget Function(BuildContext context, Widget ticket, Widget? foot)
+  builder;
 
   @override
   State<PassCheck> createState() => _PassCheckState();
@@ -47,6 +54,11 @@ class _PassCheckState extends State<PassCheck>
   /// Changes for every pass, so each gets a fresh slider.
   int _round = 0;
 
+  /// Whether someone was let go from here, just now.
+  bool _released = false;
+
+  final _places = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -56,6 +68,18 @@ class _PassCheckState extends State<PassCheck>
       _passId = pass!.id;
       _code = pass.code;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showPlaces());
+  }
+
+  /// On a short screen, brings the digits above the keys.
+  void _showPlaces() {
+    final places = _places.currentContext?.findRenderObject();
+    if (!mounted || places == null || !places.attached) return;
+    places.showOnScreen(
+      rect: places.paintBounds.inflate(18),
+      duration: context.motion(Motion.slow),
+      curve: Motion.enter,
+    );
   }
 
   @override
@@ -74,6 +98,7 @@ class _PassCheckState extends State<PassCheck>
       _code = code;
       _why = null;
     });
+    _showPlaces();
     if (code.length < CodePlaces.length) return;
     _checked = false;
     context.calm ? _verdict.value = 1 : _verdict.forward(from: 0);
@@ -134,8 +159,14 @@ class _PassCheckState extends State<PassCheck>
     _passId = null;
     _code = '';
     _why = null;
+    _released = false;
     _round++;
   });
+
+  void _release(GatePass pass) {
+    context.read<FrontDeskStore>().release(pass.id);
+    setState(() => _released = true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +176,7 @@ class _PassCheckState extends State<PassCheck>
         ? null
         : desk.pass(widget.expecting!);
     final shown = checked ?? expecting;
-    return Column(
+    final ticket = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Shake(
@@ -153,49 +184,116 @@ class _PassCheckState extends State<PassCheck>
           child: PassTicket(
             pass: shown,
             stamp: checked == null ? null : passStamp(context, checked),
-            stub: CodePlaces(_code, waiting: checked == null),
+            stub: CodePlaces(_code, key: _places, waiting: checked == null),
           ),
         ),
         Unfold(
-          open: checked == null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Room for two lines, so the keys stay put when a code is refused.
-              Container(
-                constraints: BoxConstraints(
-                  minHeight: MediaQuery.textScalerOf(context).scale(52) + 20,
-                ),
-                alignment: Alignment.center,
-                child: Semantics(
-                  liveRegion: true,
-                  child: Swap(
-                    value: _why,
-                    alignment: Alignment.center,
-                    child: _why == null
-                        ? Text(
-                            'Type the six digits on their pass.',
-                            textAlign: TextAlign.center,
-                            style: context.type.body,
-                          )
-                        : _Refusal(_why!),
-                  ),
-                ),
-              ),
-              Keypad(onKey: _type, onBack: _delete),
-            ],
+          open: checked?.state == PassState.used,
+          child: checked?.state == PassState.used
+              ? _Gone(checked!)
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+    return widget.builder(context, ticket, _foot(checked));
+  }
+
+  Widget? _foot(GatePass? checked) {
+    final gone = checked?.state == PassState.used;
+    if (gone && !_released) return null;
+    return Resize(
+      alignment: Alignment.bottomCenter,
+      child: Swap(
+        value: (checked == null, gone, _round),
+        alignment: Alignment.bottomCenter,
+        child: checked == null
+            ? _keys()
+            : gone
+            ? AppButton(
+                widget.expecting == null ? 'Check another pass' : 'Done',
+                wide: true,
+                kind: ButtonKind.soft,
+                onPressed: widget.expecting == null
+                    ? _another
+                    : () => Navigator.maybePop(context),
+              )
+            : _slider(checked),
+      ),
+    );
+  }
+
+  Widget _keys() {
+    final height = MediaQuery.heightOf(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Room for two lines, so the keys stay put when a code is refused.
+        Container(
+          constraints: BoxConstraints(
+            minHeight: MediaQuery.textScalerOf(context).scale(48),
+          ),
+          alignment: Alignment.center,
+          child: Semantics(
+            liveRegion: true,
+            child: Swap(
+              value: _why,
+              alignment: Alignment.center,
+              child: _why == null
+                  ? Text(
+                      'Type the six digits on their pass.',
+                      textAlign: TextAlign.center,
+                      style: context.type.body,
+                    )
+                  : _Refusal(_why!),
+            ),
           ),
         ),
-        Unfold(
-          open: checked != null,
-          child: checked == null
-              ? const SizedBox(width: double.infinity)
-              : _LetGo(
-                  checked,
-                  key: ValueKey(_round),
-                  onAnother: widget.expecting == null ? _another : null,
-                ),
+        const SizedBox(height: 6),
+        Keypad(
+          onKey: _type,
+          onBack: _delete,
+          keyHeight: height < 640
+              ? 44
+              : height < 800
+              ? 48
+              : 54,
         ),
+      ],
+    );
+  }
+
+  /// The last look before someone leaves, right above the slider that lets them.
+  Widget _slider(GatePass pass) {
+    final student = context.read<DirectoryStore>().student(pass.studentId);
+    final early = pass.pickupAt.difference(context.fmt.now).inMinutes;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Is this ${pass.pickupBy}?', style: context.type.heading),
+        const SizedBox(height: 4),
+        Text(
+          early > 20
+              ? 'They are ${Fmt.minutes(early)} early. Ask for something with '
+                    'their name on it.'
+              : 'Ask for something with their name on it.',
+          style: context.type.body,
+        ),
+        const SizedBox(height: 14),
+        SlideAction(
+          'Let ${student.firstName} go',
+          icon: Symbols.door_open_rounded,
+          onDone: () => _release(pass),
+        ),
+        if (widget.expecting == null) ...[
+          const SizedBox(height: 6),
+          AppButton(
+            'Not now',
+            wide: true,
+            kind: ButtonKind.plain,
+            onPressed: _another,
+          ),
+        ],
       ],
     );
   }
@@ -228,76 +326,31 @@ class _Refusal extends StatelessWidget {
   );
 }
 
-/// The last look before someone leaves, and the slider that lets them.
-class _LetGo extends StatelessWidget {
-  const _LetGo(this.pass, {super.key, required this.onAnother});
+/// What to say once they have left.
+class _Gone extends StatelessWidget {
+  const _Gone(this.pass);
 
   final GatePass pass;
-  final VoidCallback? onAnother;
 
   @override
   Widget build(BuildContext context) {
-    final type = context.type;
-    final fmt = context.fmt;
     final name = context
         .read<DirectoryStore>()
         .student(pass.studentId)
         .firstName;
-    final gone = pass.state == PassState.used;
-    final early = pass.pickupAt.difference(fmt.now).inMinutes;
     return Padding(
       // The torn stub hangs lower than the ticket did.
-      padding: EdgeInsets.only(top: gone ? 42 : 22),
-      child: Swap(
-        value: gone,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: gone
-              ? [
-                  Text(
-                    '$name has left with ${pass.pickupBy}',
-                    style: type.heading,
-                  ),
-                  const SizedBox(height: 4),
-                  Text("$name's family has a notification.", style: type.body),
-                  if (onAnother != null) ...[
-                    const SizedBox(height: 18),
-                    AppButton(
-                      'Check another pass',
-                      wide: true,
-                      kind: ButtonKind.soft,
-                      onPressed: onAnother,
-                    ),
-                  ],
-                ]
-              : [
-                  Text('Is this ${pass.pickupBy}?', style: type.heading),
-                  const SizedBox(height: 4),
-                  Text(
-                    early > 20
-                        ? 'They are ${Fmt.minutes(early)} early. Ask for '
-                              'something with their name on it.'
-                        : 'Ask for something with their name on it.',
-                    style: type.body,
-                  ),
-                  const SizedBox(height: 16),
-                  SlideAction(
-                    'Let $name go',
-                    icon: Symbols.door_open_rounded,
-                    onDone: () =>
-                        context.read<FrontDeskStore>().release(pass.id),
-                  ),
-                  if (onAnother != null) ...[
-                    const SizedBox(height: 8),
-                    AppButton(
-                      'Not now',
-                      wide: true,
-                      kind: ButtonKind.plain,
-                      onPressed: onAnother,
-                    ),
-                  ],
-                ],
-        ),
+      padding: const EdgeInsets.only(top: 42),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        children: [
+          Text(
+            '$name has left with ${pass.pickupBy}',
+            style: context.type.heading,
+          ),
+          Text("$name's family has a notification.", style: context.type.body),
+        ],
       ),
     );
   }
