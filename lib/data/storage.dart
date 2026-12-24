@@ -12,7 +12,8 @@ import 'stores/store.dart';
 /// Keeps the school on the device between launches.
 ///
 /// Each store is saved under its own key, a moment after it last changed, so a
-/// burst of edits costs one write.
+/// burst of edits costs one write. When the device refuses to store anything,
+/// the app still works; it just starts afresh next time.
 class SchoolStorage {
   SchoolStorage(this._prefs);
 
@@ -48,7 +49,7 @@ class SchoolStorage {
         final json = saved[store.key] ?? await _read(store.key);
         if (json != null) store.restore(json);
       }
-      if (!fresh) await _prefs.setString(_seededOn, dayKey(clock.today));
+      if (!fresh) await _save(_seededOn, dayKey(clock.today));
       _watch(school);
       return school;
     } on Object catch (error, stack) {
@@ -57,7 +58,7 @@ class SchoolStorage {
       debugPrint('Could not restore saved data: $error\n$stack');
       await clear();
       final school = School.demo(clock);
-      await _prefs.setString(_seededOn, dayKey(clock.today));
+      await _save(_seededOn, dayKey(clock.today));
       _watch(school);
       return school;
     }
@@ -65,7 +66,7 @@ class SchoolStorage {
 
   /// Starts saving a school that replaced the loaded one.
   Future<void> watch(School school) async {
-    await _prefs.setString(_seededOn, dayKey(school.clock.today));
+    await _save(_seededOn, dayKey(school.clock.today));
     _watch(school);
     school.stores.forEach(_queue);
   }
@@ -97,7 +98,15 @@ class SchoolStorage {
 
   Future<void> _write(SchoolStore store) async {
     _pending.remove(store.key);
-    await _prefs.setString('$_prefix${store.key}', jsonEncode(store.toJson()));
+    await _save('$_prefix${store.key}', jsonEncode(store.toJson()));
+  }
+
+  Future<void> _save(String key, String value) async {
+    try {
+      await _prefs.setString(key, value);
+    } on Object catch (error) {
+      debugPrint('Could not save $key: $error');
+    }
   }
 
   /// Writes anything still waiting. Called when the app goes to the background.
@@ -116,9 +125,13 @@ class SchoolStorage {
     }
     _timers.clear();
     _pending.clear();
-    final keys = await _prefs.getKeys();
-    for (final key in keys.where((k) => k.startsWith(_prefix))) {
-      await _prefs.remove(key);
+    try {
+      final keys = await _prefs.getKeys();
+      for (final key in keys.where((k) => k.startsWith(_prefix))) {
+        await _prefs.remove(key);
+      }
+    } on Object catch (error) {
+      debugPrint('Could not clear saved data: $error');
     }
   }
 }

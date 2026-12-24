@@ -1,62 +1,101 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- Filled in by `flutter build web --base-href`. -->
   <base href="$FLUTTER_BASE_HREF">
-
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <title>Sundial</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Sundial, a school app for students, parents, teachers and staff.">
-
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
-
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
-
-  <!-- iOS meta tags & icons -->
+  <meta name="theme-color" content="#151D42">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Sundial">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>Sundial</title>
-  <meta name="theme-color" content="#151D42">
-  <style>
-    html, body { background: #151D42; }
-  </style>
+  <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
+  <style>
+    @font-face {
+      font-family: Gabarito;
+      src: url(assets/assets/fonts/Gabarito-ExtraBold.ttf);
+      font-weight: 800;
+    }
+    @font-face {
+      font-family: Atkinson;
+      src: url(assets/assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; background: #151D42; }
+    body { overflow: hidden; }
+    #stage { position: fixed; inset: 0; color: #fff; font: 18px/1.5 Atkinson, system-ui, sans-serif; }
+    aside { display: none; }
+
+    /* The night sky while the app loads, with the sun on its way up. */
+    #dawn { position: absolute; inset: 0; overflow: hidden; background: #151D42; }
+    #dawn i {
+      position: absolute; left: 50%; bottom: 34%; width: 200vmax; aspect-ratio: 1;
+      transform: translate(-50%, 50%) scale(var(--ring)); border-radius: 50%;
+      background: var(--tone);
+    }
+    #dawn b {
+      position: absolute; left: 50%; bottom: 34%; width: 64px; height: 64px;
+      margin: 0 0 -32px -32px; border-radius: 50%; background: #FFB02E;
+      animation: rise 7s cubic-bezier(.16, .8, .3, 1) both;
+    }
+    #dawn u {
+      position: absolute; left: -20%; right: -20%; bottom: -60%; height: 94%;
+      border-radius: 50%; background: #1F5FE0;
+    }
+    @keyframes rise { from { transform: translateY(90px); } to { transform: translateY(-120px); } }
+    @media (prefers-reduced-motion: reduce) { #dawn b { animation: none; } }
+
+    /* On a big screen the app sits in a phone, beside a few words. */
+    @media (min-width: 760px) and (min-height: 640px) {
+      #stage {
+        display: grid; grid-template-columns: minmax(0, 430px) auto;
+        gap: clamp(32px, 7vw, 110px); place-content: center; align-items: center;
+        padding: 0 40px;
+        background:
+          radial-gradient(circle at 74% 50%, #35447F 0 34vmin, #222E60 34.1vmin 62vmin, #1B2450 62.1vmin 96vmin, #151D42 96.1vmin);
+      }
+      aside { display: block; }
+      #phone {
+        position: relative; overflow: hidden; border-radius: 38px;
+        height: min(844px, 100vh - 48px); aspect-ratio: 390 / 844;
+        outline: 10px solid #0B0F24;
+      }
+    }
+    h1 { margin: 0; font: 800 64px/1 Gabarito, system-ui, sans-serif; letter-spacing: -.02em; }
+    aside p { margin: 14px 0 0; }
+    aside h2 { margin: 34px 0 0; font: 800 22px/1.2 Gabarito, system-ui, sans-serif; }
+    aside ul { margin: 12px 0 0; padding: 0; list-style: none; }
+    aside li { padding: 9px 0; border-top: 1px solid #ffffff26; }
+    aside small { display: block; margin-top: 18px; font-size: 15px; opacity: .8; }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="stage">
+  <aside>
+    <h1>Sundial</h1>
+    <p>A school app for students, parents, teachers and staff. This is the real app, running in your browser with a made-up school.</p>
+    <h2>Worth a try</h2>
+    <ul>
+      <li>Drag the sun along its path to see any lesson of the day.</li>
+      <li>Join a club and watch the badge get stitched on.</li>
+      <li>Tap your picture at the top to become someone else.</li>
+    </ul>
+    <small>What you change stays in this browser. The password is always sundial.</small>
+  </aside>
+  <main id="phone">
+    <div id="dawn">
+      <i style="--ring: .5; --tone: #222E60"></i>
+      <i style="--ring: .3; --tone: #35447F"></i>
+      <i style="--ring: .15; --tone: #5061A6"></i>
+      <b></b>
+      <u></u>
+    </div>
+  </main>
+  </div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

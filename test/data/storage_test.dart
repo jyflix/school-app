@@ -90,6 +90,17 @@ void main() {
       expect(s.directory.students, isNotEmpty);
     });
 
+    test('still opens when the device will not store anything', () async {
+      SharedPreferencesAsyncPlatform.instance = _FullDisk();
+      final broken = SchoolStorage(SharedPreferencesAsync());
+      final s = await SchoolStorage.load(SchoolClock.fixed(tuesday), broken);
+      s.session.signInAs(Cast.maya);
+      s.homework.submit('hw-8b-lab', Cast.maya, text: 'All done');
+      await broken.flush();
+      await broken.clear();
+      expect(s.homework.submission('hw-8b-lab', Cast.maya)!.text, 'All done');
+    });
+
     test('clearing forgets everything', () async {
       final first = await SchoolStorage.load(
         SchoolClock.fixed(tuesday),
@@ -102,4 +113,11 @@ void main() {
       expect((await open(tuesday)).session.isSignedIn, isFalse);
     });
   });
+}
+
+/// Refuses every read and write.
+base class _FullDisk extends SharedPreferencesAsyncPlatform {
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw StateError('No space left on device');
 }
