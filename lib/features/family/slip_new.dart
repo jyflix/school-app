@@ -19,15 +19,17 @@ class NewSlip extends StatefulWidget {
 class _NewSlipState extends State<NewSlip> {
   final _title = TextEditingController();
   final _text = TextEditingController();
-  late Set<String> _classes = {?_homeroom};
+  late Set<String> _classes = {..._homerooms};
   DateTime? _due;
   bool _tried = false;
   int _refused = 0;
 
-  String? get _homeroom => switch (context.read<SessionStore>().me) {
-    Staff(:final homeroomId) => homeroomId,
-    _ => null,
-  };
+  List<String> get _homerooms => [
+    for (final c in context.read<DirectoryStore>().homeroomsOf(
+      context.read<SessionStore>().me.id,
+    ))
+      c.id,
+  ];
 
   @override
   void dispose() {
@@ -42,7 +44,7 @@ class _NewSlipState extends State<NewSlip> {
     final all = [for (final c in context.watch<DirectoryStore>().classes) c.id];
     if (me.role == Role.admin) return all;
     final taught = {
-      ?_homeroom,
+      ..._homerooms,
       for (final l in context.watch<TimetableStore>().teachingLoad(me.id))
         l.classId,
     };

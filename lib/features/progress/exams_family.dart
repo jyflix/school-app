@@ -37,7 +37,7 @@ class FamilyExams extends StatelessWidget {
     ];
     final results = [
       for (final e in store.published.reversed)
-        if (sat.contains(e.id)) e,
+        if (sat.contains(e.id) || store.overall(student.id, e.id) != null) e,
     ];
     return PageFrame(
       title: Feature.exams.title,
@@ -331,7 +331,7 @@ class _Result extends StatelessWidget {
       subtitle: mine == null
           ? 'No marks recorded'
           : 'Class average '
-                '${store.classOverall(student.classId, exam.id).round()}%',
+                '${store.averageBeside(student.id, exam.id)!.round()}%',
       trailing: mine == null
           ? null
           : Row(

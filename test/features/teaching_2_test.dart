@@ -137,7 +137,7 @@ void main() {
         marks: marks,
         by: Cast.okafor,
       );
-      expect(told(s, nina).first, 'Nina was marked absent');
+      expect(told(s, nina).first, 'Nina was marked absent today');
       s.attendance.correct(
         classId: '8B',
         date: tuesday,
@@ -192,7 +192,7 @@ void main() {
       expect(saved.count(AttendanceMark.present), 18);
       expect(saved.takenBy, Cast.okafor);
       expect(told(s, kofi), hasLength(kofiHeard + 1));
-      expect(told(s, nina).first, 'Nina was marked absent');
+      expect(told(s, nina).first, 'Nina was marked absent today');
       expect(find.text('TAKEN'), findsOneWidget);
       expect(find.text('Taken by you'), findsOneWidget);
       expect(

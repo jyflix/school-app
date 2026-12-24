@@ -8,6 +8,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'decline_sheet.dart';
 import 'leave_letter.dart';
+import 'leave_words.dart';
 import 'letter_out.dart';
 
 /// Waiting requests as a small pile of letters. The top one is dragged right to
@@ -22,8 +23,15 @@ class ApprovalPile extends StatefulWidget {
   State<ApprovalPile> createState() => _ApprovalPileState();
 }
 
-/// A letter that has been decided and is on its way out.
-typedef _Gone = ({LeaveRequest request, bool yes, double from, double height});
+/// A letter that has been decided and is on its way out. It still says what it
+/// said when the decision was made.
+typedef _Gone = ({
+  LeaveRequest request,
+  List<LeaveEffect> effects,
+  bool yes,
+  double from,
+  double height,
+});
 
 class _ApprovalPileState extends State<ApprovalPile>
     with TickerProviderStateMixin {
@@ -33,10 +41,13 @@ class _ApprovalPileState extends State<ApprovalPile>
   late final _x = AnimationController.unbounded(vsync: this);
 
   /// Runs once after every decision, while the letters below move up one place.
+  /// Nothing can be decided until it is over, so that a second tap cannot
+  /// answer a letter nobody has read. That holds without motion too.
   late final _rise = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 720),
     value: 1,
+    animationBehavior: AnimationBehavior.preserve,
   );
 
   /// One small tug when the page opens, to show that the letter moves.
@@ -48,7 +59,11 @@ class _ApprovalPileState extends State<ApprovalPile>
   final _gone = <_Gone>[];
   bool _past = false;
   bool _busy = false;
+  bool get _locked => _busy || _rise.isAnimating;
   bool _started = false;
+
+  /// What saying yes would mean, for the letters in view.
+  Map<String, List<LeaveEffect>> _effects = const {};
 
   /// The last decision, said in words below the pile.
   ({String text, bool yes})? _said;
@@ -73,6 +88,7 @@ class _ApprovalPileState extends State<ApprovalPile>
   }
 
   void _dragged(double by) {
+    if (_locked) return;
     _hint.value = 1;
     _x.value += by;
     final past = _x.value.abs() > _threshold;
@@ -88,7 +104,7 @@ class _ApprovalPileState extends State<ApprovalPile>
         velocity.abs() > 700 && velocity.sign == x.sign && x.abs() > 40;
     _past = false;
     if (x.abs() <= _threshold && !flung) return _springBack(velocity);
-    _decide(yes: x > 0);
+    _decide(widget.waiting.first, yes: x > 0);
   }
 
   void _springBack([double velocity = 0]) {
@@ -108,7 +124,8 @@ class _ApprovalPileState extends State<ApprovalPile>
 
   /// The buttons lean the letter over first, so they look like the drag.
   Future<void> _pressed({required bool yes}) async {
-    if (_busy) return;
+    if (_locked || widget.waiting.isEmpty) return;
+    final request = widget.waiting.first;
     _busy = true;
     _hint.value = 1;
     if (!context.calm) {
@@ -119,19 +136,22 @@ class _ApprovalPileState extends State<ApprovalPile>
       );
     }
     _busy = false;
-    if (mounted) await _decide(yes: yes);
+    if (mounted) await _decide(request, yes: yes);
   }
 
-  Future<void> _decide({required bool yes}) async {
-    if (_busy) return;
-    final request = widget.waiting.first;
+  /// False once a request has been withdrawn, or passed on to someone else.
+  bool _stillWaits(LeaveRequest request) =>
+      widget.waiting.any((r) => r.id == request.id);
+
+  Future<void> _decide(LeaveRequest request, {required bool yes}) async {
+    if (_locked || !_stillWaits(request)) return _springBack();
     var reply = '';
     if (!yes) {
       _busy = true;
       final reason = await askWhyNot(context, request);
       _busy = false;
       if (!mounted) return;
-      if (reason == null) return _springBack();
+      if (reason == null || !_stillWaits(request)) return _springBack();
       reply = reason;
     }
     final height = _pile.currentContext?.size?.height ?? 0;
@@ -147,10 +167,17 @@ class _ApprovalPileState extends State<ApprovalPile>
         yes: yes,
       );
       if (travels) {
-        _gone.add((request: request, yes: yes, from: from, height: height));
+        _gone.add((
+          request: request,
+          effects: _effects[request.id] ?? const [],
+          yes: yes,
+          from: from,
+          height: height,
+        ));
       }
     });
-    travels ? _rise.forward(from: 0) : Haptic.success(context);
+    _rise.forward(from: 0);
+    if (!travels) Haptic.success(context);
     _x.value = 0;
     leave.decide(request.id, approve: yes, reply: reply);
   }
@@ -168,6 +195,12 @@ class _ApprovalPileState extends State<ApprovalPile>
   }
 
   Widget _layout(BuildContext context, List<LeaveRequest> shown) {
+    final directory = context.watch<DirectoryStore>();
+    _effects = {
+      for (final r in shown)
+        if (directory.find(r.personId) case final person?)
+          r.id: leaveEffects(context, person: person, from: r.from, to: r.to),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -203,6 +236,7 @@ class _ApprovalPileState extends State<ApprovalPile>
                   height: g.height == 0 ? null : g.height,
                   child: LeavingLetter(
                     g.request,
+                    effects: g.effects,
                     yes: g.yes,
                     from: g.from,
                     onGone: () => setState(() => _gone.remove(g)),
@@ -224,7 +258,7 @@ class _ApprovalPileState extends State<ApprovalPile>
   }
 
   Widget _sheet(int index, LeaveRequest request) {
-    final rise = Motion.move.transform(_rise.value);
+    final rise = context.calm ? 1.0 : Motion.move.transform(_rise.value);
     final depth = index + 1 - rise;
     final top = index == 0;
     // Two quick tugs in the last part of the hint, after the page has settled.
@@ -235,7 +269,7 @@ class _ApprovalPileState extends State<ApprovalPile>
     final letter = Stack(
       fit: StackFit.passthrough,
       children: [
-        LeaveLetter(request, showEffects: true),
+        LeaveLetter(request, effects: _effects[request.id] ?? const []),
         if (top && x.abs() > 16)
           Positioned.fill(
             child: LooseStamp(yes: x > 0, show: x.abs() / _threshold),

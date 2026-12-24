@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'helpers.dart';
@@ -96,6 +97,12 @@ class _RegisterPageState extends State<RegisterPage>
     }
     final date = _date ?? lastDay;
     final key = (schoolClass.id, dayKey(date));
+    final asking = [
+      for (final r in context.watch<LeaveStore>().pendingFor(me.id))
+        if (r.covers(date) &&
+            directory.studentsIn(schoolClass.id).any((s) => s.id == r.personId))
+          r,
+    ];
     final sheet = RegisterSheet(
       schoolClass: schoolClass,
       date: date,
@@ -103,6 +110,8 @@ class _RegisterPageState extends State<RegisterPage>
       saved: attendance.register(schoolClass.id, date),
       suggested: attendance.suggested(schoolClass.id, date),
       draft: _drafts[key],
+      arrivals: _arrivals(attendance, date),
+      notes: _notes(context.watch<FrontDeskStore>(), asking, date),
     );
     final canTake = !date.isAfter(today);
     final classes = {
@@ -194,6 +203,18 @@ class _RegisterPageState extends State<RegisterPage>
           ),
         ],
         children: [
+          for (final r in asking)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Note(
+                '${directory.nameOf(r.requestedBy)} asked for time off for '
+                '${directory.person(r.personId).firstName}, and '
+                '${sameDay(date, today) ? 'today' : 'this day'} is part of it.',
+                icon: Feature.approvals.icon,
+                action: 'Answer',
+                onAction: () => context.open(Feature.approvals, arg: r.id),
+              ),
+            ),
           if (classes.length > 1)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
@@ -213,6 +234,55 @@ class _RegisterPageState extends State<RegisterPage>
       ),
     );
   }
+
+  /// `9:02` of `9:02 am`, which is all a seat has room for.
+  String _short(DateTime at) => context.fmt.time(at).split(' ').first;
+
+  Map<String, SeatNote> _arrivals(AttendanceStore attendance, DateTime date) =>
+      {
+        for (final l in attendance.latesOn(date))
+          l.studentId: (
+            short: 'Late ${_short(l.at)}',
+            full: 'in at ${context.fmt.time(l.at)}',
+            gone: false,
+          ),
+      };
+
+  /// What the front desk and the families have said about a day. Everyone who
+  /// takes this register may see where a student is.
+  Map<String, SeatNote> _notes(
+    FrontDeskStore desk,
+    List<LeaveRequest> asking,
+    DateTime date,
+  ) => {
+    for (final r in asking)
+      r.personId: (short: 'Asked off', full: 'time off asked for', gone: false),
+    // They come newest first, and the newest visit is the one that counts.
+    for (final v in {
+      for (final v in desk.healthVisits().reversed)
+        if (sameDay(v.at, date)) v.studentId: v,
+    }.values)
+      v.studentId: ?switch (v.outcome) {
+        CareOutcome.resting => (
+          short: 'Sick bay',
+          full: 'in the sick bay',
+          gone: true,
+        ),
+        CareOutcome.sentHome => (
+          short: 'Sent home',
+          full: 'sent home',
+          gone: true,
+        ),
+        CareOutcome.backToClass => null,
+      },
+    for (final x in desk.passes())
+      if (x.usedAt case final at? when sameDay(at, date))
+        x.studentId: (
+          short: 'Left ${_short(at)}',
+          full: 'left at ${context.fmt.time(at)}',
+          gone: true,
+        ),
+  };
 
   Widget _nothing(BuildContext context) => PageFrame(
     title: 'Register',

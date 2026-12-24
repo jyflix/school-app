@@ -61,9 +61,8 @@ class _GradebookPageState extends State<GradebookPage> {
     return (open.firstOrNull ?? sat.lastOrNull ?? mine.firstOrNull)?.id;
   }
 
-  int _left(ExamStore exams, ExamPaper paper) => context
-      .read<DirectoryStore>()
-      .studentsIn(paper.classId)
+  int _left(ExamStore exams, ExamPaper paper) => exams
+      .sitting(paper)
       .where((s) => exams.mark(paper.id, s.id) == null)
       .length;
 
@@ -75,11 +74,11 @@ class _GradebookPageState extends State<GradebookPage> {
     final paper = papers.where((x) => x.id == _paperId).firstOrNull;
     if (paper == null) return _nothing(papers);
 
-    final directory = context.watch<DirectoryStore>();
+    context.watch<DirectoryStore>();
     final attendance = context.watch<AttendanceStore>();
     final now = context.watch<SchoolClock>().now;
     final exam = exams.exam(paper.examId);
-    final students = directory.studentsIn(paper.classId);
+    final students = exams.sitting(paper);
     final marks = [for (final s in students) ?exams.mark(paper.id, s.id)];
     final left = students.length - marks.length;
     final average = marks.isEmpty ? null : exams.average(paper.id);
@@ -294,8 +293,7 @@ class _GradebookPageState extends State<GradebookPage> {
   ExamStore get _exams => context.read<ExamStore>();
   ExamPaper get _paper => _exams.paper(_paperId!);
   bool get _released => _exams.exam(_paper.examId).published;
-  List<Student> get _students =>
-      context.read<DirectoryStore>().studentsIn(_paper.classId);
+  List<Student> get _students => _exams.sitting(_paper);
 
   void _type(String d) {
     final most = _paper.maxMarks;

@@ -55,12 +55,13 @@ teacherClasses(
   for (final l in timetable.teachingLoad(teacherId)) {
     (subjects[l.classId] ??= []).add(l.subjectId);
   }
+  final own = directory.homeroomsOf(teacherId);
   return [
-    for (final own in [true, false])
-      for (final c in directory.classes)
-        if ((c.homeroomTeacherId == teacherId) == own &&
-            (own || subjects.containsKey(c.id)))
-          (schoolClass: c, subjectIds: subjects[c.id] ?? const [], isOwn: own),
+    for (final c in own)
+      (schoolClass: c, subjectIds: subjects[c.id] ?? const [], isOwn: true),
+    for (final c in directory.classes)
+      if (subjects[c.id] case final taught? when !own.contains(c))
+        (schoolClass: c, subjectIds: taught, isOwn: false),
   ];
 }
 
@@ -107,8 +108,7 @@ String? registerDue(
   if (!isSchoolDay(today)) return null;
   return [
     ?timetable.currentForTeacher(teacherId)?.lesson.classId,
-    for (final c in directory.classes)
-      if (c.homeroomTeacherId == teacherId) c.id,
+    for (final c in directory.homeroomsOf(teacherId)) c.id,
   ].where((id) => attendance.register(id, today) == null).firstOrNull;
 }
 

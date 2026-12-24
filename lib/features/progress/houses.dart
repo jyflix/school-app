@@ -269,10 +269,9 @@ class _LeadersState extends State<_Leaders> {
     final classId =
         _classId ??
         focus?.classId ??
-        switch (session.me) {
-          Staff(:final homeroomId?) => homeroomId,
-          _ => directory.classes.first.id,
-        };
+        (directory.homeroomsOf(session.me.id).firstOrNull ??
+                directory.classes.first)
+            .id;
     final top = switch (_by) {
       _By.house =>
         store

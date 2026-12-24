@@ -53,11 +53,14 @@ Whereabouts? whereabouts(BuildContext context, Person person) {
 
   switch (person) {
     case Student s:
-      final mark = context.watch<AttendanceStore>().markFor(s.id, clock.today);
+      final attendance = context.watch<AttendanceStore>();
+      final mark = attendance.standing(s.id, clock.today);
       if (mark == AttendanceMark.absent) return away('Marked absent.');
       if (mark == AttendanceMark.excused) return away('They have leave.');
       final waiting = mark == null
-          ? ' Today\'s register for ${s.classId} is not in yet.'
+          ? attendance.register(s.classId, clock.today) == null
+                ? ' Today\'s register for ${s.classId} is not in yet.'
+                : ' They joined ${s.classId} after today\'s register was taken.'
           : '';
       final lesson = timetable.currentForClass(s.classId);
       if (lesson == null) {

@@ -183,10 +183,9 @@ class _NewChatPageState extends State<NewChatPage> {
       ],
       Staff s => [
         ...directory.staffMembers,
-        if (s.homeroomId case final id?)
-          for (final student in directory.studentsIn(id)) ...[
+        for (final c in directory.homeroomsOf(s.id))
+          for (final student in directory.studentsIn(c.id))
             ...directory.guardiansOf(student.id),
-          ],
       ],
     };
     return people.toSet().toList();

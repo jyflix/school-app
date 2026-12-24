@@ -208,7 +208,6 @@ List<Staff> _staff(Random r, DateTime today) {
     int pay,
     int years, {
     List<String> subjects = const [],
-    String? homeroom,
   }) => Staff(
     id: id,
     role: role,
@@ -220,7 +219,6 @@ List<Staff> _staff(Random r, DateTime today) {
     joined: DateTime(today.year - years, 8, 21),
     monthlyPay: pay * 100,
     subjectIds: subjects,
-    homeroomId: homeroom,
   );
 
   const t = Role.teacher;
@@ -235,7 +233,6 @@ List<Staff> _staff(Random r, DateTime today) {
       4350,
       7,
       subjects: ['science'],
-      homeroom: '8B',
     ),
     make(
       Cast.diallo,
@@ -246,7 +243,6 @@ List<Staff> _staff(Random r, DateTime today) {
       3980,
       4,
       subjects: ['science'],
-      homeroom: '5A',
     ),
     make(
       Cast.alvarez,
@@ -257,7 +253,6 @@ List<Staff> _staff(Random r, DateTime today) {
       4210,
       9,
       subjects: ['math'],
-      homeroom: '5B',
     ),
     make(
       Cast.petrov,
@@ -268,7 +263,6 @@ List<Staff> _staff(Random r, DateTime today) {
       4480,
       12,
       subjects: ['math'],
-      homeroom: '7A',
     ),
     make(
       Cast.haddad,
@@ -279,7 +273,6 @@ List<Staff> _staff(Random r, DateTime today) {
       3900,
       3,
       subjects: ['english'],
-      homeroom: '6A',
     ),
     make(
       Cast.whitlock,
@@ -290,7 +283,6 @@ List<Staff> _staff(Random r, DateTime today) {
       4300,
       8,
       subjects: ['english'],
-      homeroom: '8A',
     ),
     make(
       Cast.solberg,
@@ -301,7 +293,6 @@ List<Staff> _staff(Random r, DateTime today) {
       4120,
       6,
       subjects: ['history'],
-      homeroom: '7B',
     ),
     make(
       Cast.costa,
@@ -312,7 +303,6 @@ List<Staff> _staff(Random r, DateTime today) {
       4050,
       5,
       subjects: ['geography'],
-      homeroom: '6B',
     ),
     make(
       Cast.moreno,

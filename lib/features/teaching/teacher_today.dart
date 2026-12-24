@@ -33,6 +33,10 @@ class _TeacherTodayState extends State<TeacherToday> {
     final today = context.select((SchoolClock c) => c.today);
     final timetable = context.watch<TimetableStore>();
     final lessons = timetable.teacherDay(me.id, today);
+    final off = context
+        .watch<LeaveStore>()
+        .staffAway(today)
+        .any((s) => s.id == me.id);
     final next = nextLesson(timetable, me.id);
     final soon = next == null || next.live
         ? null
@@ -50,6 +54,14 @@ class _TeacherTodayState extends State<TeacherToday> {
       child: TodayFrame(
         scrubbing: _sun,
         momentAt: (minute) {
+          if (off) {
+            return DayMoment(
+              eyebrow: 'Today',
+              title: 'You have time off',
+              detail: soon ?? '',
+              live: false,
+            );
+          }
           final moment = lessonMoment(
             context,
             lessons,
@@ -77,26 +89,32 @@ class _TeacherTodayState extends State<TeacherToday> {
         },
         children: [
           for (final section in [
-            _RegisterPrompt(me),
-            Section(
-              title: 'Lessons',
-              top: 26,
-              action: 'Week',
-              onAction: () => context.open(Feature.timetable),
-              child: lessons.isEmpty
-                  ? EmptyState(
-                      title: 'No lessons today',
-                      message: soon,
-                      compact: true,
-                    )
-                  : DayTimeline(
-                      lessons,
-                      scrubbing: _sun,
-                      forTeacher: true,
-                      onTap: (l) =>
-                          context.open(Feature.classes, arg: l.lesson.classId),
-                    ),
-            ),
+            if (off)
+              _WhoHasThem(me)
+            else ...[
+              _RegisterPrompt(me),
+              Section(
+                title: 'Lessons',
+                top: 26,
+                action: 'Week',
+                onAction: () => context.open(Feature.timetable),
+                child: lessons.isEmpty
+                    ? EmptyState(
+                        title: 'No lessons today',
+                        message: soon,
+                        compact: true,
+                      )
+                    : DayTimeline(
+                        lessons,
+                        scrubbing: _sun,
+                        forTeacher: true,
+                        onTap: (l) => context.open(
+                          Feature.classes,
+                          arg: l.lesson.classId,
+                        ),
+                      ),
+              ),
+            ],
             _Waiting(me),
           ])
             MediaQuery(data: media, child: section),
@@ -107,6 +125,57 @@ class _TeacherTodayState extends State<TeacherToday> {
 
   static DayLesson? _lessonAt(List<DayLesson> lessons, int minute) =>
       lessons.where((l) => l.period.contains(minute)).firstOrNull;
+}
+
+/// For a teacher who is off today: who takes each of their lessons.
+class _WhoHasThem extends StatelessWidget {
+  const _WhoHasThem(this.me);
+
+  final Person me;
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = context.fmt;
+    final directory = context.watch<DirectoryStore>();
+    final timetable = context.watch<TimetableStore>();
+    final today = context.select((SchoolClock c) => c.today);
+    final covers = [
+      for (final c in timetable.covers)
+        if (c.absentTeacherId == me.id && sameDay(c.date, today)) c,
+    ]..sort((a, b) => a.slot.compareTo(b.slot));
+    return Section(
+      title: 'Your lessons today',
+      top: 26,
+      child: covers.isEmpty
+          ? const EmptyState(
+              title: 'Nothing to cover',
+              message: 'You have no lessons today.',
+              compact: true,
+            )
+          : Rows(
+              indent: 58,
+              children: [
+                for (final c in covers)
+                  RowTile(
+                    leading: switch (timetable.lesson(
+                      c.classId,
+                      today.weekday,
+                      c.slot,
+                    )) {
+                      final lesson? => SubjectMark(lesson.subjectId),
+                      null => IconMark(Feature.cover.icon, quiet: true),
+                    },
+                    title:
+                        '${c.classId}, '
+                        '${fmt.minute(TimetableStore.periodForSlot(c.slot).start)}',
+                    subtitle: c.isAssigned
+                        ? 'With ${directory.nameOf(c.coverTeacherId)}'
+                        : 'Cover to be arranged',
+                  ),
+              ],
+            ),
+    );
+  }
 }
 
 /// The one thing that cannot wait: a class sitting without a register.

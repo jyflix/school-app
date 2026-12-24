@@ -1811,12 +1811,14 @@ List<Applicant> demoApplicants(DateTime now) {
 // Attendance ------------------------------------------------------------------
 
 /// Today's registers. Every class has taken theirs except 8B, which is waiting
-/// for the teacher demo account.
+/// for the teacher demo account. Whoever is [seen] in school today, in the sick
+/// bay or waiting to be collected, is not marked absent.
 List<Register> demoRegisters(
   DateTime now,
-  List<Student> students,
-  List<LateArrival> lates,
-) {
+  List<Student> students, {
+  required List<LateArrival> lates,
+  required Set<String> seen,
+}) {
   if (!isSchoolDay(now) || now.hour * 60 + now.minute < 8 * 60 + 20) {
     return const [];
   }
@@ -1837,7 +1839,9 @@ List<Register> demoRegisters(
             for (final s in students.where((s) => s.classId == c.id))
               s.id: late.contains(s.id)
                   ? AttendanceMark.late
-                  : s.id != Cast.leo && stableUnit('today/${s.id}') > .95
+                  : s.id != Cast.leo &&
+                        !seen.contains(s.id) &&
+                        stableUnit('today/${s.id}') > .95
                   ? AttendanceMark.absent
                   : AttendanceMark.present,
           },
@@ -1860,6 +1864,7 @@ List<AppAlert> demoAlerts(DateTime now) {
     String body,
     String? link, {
     bool read = false,
+    String? about,
   }) {
     serial++;
     var at = addDays(today, days).add(Duration(hours: hour, minutes: minute));
@@ -1873,6 +1878,7 @@ List<AppAlert> demoAlerts(DateTime now) {
       at: at,
       link: link,
       read: read,
+      about: about,
     );
   }
 
@@ -1988,6 +1994,7 @@ List<AppAlert> demoAlerts(DateTime now) {
       'Leave request',
       'One student is unwell today.',
       'leave:leave-2',
+      about: 'leave-2',
     ),
     a(
       Cast.okafor,
@@ -2009,6 +2016,7 @@ List<AppAlert> demoAlerts(DateTime now) {
       'Leave request for Mr Costa',
       '1 school day. Eye check in the morning.',
       'leave:leave-3',
+      about: 'leave-3',
     ),
     a(
       Cast.cho,

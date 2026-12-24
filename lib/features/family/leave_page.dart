@@ -156,7 +156,20 @@ class LeaveRequestPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final request = context.watch<LeaveStore>().request(id);
     final me = context.watch<SessionStore>().me;
-    if (request == null) {
+    final directory = context.watch<DirectoryStore>();
+    // A link to a request goes to whoever asked, or to whoever decides. It can
+    // be withdrawn, or pass to the new class teacher, before it is opened.
+    if (request == null ||
+        (request.requestedBy != me.id && request.approverId != me.id)) {
+      if (me.role == Role.teacher || me.role == Role.admin) {
+        return const GonePage(
+          Feature.approvals,
+          title: 'That request is not here any more',
+          message:
+              'It was withdrawn, or someone else looks after it now. Anything '
+              'still waiting for you is under Approvals.',
+        );
+      }
       return const GonePage(
         Feature.leave,
         title: 'That request is gone',
@@ -169,8 +182,10 @@ class LeaveRequestPage extends StatelessWidget {
     if (request.approverId == me.id && request.requestedBy != me.id) {
       return ApprovalsPage(id: id);
     }
-    final directory = context.watch<DirectoryStore>();
     final approver = directory.find(request.approverId);
+    // What it set in motion depends on the register and the timetable.
+    context.watch<AttendanceStore>();
+    context.watch<TimetableStore>();
     final waiting = request.status == LeaveStatus.pending;
 
     return PageFrame(
@@ -220,7 +235,7 @@ class LeaveRequestPage extends StatelessWidget {
             ),
           ),
         if (request.status == LeaveStatus.approved)
-          if (_whatFollows(directory.find(request.personId)) case final line?)
+          if (context.read<LeaveStore>().effectOf(request) case final line?)
             Padding(
               padding: const EdgeInsets.only(top: 14),
               child: Text(
@@ -232,14 +247,6 @@ class LeaveRequestPage extends StatelessWidget {
       ],
     );
   }
-
-  /// What approving it set in motion, when it did.
-  static String? _whatFollows(Person? person) => switch (person) {
-    Student s => '${s.firstName} is marked as excused on the register.',
-    Staff(role: Role.teacher) =>
-      'Your lessons in those days are listed for cover.',
-    _ => null,
-  };
 
   Future<void> _withdraw(BuildContext context, LeaveRequest request) async {
     final days = rangeInWords(context, (from: request.from, to: request.to));

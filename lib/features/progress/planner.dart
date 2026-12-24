@@ -127,11 +127,15 @@ class _PlannerPageState extends State<PlannerPage> {
           open: open.isEmpty,
           child: Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: EmptyState(
-              title: done.isEmpty ? 'Nothing on your list' : 'All done',
-              message: me is Student
-                  ? 'Add something above. Homework shows up here by itself.'
-                  : 'Add something above and it will wait for you here.',
+            // As wide as the page, or it would sit against the left edge.
+            child: SizedBox(
+              width: double.infinity,
+              child: EmptyState(
+                title: done.isEmpty ? 'Nothing on your list' : 'All done',
+                message: me is Student
+                    ? 'Add something above. Homework shows up here by itself.'
+                    : 'Add something above and it will wait for you here.',
+              ),
             ),
           ),
         ),
@@ -190,6 +194,9 @@ class _PlannerPageState extends State<PlannerPage> {
         line: !first,
         // The group already says which day, so add only what it leaves out.
         due: switch (time) {
+          _When.overdue when sameDay(h.dueOn, fmt.now) =>
+            'was due at ${fmt.time(h.dueOn)}',
+          _When.overdue => 'was due ${fmt.dayInline(h.dueOn)}',
           _When.today || _When.tomorrow => fmt.time(h.dueOn),
           _ => fmt.day(h.dueOn),
         },

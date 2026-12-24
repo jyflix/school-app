@@ -106,6 +106,18 @@ class RegisterStage extends StatelessWidget {
                         onHold: onChoose,
                       ),
               ),
+              if (sheet.hasArrivals)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: Text(
+                    taken == null
+                        ? 'The front desk logged who came in late, so they '
+                              'are filled in for you.'
+                        : 'Times are from the front desk.',
+                    textAlign: listed ? TextAlign.start : TextAlign.center,
+                    style: context.type.small,
+                  ),
+                ),
               if (!listed) ...[
                 const SizedBox(height: 4),
                 Text(

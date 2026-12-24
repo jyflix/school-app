@@ -28,9 +28,9 @@ class _ClassAttendanceState extends State<ClassAttendance> {
     final classes = <String>{
       if (widget.classId case final id?)
         id
-      else if (me case final Staff me) ...{
+      else ...{
         // Their own class comes first.
-        ?me.homeroomId,
+        for (final c in directory.homeroomsOf(me.id)) c.id,
         for (final l in context.watch<TimetableStore>().teachingLoad(me.id))
           l.classId,
       },
@@ -59,7 +59,7 @@ class _ClassAttendanceState extends State<ClassAttendance> {
       subtitle: widget.classId == null
           ? null
           : 'Class teacher: '
-                '${directory.nameOf(directory.classById(classId).homeroomTeacherId)}',
+                '${directory.leadOf(classId).displayName}',
       bottom: teaches
           ? AppButton(
               register == null
@@ -116,10 +116,8 @@ class _ClassToday extends StatelessWidget {
     final register = this.register;
     final size = directory.studentsIn(classId).length;
     if (register == null) {
-      final teacher = directory.find(
-        directory.classById(classId).homeroomTeacherId,
-      );
-      final own = teacher?.id == me.id;
+      final teacher = directory.leadOf(classId);
+      final own = teacher.id == me.id;
       return Row(
         children: [
           IconMark(
@@ -147,8 +145,7 @@ class _ClassToday extends StatelessWidget {
                       : own
                       ? 'Your ${Fmt.count(size, 'student')} are waiting for '
                             'their register.'
-                      : '${teacher?.displayName ?? 'The class teacher'} takes '
-                            'this register.',
+                      : '${teacher.displayName} takes this register.',
                   style: type.small,
                 ),
               ],

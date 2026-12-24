@@ -68,7 +68,18 @@ class School {
       inbox: inbox,
       termStart: termStart,
       recordedFrom: today,
-      registers: demoRegisters(now, students, desk.lates),
+      registers: demoRegisters(
+        now,
+        students,
+        lates: desk.lates,
+        seen: {
+          for (final v in desk.visits)
+            if (sameDay(v.at, now)) v.studentId,
+          for (final p in desk.passes)
+            if (sameDay(p.pickupAt, now)) p.studentId,
+        },
+      ),
+      lates: desk.lates,
     );
     final work = demoHomework(now, students);
     final homework = HomeworkStore(
@@ -158,7 +169,6 @@ class School {
         attendance: attendance,
         visitors: desk.visitors,
         passes: desk.passes,
-        lates: desk.lates,
         visits: desk.visits,
         tickets: desk.tickets,
       ),

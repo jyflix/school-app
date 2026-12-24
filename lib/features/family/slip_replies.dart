@@ -11,43 +11,49 @@ import 'slip_letter.dart';
 import 'slip_words.dart';
 
 /// The part of a slip's replies that is one person's business: all of them for
-/// whoever sent it and for the principal, one class for its class teacher.
+/// whoever sent it and for the principal, their own for a class teacher.
 @immutable
 class SlipScope {
   const SlipScope._({
     required this.form,
-    required this.classId,
+    required this.classIds,
     required this.students,
   });
 
   factory SlipScope.of(BuildContext context, ConsentForm form) {
     final me = context.watch<SessionStore>().me;
     final directory = context.watch<DirectoryStore>();
-    final own = me.role == Role.admin || form.createdBy == me.id
-        ? null
-        : (me as Staff).homeroomId;
+    final all = me.role == Role.admin || form.createdBy == me.id;
+    final classIds = all ? form.classIds : _own(directory, me, form);
     return SlipScope._(
       form: form,
-      classId: own,
-      students: [
-        for (final c in own == null ? form.classIds : [own])
-          ...directory.studentsIn(c),
-      ],
+      classIds: classIds,
+      students: [for (final c in classIds) ...directory.studentsIn(c)],
     );
   }
 
   final ConsentForm form;
 
-  /// Set when only one class is shown.
-  final String? classId;
+  /// The classes shown.
+  final List<String> classIds;
 
   /// Everyone it asks about.
   final List<Student> students;
 
-  static bool canSee(Person me, ConsentForm form) =>
+  static bool canSee(DirectoryStore directory, Person me, ConsentForm form) =>
       me.role == Role.admin ||
       form.createdBy == me.id ||
-      me is Staff && form.classIds.contains(me.homeroomId);
+      _own(directory, me, form).isNotEmpty;
+
+  /// The classes on a slip that someone is the class teacher of.
+  static List<String> _own(
+    DirectoryStore directory,
+    Person me,
+    ConsentForm form,
+  ) => [
+    for (final c in directory.homeroomsOf(me.id))
+      if (form.classIds.contains(c.id)) c.id,
+  ];
 
   List<Student> withReply(SlipReply reply) => [
     for (final s in students)
@@ -61,7 +67,7 @@ class SlipScope {
   ];
 
   String get classes {
-    final words = classesInWords(classId == null ? form.classIds : [classId!]);
+    final words = classesInWords(classIds);
     return words[0].toUpperCase() + words.substring(1);
   }
 }
@@ -128,7 +134,7 @@ class _SlipRepliesState extends State<SlipReplies> {
   bool _reminded = false;
 
   void _remind(SlipScope scope) {
-    context.read<FamilyStore>().remind(widget.formId, classId: scope.classId);
+    context.read<FamilyStore>().remind(widget.formId, classIds: scope.classIds);
     Haptic.success(context);
     setState(() => _reminded = true);
   }

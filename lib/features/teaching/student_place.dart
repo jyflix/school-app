@@ -18,10 +18,7 @@ DayMoment whereabouts(
   final timetable = context.watch<TimetableStore>();
   final transport = context.watch<TransportStore>();
   final clock = context.watch<SchoolClock>();
-  final register = context.watch<AttendanceStore>().register(
-    student.classId,
-    clock.today,
-  );
+  final attendance = context.watch<AttendanceStore>();
   final day = timetable.classDay(student.classId, clock.today);
   final route = transport.routeOfStudent(student.id);
 
@@ -33,14 +30,16 @@ DayMoment whereabouts(
       live: false,
     );
   }
-  if (register?.marks[student.id] case final mark?
+  if (attendance.standing(student.id, clock.today) case final mark?
       when mark == AttendanceMark.absent || mark == AttendanceMark.excused) {
+    final register = attendance.registerWith(student.id, clock.today);
     return DayMoment(
       eyebrow: 'Today',
       title: mark == AttendanceMark.absent ? 'Absent' : 'Away with permission',
-      detail:
-          'Register taken by ${directory.nameOf(register!.takenBy)} '
-          'at ${fmt.time(register.takenAt)}',
+      detail: register == null
+          ? 'The register is not in yet'
+          : 'Register taken by ${directory.nameOf(register.takenBy)} '
+                'at ${fmt.time(register.takenAt)}',
       live: false,
     );
   }

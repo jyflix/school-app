@@ -203,6 +203,14 @@ final class Register {
 
   int count(AttendanceMark mark) => marks.values.where((m) => m == mark).length;
 
+  Register withMarks(Map<String, AttendanceMark> marks) => Register(
+    classId: classId,
+    date: date,
+    marks: Map.unmodifiable(marks),
+    takenBy: takenBy,
+    takenAt: takenAt,
+  );
+
   Json toJson() => {
     'classId': classId,
     'date': date.toIso8601String(),

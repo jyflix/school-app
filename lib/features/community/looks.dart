@@ -101,12 +101,13 @@ String audienceLabel(Audience a) {
 /// The classes someone may write to: every class for the office, and the ones
 /// they teach for teachers.
 List<SchoolClass> classesFor(BuildContext context, Person me) {
-  final all = context.read<DirectoryStore>().classes;
+  final directory = context.read<DirectoryStore>();
+  final all = directory.classes;
   if (me.role != Role.teacher) return all;
   final mine = {
     for (final l in context.read<TimetableStore>().teachingLoad(me.id))
       l.classId,
-    ?(me as Staff).homeroomId,
+    for (final c in directory.homeroomsOf(me.id)) c.id,
   };
   return [
     for (final c in all)

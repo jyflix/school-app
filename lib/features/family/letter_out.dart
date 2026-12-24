@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'leave_letter.dart';
+import 'leave_words.dart';
 
 /// The stamp held above the letter while it is dragged, and pressed onto it
 /// when [down] reaches 1.
@@ -51,12 +52,14 @@ class LeavingLetter extends StatefulWidget {
   const LeavingLetter(
     this.request, {
     super.key,
+    required this.effects,
     required this.yes,
     required this.from,
     required this.onGone,
   });
 
   final LeaveRequest request;
+  final List<LeaveEffect> effects;
   final bool yes;
   final double from;
   final VoidCallback onGone;
@@ -99,7 +102,7 @@ class _LeavingLetterState extends State<LeavingLetter>
       child: ExcludeSemantics(
         child: AnimatedBuilder(
           animation: _controller,
-          child: LeaveLetter(widget.request, showEffects: true),
+          child: LeaveLetter(widget.request, effects: widget.effects),
           builder: (context, child) {
             final t = _controller.value;
             final down = Curves.easeIn.transform((t / _lands).clamp(0, 1));

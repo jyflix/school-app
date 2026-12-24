@@ -37,12 +37,21 @@ Future<Uint8List> buildReportPdf(ReportCardData data, Fmt fmt) async {
               children: [
                 _fact('Student', data.student.name, flex: 3),
                 _fact('Class', data.schoolClass.label, flex: 2),
-                _fact('Roll number', '${data.student.roll}', flex: 2),
+                if (data.roll case final roll?)
+                  _fact('Roll number', '$roll', flex: 2),
                 _fact('Class teacher', data.teacher, flex: 3),
               ],
             ),
             pw.SizedBox(height: 24),
             _table(data),
+            if (data.unmarked.isNotEmpty)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(top: 8),
+                child: pw.Text(
+                  'No mark yet: ${Fmt.list(data.unmarked)}.',
+                  style: const pw.TextStyle(color: SchoolPdf.soft),
+                ),
+              ),
             pw.SizedBox(height: 26),
             _overall(data, head),
             pw.Spacer(),

@@ -15,14 +15,14 @@ class LeaveLetter extends StatelessWidget {
   const LeaveLetter(
     this.request, {
     super.key,
-    this.showEffects = false,
+    this.effects = const [],
     this.foot,
   });
 
   final LeaveRequest request;
 
-  /// Adds what saying yes would mean, for whoever decides.
-  final bool showEffects;
+  /// What saying yes would mean, for whoever decides.
+  final List<LeaveEffect> effects;
 
   /// Sits below the letter's text, such as the stamp or the box waiting for it.
   final Widget? foot;
@@ -101,16 +101,9 @@ class LeaveLetter extends StatelessWidget {
                       '${context.fmt.time(request.requestedAt)}',
             style: type.caption.copyWith(color: p.inkSoft),
           ),
-          if (showEffects && person != null) ...[
+          if (effects.isNotEmpty) ...[
             const SizedBox(height: 14),
-            _Effects(
-              leaveEffects(
-                context,
-                person: person,
-                from: request.from,
-                to: request.to,
-              ),
-            ),
+            _Effects(effects),
           ],
           if (foot != null) ...[const SizedBox(height: 18), foot!],
         ],

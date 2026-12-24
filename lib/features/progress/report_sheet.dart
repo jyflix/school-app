@@ -18,6 +18,7 @@ class ReportCardData {
     required this.exam,
     required this.lines,
     required this.classOverall,
+    required this.unmarked,
     required this.teacher,
     required this.principal,
   });
@@ -26,15 +27,22 @@ class ReportCardData {
   factory ReportCardData.of(BuildContext context, Student student, Exam exam) {
     final directory = context.read<DirectoryStore>();
     final store = context.read<ExamStore>();
-    final schoolClass = directory.classById(student.classId);
+    // Whoever has changed class since still sat it with the old one.
+    final schoolClass = directory.classById(
+      store.classFor(student.id, exam.id),
+    );
     return ReportCardData(
       school: directory.info,
       student: student,
       schoolClass: schoolClass,
       exam: exam,
       lines: store.report(student.id, exam.id),
-      classOverall: store.classOverall(student.classId, exam.id),
-      teacher: directory.nameOf(schoolClass.homeroomTeacherId),
+      classOverall: store.averageBeside(student.id, exam.id)!,
+      unmarked: [
+        for (final p in store.unmarked(student.id, exam.id))
+          DirectoryStore.subject(p.subjectId).name,
+      ],
+      teacher: directory.leadOf(schoolClass.id).displayName,
       principal: directory.staffMembers
           .where((s) => s.role == Role.admin)
           .map((s) => s.displayName)
@@ -48,8 +56,14 @@ class ReportCardData {
   final Exam exam;
   final List<ReportLine> lines;
   final double classOverall;
+
+  /// Names of the subjects that have no mark yet.
+  final List<String> unmarked;
   final String teacher;
   final String? principal;
+
+  /// Only known for the class they are in now.
+  int? get roll => student.classId == schoolClass.id ? student.roll : null;
 
   double get overall =>
       lines.fold(0.0, (sum, l) => sum + l.percent) / lines.length;
@@ -85,7 +99,10 @@ class ReportSheet extends StatelessWidget {
           Text(data.student.name, style: type.title),
           const SizedBox(height: 2),
           Text(
-            '${data.schoolClass.label}, roll number ${data.student.roll}',
+            [
+              data.schoolClass.label,
+              if (data.roll case final roll?) 'roll number $roll',
+            ].join(', '),
             style: type.small,
           ),
           Text(
@@ -98,6 +115,7 @@ class ReportSheet extends StatelessWidget {
           const ExcludeSemantics(child: _Legend()),
           for (final (i, line) in data.lines.indexed)
             _Line(line, open: open, order: i),
+          for (final name in data.unmarked) _Unmarked(name),
           const SizedBox(height: 20),
           Divider(height: 1, color: p.line),
           const SizedBox(height: 20),
@@ -261,6 +279,32 @@ class _Line extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A subject the report is still waiting for.
+class _Unmarked extends StatelessWidget {
+  const _Unmarked(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.only(top: 17),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        children: [
+          Text(
+            name,
+            style: context.type.row.copyWith(color: context.colors.inkSoft),
+          ),
+          Text('No mark yet', style: context.type.small),
+        ],
+      ),
+    ),
+  );
 }
 
 /// A thin bar with the class average as a small upright mark across it.

@@ -16,9 +16,10 @@ class StaffSlips extends StatelessWidget {
   Widget build(BuildContext context) {
     final me = context.watch<SessionStore>().me;
     final today = context.select((SchoolClock c) => c.today);
+    final directory = context.watch<DirectoryStore>();
     final forms = [
       for (final f in context.watch<FamilyStore>().forms)
-        if (SlipScope.canSee(me, f)) f,
+        if (SlipScope.canSee(directory, me, f)) f,
     ];
     final open = [
       for (final f in forms)

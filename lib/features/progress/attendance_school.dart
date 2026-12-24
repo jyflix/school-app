@@ -122,13 +122,13 @@ class _Registers extends StatelessWidget {
               tone: Tone.good,
             ),
           for (final c in waiting)
-            if (directory.find(c.homeroomTeacherId) case final teacher)
+            if (directory.staff(c.homeroomTeacherId) case final teacher)
               AskRow(
-                person: teacher,
+                person: teacher.active ? teacher : null,
                 title: c.label,
-                subtitle: teacher == null
-                    ? 'No class teacher'
-                    : 'Waiting for ${teacher.displayName}',
+                subtitle: teacher.active
+                    ? 'Waiting for ${teacher.displayName}'
+                    : 'No class teacher',
               ),
         ],
       ),

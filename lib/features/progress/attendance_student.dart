@@ -40,7 +40,9 @@ class StudentAttendance extends StatelessWidget {
         if (role == Role.parent) const ChildSwitch(),
         _TodayMark(
           name: role == Role.student ? null : student.firstName,
-          mark: attendance.markFor(student.id, today),
+          mark: attendance.standing(student.id, today),
+          cameIn: attendance.arrivalOf(student.id, today)?.at,
+          joinedAfter: attendance.register(student.classId, today) != null,
           school: isSchoolDay(today),
         ),
         const SizedBox(height: 22),
@@ -129,12 +131,21 @@ class _TodayMark extends StatelessWidget {
   const _TodayMark({
     required this.name,
     required this.mark,
+    required this.cameIn,
+    required this.joinedAfter,
     required this.school,
   });
 
   /// Null when it is about the person reading.
   final String? name;
   final AttendanceMark? mark;
+
+  /// When the front desk saw them come in late.
+  final DateTime? cameIn;
+
+  /// Without a mark, whether their class has a register from before they joined
+  /// it.
+  final bool joinedAfter;
   final bool school;
 
   @override
@@ -151,7 +162,10 @@ class _TodayMark extends StatelessWidget {
       AttendanceMark.late => (
         AttendanceMark.late.icon,
         p.warnText,
-        '$who late today',
+        [
+          '$who late today',
+          if (cameIn case final at?) 'in at ${context.fmt.time(at)}',
+        ].join(', '),
       ),
       AttendanceMark.absent => (
         AttendanceMark.absent.icon,
@@ -168,7 +182,10 @@ class _TodayMark extends StatelessWidget {
       null => (
         Symbols.pending_actions_rounded,
         p.inkSoft,
-        'Today\u2019s register has not been taken yet',
+        joinedAfter
+            ? 'Today\u2019s register was taken before '
+                  '${name ?? 'you'} joined the class'
+            : 'Today\u2019s register has not been taken yet',
       ),
     };
     return MergeSemantics(
