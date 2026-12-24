@@ -200,6 +200,9 @@ class _CoverCardState extends State<CoverCard> {
                     Text(
                       covered
                           ? 'Covering for $away'
+                          : directory.find(_cover.absentTeacherId)?.active !=
+                                true
+                          ? 'Has left'
                           : _cover.note.isEmpty
                           ? 'Away'
                           : 'Away: ${_cover.note.toLowerCase()}',

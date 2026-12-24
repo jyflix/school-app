@@ -6,6 +6,7 @@ import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'findings.dart';
+import 'week_owner.dart';
 
 /// Why a class did as it did: its subjects, the students with the lowest marks,
 /// and who to talk to.
@@ -32,9 +33,7 @@ class _ClassResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final exams = context.watch<ExamStore>();
     final directory = context.watch<DirectoryStore>();
-    final teacher = directory.find(
-      directory.classById(classId).homeroomTeacherId,
-    );
+    final teacher = classTeacher(directory, directory.classById(classId));
     final subjects = subjectResults(exams, exam.id, classId);
     final students = [
       for (final s in directory.studentsIn(classId))

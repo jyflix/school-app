@@ -83,7 +83,9 @@ class _LessonDetails extends StatelessWidget {
                   quiet: true,
                 ),
                 title: 'No teacher yet',
-                subtitle: '$usual is away. Someone will take this lesson.',
+                subtitle: directory.find(lesson.teacherId)?.active ?? false
+                    ? '$usual is away. Someone will take this lesson.'
+                    : '$usual has left. Someone else will take this lesson.',
               )
             else
               RowTile(

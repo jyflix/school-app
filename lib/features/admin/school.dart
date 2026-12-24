@@ -8,19 +8,23 @@ import 'bell_line.dart';
 import 'edit_row.dart';
 import 'enquiry_form.dart';
 import 'school_sign.dart';
+import 'week_owner.dart';
 
 enum _View { details, classes, subjects, bells }
 
 /// The school itself: its name, its classes and subjects, and its bells.
 class SchoolPage extends StatefulWidget {
-  const SchoolPage({super.key});
+  const SchoolPage({super.key, this.arg});
+
+  /// The part to open on, such as `classes`.
+  final String? arg;
 
   @override
   State<SchoolPage> createState() => _SchoolPageState();
 }
 
 class _SchoolPageState extends State<SchoolPage> {
-  _View _view = _View.details;
+  late _View _view = _View.values.asNameMap()[widget.arg] ?? _View.details;
 
   @override
   Widget build(BuildContext context) {
@@ -289,6 +293,7 @@ class _Classes extends StatelessWidget {
           children: [
             for (final c in directory.classes)
               RowTile(
+                key: ValueKey(c.id),
                 leading: Container(
                   width: 52,
                   height: 52,
@@ -306,18 +311,33 @@ class _Classes extends StatelessWidget {
                     ),
                   ),
                 ),
-                title: directory.nameOf(c.homeroomTeacherId),
-                subtitle:
-                    '${c.room}, '
-                    '${Fmt.count(directory.studentsIn(c.id).length, 'student')}',
+                title:
+                    classTeacher(directory, c)?.displayName ??
+                    'Needs a class teacher',
+                subtitle: [
+                  if (classTeacher(directory, c) == null)
+                    '${directory.nameOf(c.homeroomTeacherId)} has left',
+                  '${c.room}, '
+                      '${Fmt.count(directory.studentsIn(c.id).length, 'student')}',
+                ].join('\n'),
                 label:
-                    '${c.label}: ${directory.nameOf(c.homeroomTeacherId)}, '
+                    '${c.label}: ${classTeacherName(directory, c)}, '
                     '${c.room}, '
                     '${Fmt.count(directory.studentsIn(c.id).length, 'student')}. '
                     'Change the class teacher',
                 trailing: Swap(
                   value: c.homeroomTeacherId,
-                  child: Avatar(directory.find(c.homeroomTeacherId), size: 40),
+                  child: switch (classTeacher(directory, c)) {
+                    final teacher? => Avatar(teacher, size: 40),
+                    null => SizedBox.square(
+                      dimension: 40,
+                      child: Icon(
+                        Symbols.person_off_rounded,
+                        color: p.warnText,
+                        size: 26,
+                      ),
+                    ),
+                  },
                 ),
                 onTap: () => _change(context, c),
               ),

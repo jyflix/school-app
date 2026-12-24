@@ -68,6 +68,20 @@ class SchoolNow extends StatelessWidget {
   }
 }
 
+/// Who is with a class and could take its register: whoever teaches it now,
+/// else its class teacher. Null when neither is there.
+Staff? _whoHas(BuildContext context, SchoolClass c) {
+  final directory = context.watch<DirectoryStore>();
+  final timetable = context.watch<TimetableStore>();
+  final lesson = timetable.currentForClass(c.id);
+  if (lesson != null && !lesson.needsCover) {
+    return directory.staff(lesson.teacherId);
+  }
+  return timetable.isAway(c.homeroomTeacherId, timetable.clock.today)
+      ? null
+      : directory.staff(c.homeroomTeacherId);
+}
+
 /// How many are in, and who has not said yet.
 class _Count extends StatelessWidget {
   const _Count(this.today);
@@ -108,9 +122,7 @@ class _Count extends StatelessWidget {
     final away = marks.days - here;
     final taken = classes.length - missing.length;
     // One class can be asked by name; for more, the attendance page is better.
-    final ask = missing.length == 1
-        ? directory.find(missing.single.homeroomTeacherId)
-        : null;
+    final ask = missing.length == 1 ? _whoHas(context, missing.single) : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

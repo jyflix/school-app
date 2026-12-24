@@ -63,7 +63,7 @@ void main() {
   test('swapping refuses to double-book a teacher', () {
     final s = demoSchool();
     // Search for one swap that clashes and one that works, so both paths run.
-    String? refused;
+    SwapClash? refused;
     var worked = false;
     final week = [
       for (var d = 1; d <= 5; d++)
@@ -72,9 +72,7 @@ void main() {
     for (final a in week) {
       for (final b in week) {
         if (a.key == b.key || a.subjectId == b.subjectId) continue;
-        final clash =
-            s.timetable.clash(a.teacherId, b.weekday, b.slot, except: '7A') ??
-            s.timetable.clash(b.teacherId, a.weekday, a.slot, except: '7A');
+        final clash = s.timetable.swapClash(a, b);
         if (clash != null && refused == null) {
           refused = s.timetable.swap(a, b);
           expect(refused, isNotNull);

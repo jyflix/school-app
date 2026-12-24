@@ -6,6 +6,7 @@ import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'add_person.dart';
+import 'week_owner.dart';
 
 /// Which part of the school a list shows.
 enum _Kind { students, parents, staff, left }
@@ -234,7 +235,10 @@ class _Filters extends StatelessWidget {
           for (final g in directory.guardiansOf(s.id)) g.id,
       };
       return '${parents ? Fmt.count(families.length, 'parent') : Fmt.count(students.length, 'student')}. '
-          'Class teacher ${directory.nameOf(c.homeroomTeacherId)}, ${c.room}.';
+          '${switch (classTeacher(directory, c)) {
+            final t? => 'Class teacher ${t.displayName}',
+            null => 'No class teacher',
+          }}, ${c.room}.';
     }
     return parents
         ? Fmt.count(directory.guardians.length, 'parent')

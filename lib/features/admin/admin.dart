@@ -18,5 +18,5 @@ final adminPages = <Feature, PageBuilder>{
       arg == null ? const AdmissionsPage() : ApplicantPage(arg),
   Feature.timetable: (arg) => TimetablePage(arg: arg),
   Feature.cover: (_) => const CoverPage(),
-  Feature.school: (_) => const SchoolPage(),
+  Feature.school: (arg) => SchoolPage(arg: arg),
 };

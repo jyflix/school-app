@@ -75,7 +75,7 @@ class PersonPage extends StatelessWidget {
                 title: directory.classById(s.classId).label,
                 subtitle:
                     'Roll number ${s.roll}, with '
-                    '${directory.homeroomTeacherOf(s.id).displayName}',
+                    '${classTeacherName(directory, directory.classById(s.classId))}',
                 trailing: AppButton(
                   'Change',
                   kind: ButtonKind.plain,
@@ -371,7 +371,7 @@ class _Leave extends StatelessWidget {
           icon: Symbols.door_open_rounded,
           action: 'Bring them back',
           onAction: () {
-            bringBack(context.read<DirectoryStore>(), person);
+            bringBack(context, person);
             Haptic.success(context);
           },
         ),

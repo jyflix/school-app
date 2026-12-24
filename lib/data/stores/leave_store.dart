@@ -15,7 +15,14 @@ class LeaveStore extends SchoolStore {
     required this.attendance,
     required this.timetable,
     required List<LeaveRequest> requests,
-  }) : _requests = [...requests];
+  }) : _requests = [...requests] {
+    timetable.absences = () => [
+      for (final r in _requests)
+        if (r.status == LeaveStatus.approved)
+          if (directory.find(r.personId) case Staff(active: true))
+            (teacherId: r.personId, from: r.from, to: r.to, note: r.kind.label),
+    ];
+  }
 
   final DirectoryStore directory;
   final InboxStore inbox;
@@ -49,7 +56,7 @@ class LeaveStore extends SchoolStore {
   List<Staff> staffAway(DateTime date) => [
     for (final r in _requests)
       if (r.status == LeaveStatus.approved && r.covers(date))
-        if (directory.find(r.personId) case final Staff s) s,
+        if (directory.find(r.personId) case final Staff s when s.active) s,
   ];
 
   /// Student leave goes to the class teacher; staff leave to the principal.
@@ -104,7 +111,7 @@ class LeaveStore extends SchoolStore {
       attendance.excuse(person.id, r.from, r.to);
     }
     if (approve && person.role == Role.teacher) {
-      timetable.openCovers(person.id, r.from, r.to, r.kind.label);
+      timetable.realignCovers();
     }
     inbox.notify(
       [r.requestedBy],

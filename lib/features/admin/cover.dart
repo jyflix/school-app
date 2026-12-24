@@ -35,13 +35,10 @@ class _FindCoverState extends State<_FindCover> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final ahead = coversAhead(
-      context.watch<TimetableStore>(),
-      context.watch<SchoolClock>(),
-    );
+    // Lessons drop off the list as they end.
+    context.watch<SchoolClock>();
     _kept.addAll([
-      for (final c in ahead)
-        if (!c.isAssigned) c.id,
+      for (final c in coversOpen(context.watch<TimetableStore>())) c.id,
     ]);
   }
 
@@ -65,12 +62,8 @@ class _FindCoverState extends State<_FindCover> {
   Widget build(BuildContext context) {
     final type = context.type;
     final timetable = context.watch<TimetableStore>();
-    final clock = context.watch<SchoolClock>();
-    final ahead = coversAhead(timetable, clock);
-    final open = [
-      for (final c in ahead)
-        if (!c.isAssigned) c,
-    ];
+    final ahead = coversAhead(timetable);
+    final open = coversOpen(timetable);
     final cards = [
       for (final c in ahead)
         if (_kept.contains(c.id)) c,
@@ -162,7 +155,7 @@ class _MyCover extends StatelessWidget {
     final timetable = context.watch<TimetableStore>();
     final directory = context.watch<DirectoryStore>();
     final clock = context.watch<SchoolClock>();
-    final ahead = coversAhead(timetable, clock);
+    final ahead = coversAhead(timetable);
     final taking = ahead.where((c) => c.coverTeacherId == me.id).toList();
     final given = ahead.where((c) => c.absentTeacherId == me.id).toList();
     final week = schoolWeek(clock.today);
