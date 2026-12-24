@@ -1,14 +1,15 @@
-import 'dart:math' as math;
-
 import '../models/models.dart';
 import 'attendance_store.dart';
+import 'bus_alarms.dart';
+import 'bus_riders.dart';
+import 'bus_times.dart';
 import 'directory_store.dart';
 import 'front_desk_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
 
 /// Bus routes, live trips, calls for help and vehicle checks.
-class TransportStore extends SchoolStore {
+class TransportStore extends SchoolStore with AlarmRecords {
   TransportStore(
     super.clock, {
     required this.directory,
@@ -21,7 +22,9 @@ class TransportStore extends SchoolStore {
   }) : _trips = {for (final t in trips) t.id: t},
        _checks = [...checks];
 
+  @override
   final DirectoryStore directory;
+  @override
   final InboxStore inbox;
   final AttendanceStore attendance;
   final FrontDeskStore frontDesk;
@@ -49,13 +52,13 @@ class TransportStore extends SchoolStore {
   Map<String, Trip> _trips;
   List<VehicleCheck> _checks;
 
-  List<BusAlarm> _alarms = [];
-
-  /// When riders were ticked on and off, and when the bus got to each stop. See
-  /// [tickOn], [tickOff] and [timeAt].
+  /// When riders were ticked on and off, when the bus got to each stop, and when
+  /// somebody is known to have heard news. See [tickOn], [timeAt] and [_news].
   Map<String, DateTime> _ticks = {};
 
+  @override
   BusRoute route(String id) => routes.firstWhere((r) => r.id == id);
+
   BusRoute? routeOfDriver(String driverId) =>
       routes.where((r) => r.driverId == driverId).firstOrNull;
   BusRoute? routeOfStudent(String studentId) {
@@ -99,7 +102,7 @@ class TransportStore extends SchoolStore {
   bool neverRan(Trip trip) =>
       trip.state == TripState.waiting &&
       sameDay(trip.date, now) &&
-      clock.minuteOfDay > _scheduled(trip, stopsFor(trip).last) + 60;
+      clock.minuteOfDay > stopsFor(trip).last.minuteOn(trip.run) + 60;
 
   /// Stops in the order this run visits them. School is last in the morning and
   /// first in the afternoon.
@@ -127,135 +130,10 @@ class TransportStore extends SchoolStore {
     return (ms / (legSeconds * 1000)).clamp(0.0, 1.0);
   }
 
-  static int _scheduled(Trip trip, BusStop stop) =>
-      trip.run == TripRun.morning ? stop.morning : stop.afternoon;
-
-  /// Minutes until the bus reaches a stop, with any delay in it. Null when it
-  /// has been already, or should have been and has not even set off.
-  ///
-  /// This and [timeAt] are the only places that work out when a bus comes.
-  int? minutesTo(Trip trip, String stopId) {
-    final stops = stopsFor(trip);
-    final index = stops.indexWhere((s) => s.id == stopId);
-    if (index < 0 || trip.state == TripState.finished) return null;
-    final minute = clock.minuteOfDay;
-    // What the timetable says, as late as the driver has said.
-    final timetable =
-        _scheduled(trip, stops[index]) + trip.delayMinutes - minute;
-    if (trip.state == TripState.waiting) {
-      final wait = timetable + daysBetween(now, trip.date) * 24 * 60;
-      return wait < 0 ? null : wait;
-    }
-    if (index < trip.stopIndex) return null;
-    if (index == trip.stopIndex && !trip.moving) return 0;
-    final here = _scheduled(trip, stops[trip.stopIndex]);
-    final leg = trip.moving && trip.stopIndex > 0
-        ? here - _scheduled(trip, stops[trip.stopIndex - 1])
-        : 0;
-    final left = leg * (1 - legProgress(trip));
-    // How long it takes from where the bus is.
-    final ahead = _scheduled(trip, stops[index]) - here + left;
-    final early = here - left - minute;
-    final boarding = trip.stopIndex == 0 && early <= boardingMinutes;
-    // A bus that left ahead of its time gets there ahead of it as well, but for
-    // the delay. One that is behind already has some of the delay behind it.
-    final wait = early > 0 && !boarding
-        ? ahead + trip.delayMinutes
-        : math.max(ahead, timetable);
-    return wait.ceil();
-  }
-
-  /// The minute of the day at which the bus got to a stop, or will.
-  int timeAt(Trip trip, BusStop stop) {
-    if (_ticks[_stopKey(trip, stop)] case final at?) {
-      return at.hour * 60 + at.minute;
-    }
-    final wait = trip.state == TripState.running
-        ? minutesTo(trip, stop.id)
-        : null;
-    return wait == null
-        ? _scheduled(trip, stop) + trip.delayMinutes
-        : clock.minuteOfDay + wait;
-  }
+  /// When the bus really got to a stop, if that was today.
+  DateTime? reachedAt(Trip trip, BusStop stop) => _ticks[_stopKey(trip, stop)];
 
   static String _stopKey(Trip t, BusStop stop) => '${t.id}/at/${stop.id}';
-
-  // Who rides ----------------------------------------------------------------
-
-  /// Why a rider is not expected on a trip, or null when they are. Everything
-  /// that depends on who is on a bus asks this: the driver's list, the family's
-  /// pages and every notification.
-  ///
-  /// It reads the attendance and front desk stores too, so watch those as well
-  /// in a `build` that calls it.
-  String? whyAway(Trip trip, Student rider) {
-    if (trip.boarded.contains(rider.id)) return null;
-    if (trip.skipped.contains(rider.id)) return 'Not travelling';
-    final today = sameDay(trip.date, now);
-    final onLeave = attendance.isExcused(rider.id, trip.date);
-    if (trip.run == TripRun.morning) {
-      if (!onLeave) return null;
-      return today ? 'On leave today' : 'On leave that day';
-    }
-    final mark = attendance.markFor(rider.id, trip.date);
-    if (mark == AttendanceMark.absent || mark == AttendanceMark.excused) {
-      return 'Not at school today';
-    }
-    switch (collection(rider.id, trip.date)?.state) {
-      case PassState.used:
-        return 'Collected early';
-      case PassState.active:
-        return 'Being collected';
-      case _:
-    }
-    final visit = frontDesk
-        .healthVisits(studentId: rider.id)
-        .where((v) => sameDay(v.at, trip.date))
-        .firstOrNull;
-    if (visit?.outcome == CareOutcome.sentHome) return 'Sent home';
-    return onLeave && mark == null ? 'On leave today' : null;
-  }
-
-  /// The gate pass that takes a child home on a day, used or not. One that
-  /// nobody came with for an hour no longer keeps a child off the bus.
-  GatePass? collection(String studentId, DateTime date) {
-    final passes = [
-      for (final p in frontDesk.passes(studentId: studentId))
-        if (sameDay(p.pickupAt, date)) p,
-    ];
-    return passes.where((p) => p.state == PassState.used).firstOrNull ??
-        passes
-            .where(
-              (p) =>
-                  p.state == PassState.active &&
-                  now.difference(p.pickupAt) < const Duration(hours: 1),
-            )
-            .firstOrNull;
-  }
-
-  /// Everyone on a trip's route, and anyone else who got on.
-  List<Student> ridersOf(Trip trip) {
-    final riders = this.riders(trip.routeId);
-    final ids = {for (final s in riders) s.id};
-    return [
-      ...riders,
-      for (final id in trip.boarded)
-        if (!ids.contains(id)) directory.student(id),
-    ];
-  }
-
-  /// The riders a trip still matters to: everyone expected on it who has not
-  /// got off.
-  List<Student> expected(Trip trip) => [
-    for (final s in ridersOf(trip))
-      if (!trip.dropped.contains(s.id) && whyAway(trip, s) == null) s,
-  ];
-
-  /// The children on the bus right now.
-  List<Student> onBoard(Trip trip) => [
-    for (final s in ridersOf(trip))
-      if (trip.boarded.contains(s.id) && !trip.dropped.contains(s.id)) s,
-  ];
 
   // Driving ------------------------------------------------------------------
 
@@ -319,6 +197,8 @@ class TransportStore extends SchoolStore {
         link: 'bus:${t.routeId}',
       );
     }
+    // The bus did not leave without them, then.
+    inbox.withdraw(_tickKey(t, studentId, 'left'));
     _news(
       about,
       s.guardianIds,
@@ -397,7 +277,7 @@ class TransportStore extends SchoolStore {
     for (final id in studentIds) {
       final s = directory.student(id);
       _news(
-        _tickKey(t, id, 'travel'),
+        _tickKey(t, id, 'left'),
         s.guardianIds,
         title: 'The bus left without ${s.firstName}',
         body: t.run == TripRun.morning
@@ -426,7 +306,9 @@ class TransportStore extends SchoolStore {
     );
     final about = _tickKey(t, studentId, 'travel');
     // Only how it stands now, not every change of mind.
-    inbox.withdraw(about);
+    inbox
+      ..withdraw(about)
+      ..withdraw(_tickKey(t, studentId, 'left'));
     final s = directory.student(studentId);
     final how = travelling ? 'taking the bus after all' : 'not taking the bus';
     void tell(Iterable<String> ids, String who, String link) => inbox.notify(
@@ -515,91 +397,6 @@ class TransportStore extends SchoolStore {
     );
   }
 
-  // Calls for help -----------------------------------------------------------
-
-  /// What nobody in the office has dealt with yet, oldest first.
-  List<BusAlarm> openAlarms(String routeId) => [
-    for (final a in _alarms)
-      if (a.routeId == routeId && a.isOpen) a,
-  ];
-
-  /// The last call for help from a route today.
-  BusAlarm? lastAlarm(String routeId) => _alarms
-      .where((a) => a.routeId == routeId && sameDay(a.at, now))
-      .lastOrNull;
-
-  Set<String> get _office => {
-    directory.firstWithRole(Role.admin).id,
-    directory.firstWithRole(Role.frontDesk).id,
-  };
-
-  /// Raises an alarm with the school office straight away. Until somebody there
-  /// has dealt with it, more words are added to the same alarm.
-  void sos(String routeId, String driverId, String message) {
-    final open = openAlarms(routeId).lastOrNull;
-    final alarm =
-        open?.add(message) ??
-        BusAlarm(
-          id: newId('sos'),
-          routeId: routeId,
-          driverId: driverId,
-          at: now,
-          said: [message],
-        );
-    commit(
-      () => _alarms = open == null
-          ? [..._alarms, alarm]
-          : replaceWhere(_alarms, (a) => a.id == alarm.id, (_) => alarm),
-    );
-    inbox.notify(
-      _office,
-      kind: AlertKind.urgent,
-      title: 'Help needed on ${route(routeId).name}',
-      body: '${directory.nameOf(driverId)}: $message',
-      link: 'transport:$routeId',
-      about: alarm.id,
-    );
-  }
-
-  /// Somebody in the office takes an alarm on. The driver and the rest of the
-  /// office are told who.
-  void dealWith(String alarmId, {required String by}) {
-    final alarm = _alarms.where((a) => a.id == alarmId).firstOrNull;
-    if (alarm == null || !alarm.isOpen) return;
-    commit(
-      () => _alarms = replaceWhere(
-        _alarms,
-        (a) => a.id == alarmId,
-        (a) => a.deal(by, now),
-      ),
-    );
-    final link = 'transport:${alarm.routeId}';
-    inbox.markAbout(by, link);
-    final who = directory.nameOf(by);
-    void tell(Iterable<String> ids, String title, String link) => inbox.notify(
-      ids,
-      kind: AlertKind.bus,
-      title: title,
-      body: '${route(alarm.routeId).name}. ${alarm.said.join(' ')}',
-      link: link,
-      about: '$alarmId/dealt',
-    );
-    tell([alarm.driverId], '$who has your call for help', 'trip');
-    tell(_office.difference({by}), '$who dealt with the call for help', link);
-  }
-
-  /// Takes [dealWith] back.
-  void reopenAlarm(String alarmId) {
-    commit(
-      () => _alarms = replaceWhere(
-        _alarms,
-        (a) => a.id == alarmId,
-        (a) => a.reopen(),
-      ),
-    );
-    inbox.withdraw('$alarmId/dealt');
-  }
-
   // --------------------------------------------------------------------------
 
   void _save(Trip t) => commit(() => _trips = {..._trips, t.id: t});
@@ -626,6 +423,10 @@ class TransportStore extends SchoolStore {
     required String body,
     required String link,
   }) {
+    // Who has read what is replaced here must also hear if it is taken back.
+    for (final id in personIds) {
+      if (_hasRead(id, about)) _noteTime('$about/heard/$id');
+    }
     inbox
       ..withdraw(about)
       ..notify(
@@ -637,6 +438,9 @@ class TransportStore extends SchoolStore {
         about: about,
       );
   }
+
+  bool _hasRead(String personId, String about) =>
+      inbox.forPerson(personId).any((a) => a.about == about && a.read);
 
   /// Takes back what turned out not to be so. Only those who have read it need
   /// to hear that.
@@ -650,7 +454,7 @@ class TransportStore extends SchoolStore {
     about,
     [
       for (final id in personIds)
-        if (inbox.forPerson(id).any((a) => a.about == about && a.read)) id,
+        if (_hasRead(id, about) || _ticks.containsKey('$about/heard/$id')) id,
     ],
     title: title,
     body: body,
@@ -709,7 +513,7 @@ class TransportStore extends SchoolStore {
   Json toJson() => {
     'trips': [for (final t in _trips.values) t.toJson()],
     'checks': [for (final c in _checks) c.toJson()],
-    'alarms': [for (final a in _alarms) a.toJson()],
+    'alarms': alarmsToJson(),
     'ticks': {for (final e in _ticks.entries) e.key: e.value.toIso8601String()},
   };
 
@@ -717,7 +521,7 @@ class TransportStore extends SchoolStore {
   void restore(Json json) => commit(() {
     _trips = {for (final t in json.list('trips', Trip.fromJson)) t.id: t};
     _checks = json.list('checks', VehicleCheck.fromJson);
-    _alarms = json.list('alarms', BusAlarm.fromJson);
+    restoreAlarms(json);
     final ticks = json.object('ticks');
     _ticks = {for (final id in ticks.keys) id: ticks.date(id)};
   });

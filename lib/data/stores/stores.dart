@@ -1,5 +1,7 @@
 export 'admissions_store.dart';
 export 'attendance_store.dart';
+export 'bus_riders.dart';
+export 'bus_times.dart';
 export 'canteen_store.dart';
 export 'chat_store.dart';
 export 'community_store.dart';

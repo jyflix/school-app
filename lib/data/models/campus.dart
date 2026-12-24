@@ -195,6 +195,9 @@ final class BusStop {
   final int morning;
   final int afternoon;
 
+  /// When the timetable has the bus here, in minutes after midnight.
+  int minuteOn(TripRun run) => run == TripRun.morning ? morning : afternoon;
+
   Json toJson() => {
     'id': id,
     'name': name,
