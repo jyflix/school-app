@@ -1,13 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/feature.dart';
+import 'package:school_app/app/subject_tile.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/learning/card_face.dart';
 import 'package:school_app/features/learning/card_stack.dart';
 import 'package:school_app/features/learning/deck.dart';
 import 'package:school_app/features/learning/focus_timer.dart';
 import 'package:school_app/features/learning/learning.dart';
 import 'package:school_app/features/learning/quiz_builder.dart';
+import 'package:school_app/features/learning/quiz_paper.dart';
 import 'package:school_app/features/learning/quiz_report.dart';
 import 'package:school_app/features/learning/quizzes.dart';
 
@@ -165,6 +168,41 @@ void main() {
     await settle(tester, 700);
     expect(find.text(fresh).hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every word on a subject colour can be read', (tester) async {
+    useScreen(tester, Screens.phone);
+    final s = demoSchool();
+    final quiz = s.learning.quiz('qz-cells');
+    const card = FlashCard('Front', 'Back');
+    for (final subject in DirectoryStore.subjects) {
+      final fill = tileLook(subject.id).fill;
+      final paper = Quiz(
+        id: quiz.id,
+        title: quiz.title,
+        subjectId: subject.id,
+        classId: quiz.classId,
+        teacherId: quiz.teacherId,
+        questions: quiz.questions,
+        openedOn: quiz.openedOn,
+      );
+      await pumpPage(
+        tester,
+        s,
+        Column(
+          children: [
+            SizedBox(height: 300, child: CardFace(card, subject.id)),
+            QuizPaper(paper, detail: '', child: const SizedBox()),
+          ],
+        ),
+      );
+      for (final words in find.text(subject.name).evaluate()) {
+        final ink = (words.widget as Text).style!.color!;
+        expect(ink.a, 1, reason: subject.name);
+        expect(contrast(ink, fill), greaterThan(4.5), reason: subject.name);
+      }
+      expect(find.text(subject.name), findsNWidgets(2));
+    }
   });
 
   testWidgets('a half-written answer is still there on coming back', (

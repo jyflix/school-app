@@ -32,7 +32,8 @@ class FamilyStore extends SchoolStore {
           .toList()
         ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
-  /// Books a slot. Returns false when someone else took it first.
+  /// Books a slot. Returns false when someone else took it first, or when it
+  /// has begun.
   bool book(
     String slotId, {
     required String guardianId,
@@ -40,7 +41,9 @@ class FamilyStore extends SchoolStore {
     String topic = '',
   }) {
     final slot = _slots.where((s) => s.id == slotId).firstOrNull;
-    if (slot == null || slot.isBooked) return false;
+    if (slot == null || slot.isBooked || !slot.startsAt.isAfter(now)) {
+      return false;
+    }
     commit(
       () => _slots = replaceWhere(
         _slots,
@@ -56,25 +59,34 @@ class FamilyStore extends SchoolStore {
           'About ${directory.nameOf(studentId)}.'
           '${topic.isEmpty ? '' : ' $topic'}',
       link: 'meetings',
+      about: slotId,
     );
     return true;
   }
 
+  /// Calls a meeting off and tells the other side. A time a family gives back
+  /// is free again. One the teacher calls off goes, since they cannot make it.
   void cancelBooking(String slotId, {required String by}) {
     final slot = _slots.where((s) => s.id == slotId).firstOrNull;
     if (slot == null || !slot.isBooked) return;
+    final byTeacher = by == slot.teacherId;
     commit(
-      () =>
-          _slots = replaceWhere(_slots, (s) => s.id == slotId, (s) => s.free()),
+      () => _slots = byTeacher
+          ? _slots.where((s) => s.id != slotId).toList()
+          : replaceWhere(_slots, (s) => s.id == slotId, (s) => s.free()),
     );
-    final other = by == slot.teacherId ? slot.guardianId! : slot.teacherId;
-    inbox.notify(
-      [other],
-      kind: AlertKind.event,
-      title: 'Meeting cancelled',
-      body: '${directory.nameOf(by)} cancelled. The slot is open again.',
-      link: 'meetings',
-    );
+    inbox
+      ..withdraw(slotId)
+      ..notify(
+        [byTeacher ? slot.guardianId! : slot.teacherId],
+        kind: AlertKind.event,
+        title: 'Meeting cancelled',
+        body:
+            '${directory.nameOf(by)} cancelled the meeting about '
+            '${directory.nameOf(slot.studentId)}. '
+            '${byTeacher ? 'You can book another time.' : 'The time is free again.'}',
+        link: 'meetings',
+      );
   }
 
   /// Adds back-to-back slots for a teacher. Skips any that already exist.
@@ -146,19 +158,23 @@ class FamilyStore extends SchoolStore {
     ];
   }
 
-  /// Reminds the families who have not answered. Returns how many students are
-  /// still waiting for an answer.
+  /// Reminds the families who have not answered, in place of an earlier
+  /// reminder. Returns how many students are still waiting for an answer.
   int remind(String formId, {String? classId}) {
     final f = form(formId);
     final waiting = unanswered(formId, classId: classId);
     if (f == null || waiting.isEmpty) return 0;
-    inbox.notify(
-      {for (final s in waiting) ...s.guardianIds},
-      kind: AlertKind.event,
-      title: 'Still to sign: ${f.title}',
-      body: '${directory.nameOf(f.createdBy)} is waiting for your answer.',
-      link: 'consents:$formId',
-    );
+    final reminder = '$formId/${classId ?? 'all'}';
+    inbox
+      ..withdraw(reminder)
+      ..notify(
+        {for (final s in waiting) ...s.guardianIds},
+        kind: AlertKind.event,
+        title: 'Still to sign: ${f.title}',
+        body: '${directory.nameOf(f.createdBy)} is waiting for your answer.',
+        link: 'consents:$formId',
+        about: reminder,
+      );
     return waiting.length;
   }
 
@@ -190,13 +206,19 @@ class FamilyStore extends SchoolStore {
         ),
       ),
     );
-    inbox.notify(
-      [f.createdBy],
-      kind: AlertKind.event,
-      title: '${directory.nameOf(studentId)}: ${agreed ? 'yes' : 'no'}',
-      body: '${directory.nameOf(signedBy)} signed "${f.title}".',
-      link: 'consents:$formId',
-    );
+    // A changed answer takes the place of the first, so that nobody packs the
+    // bus from an old yes.
+    final reply = '$formId/$studentId';
+    inbox
+      ..withdraw(reply)
+      ..notify(
+        [f.createdBy],
+        kind: AlertKind.event,
+        title: '${directory.nameOf(studentId)}: ${agreed ? 'yes' : 'no'}',
+        body: '${directory.nameOf(signedBy)} signed "${f.title}".',
+        link: 'consents:$formId',
+        about: reply,
+      );
   }
 
   ConsentForm createForm({

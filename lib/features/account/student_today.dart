@@ -206,8 +206,9 @@ class _Later extends StatelessWidget {
       if (pass != null && minute < TimetableStore.dayEnd)
         RowTile(
           leading: IconMark(Feature.gatePass.icon, quiet: true),
-          title: '${pass.pickupBy} is collecting you',
-          subtitle: 'At ${fmt.time(pass.pickupAt)}',
+          title: 'Leaving at ${fmt.time(pass.pickupAt)}',
+          subtitle: '${pass.pickupBy} is collecting you',
+          onTap: () => context.open(Feature.gatePass, arg: pass.id),
         )
       else
         ?_busHome(context),

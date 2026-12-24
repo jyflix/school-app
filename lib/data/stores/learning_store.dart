@@ -303,8 +303,10 @@ class LearningStore extends SchoolStore {
   void removeTask(String taskId) =>
       commit(() => _tasks = _tasks.where((t) => t.id != taskId).toList());
 
-  void restoreTask(PlannerTask task) =>
-      commit(() => _tasks = [..._tasks, task]);
+  void restoreTask(PlannerTask task) {
+    if (_tasks.any((t) => t.id == task.id)) return;
+    commit(() => _tasks = [..._tasks, task]);
+  }
 
   // Focus and mood -----------------------------------------------------------
 

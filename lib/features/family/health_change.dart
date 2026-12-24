@@ -161,6 +161,8 @@ class _EditAllergiesState extends State<_EditAllergies> {
     'Sesame',
   ];
 
+  late final _options = {..._common, ...widget.student.allergies};
+
   @override
   void dispose() {
     _other.dispose();
@@ -169,11 +171,18 @@ class _EditAllergiesState extends State<_EditAllergies> {
 
   void _save() {
     final other = _other.text.trim();
+    // Typed in although it is on the list already.
+    final known = _options.where((a) => a.toLowerCase() == other.toLowerCase());
     final directory = context.read<DirectoryStore>();
     directory.updatePerson(
       directory
           .student(widget.student.id)
-          .copyWith(allergies: [..._picked, if (other.isNotEmpty) other]),
+          .copyWith(
+            allergies: {
+              ..._picked,
+              if (other.isNotEmpty) known.firstOrNull ?? other,
+            }.toList(),
+          ),
     );
     Haptic.success(context);
     Navigator.of(context).pop();
@@ -184,9 +193,7 @@ class _EditAllergiesState extends State<_EditAllergies> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       MultiChoices(
-        options: [
-          for (final a in {..._common, ...widget.student.allergies}) (a, a),
-        ],
+        options: [for (final a in _options) (a, a)],
         values: _picked,
         onChanged: (v) => setState(() => _picked = v),
       ),
