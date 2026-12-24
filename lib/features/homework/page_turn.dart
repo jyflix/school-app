@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/core.dart';
 import 'paper_look.dart';
 
 /// Puts a marked page aside: it turns over from its bottom corner and slides

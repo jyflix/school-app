@@ -6,6 +6,69 @@ import '../../core/core.dart';
 import 'paper_look.dart';
 import 'pen_moves.dart';
 
+/// The ruler with a step down on one side and a step up on the other.
+class ScorePicker extends StatelessWidget {
+  const ScorePicker({
+    super.key,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final double? value;
+  final int max;
+  final ValueChanged<double> onChanged;
+
+  void _step(BuildContext context, double by) {
+    // Taking points off a page without a score starts from full marks.
+    final from = value ?? (by < 0 ? max - by : 0);
+    final next = (from + by).clamp(0.0, max.toDouble());
+    if (next == value) return;
+    onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      _StepButton(
+        icon: Symbols.remove_rounded,
+        label: 'Half a point less',
+        onTap: value == 0 ? null : () => _step(context, -.5),
+      ),
+      Expanded(
+        child: ScoreRuler(value: value, max: max, onChanged: onChanged),
+      ),
+      _StepButton(
+        icon: Symbols.add_rounded,
+        label: 'Half a point more',
+        onTap: value == max ? null : () => _step(context, .5),
+      ),
+    ],
+  );
+}
+
+class _StepButton extends StatelessWidget {
+  const _StepButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => RoundButton(
+    icon: icon,
+    label: label,
+    onTap: onTap,
+    size: 44,
+    iconSize: 22,
+    background: context.colors.surface,
+  );
+}
+
 /// Picks a score in halves: slide the red pen along the ruler, or tap it.
 class ScoreRuler extends StatelessWidget {
   const ScoreRuler({
@@ -46,8 +109,8 @@ class ScoreRuler extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           double at(double x) =>
-              (x - RulerPainter.pad) /
-              (box.maxWidth - RulerPainter.pad * 2) *
+              (x - _RulerPainter.pad) /
+              (box.maxWidth - _RulerPainter.pad * 2) *
               max;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -60,7 +123,7 @@ class ScoreRuler extends StatelessWidget {
               curve: Curves.easeOut,
               builder: (context, v, _) => CustomPaint(
                 size: const Size(double.infinity, height),
-                painter: RulerPainter(
+                painter: _RulerPainter(
                   value: v,
                   set: value != null,
                   max: max,
@@ -86,8 +149,8 @@ class ScoreRuler extends StatelessWidget {
   }
 }
 
-class RulerPainter extends CustomPainter {
-  const RulerPainter({
+class _RulerPainter extends CustomPainter {
+  const _RulerPainter({
     required this.value,
     required this.set,
     required this.max,
@@ -168,7 +231,7 @@ class RulerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RulerPainter old) =>
+  bool shouldRepaint(_RulerPainter old) =>
       old.value != value ||
       old.set != set ||
       old.max != max ||

@@ -1,0 +1,99 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/nav.dart';
+import '../../core/core.dart';
+import '../../data/data.dart';
+import 'bits.dart';
+import 'marked_sheet.dart';
+import 'marking_page.dart';
+import 'sheet.dart';
+
+/// Where a link to marking leads: the pages still to mark, or one that already
+/// has its marks. [link] is a homework, or `homework/student`.
+class MarkingLink extends StatefulWidget {
+  const MarkingLink(this.link, {super.key});
+
+  final String link;
+
+  @override
+  State<MarkingLink> createState() => _MarkingLinkState();
+}
+
+class _MarkingLinkState extends State<MarkingLink> {
+  late final String _homeworkId = widget.link.split('/').first;
+  late final String? _studentId = widget.link.split('/').elementAtOrNull(1);
+
+  /// Settled once, on the way in. Marking a page must not swap the desk for
+  /// the finished page halfway through.
+  late final bool _marked =
+      _studentId != null &&
+      context
+              .read<HomeworkStore>()
+              .submission(_homeworkId, _studentId)
+              ?.state ==
+          SubmissionState.returned;
+
+  @override
+  Widget build(BuildContext context) {
+    final homework = context.watch<HomeworkStore>().find(_homeworkId);
+    final me = context.watch<SessionStore>().me;
+    if (homework == null || homework.teacherId != me.id) {
+      return const GonePage(
+        Feature.marking,
+        title: 'That homework is gone',
+        message: 'Everything waiting for your marks is under Marking.',
+      );
+    }
+    return _marked
+        ? _MarkedPage(homework: homework, studentId: _studentId!)
+        : MarkingPage(_homeworkId, first: _studentId);
+  }
+}
+
+/// One student's marked page, for the teacher to look back at.
+class _MarkedPage extends StatelessWidget {
+  const _MarkedPage({required this.homework, required this.studentId});
+
+  final Homework homework;
+  final String studentId;
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = context.fmt;
+    final directory = context.watch<DirectoryStore>();
+    final work = context.watch<HomeworkStore>().submission(
+      homework.id,
+      studentId,
+    )!;
+    final name = directory.nameOf(studentId);
+    return PageFrame(
+      title: name,
+      subtitle: '${homework.title}, ${homework.classId}',
+      children: [
+        MarkedSheet(
+          work: work,
+          points: homework.points,
+          name: name,
+          date: fmt.shortDate(work.submittedAt!),
+          signature:
+              '${directory.nameOf(homework.teacherId)}, '
+              '${fmt.dayInline(work.returnedAt!)}',
+          play: false,
+        ),
+        WordsLarge(work.text),
+        Section(
+          title: 'The task',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TaskFacts(homework, settled: true),
+              const SizedBox(height: 14),
+              Text(homework.brief, style: context.type.body),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

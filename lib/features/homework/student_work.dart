@@ -36,12 +36,7 @@ class _StudentWorkState extends State<StudentWork>
   final _focus = FocusNode();
   final _sheet = GlobalKey();
   final _button = GlobalKey();
-  late final _text = TextEditingController(
-    text: context
-        .read<HomeworkStore>()
-        .submission(widget.homeworkId, context.read<SessionStore>().me.id)
-        ?.text,
-  );
+  late final TextEditingController _text;
 
   /// Tried to hand in a page with nothing on it.
   bool _blank = false;
@@ -53,12 +48,23 @@ class _StudentWorkState extends State<StudentWork>
   bool _launched = false;
   _Sent? _sent;
   int _creases = 0;
-  late final _flight =
-      AnimationController(vsync: this, duration: PlaneFlight.duration)
-        ..addListener(_onFlight)
-        ..addStatusListener((s) {
-          if (s.isCompleted) _landed();
-        });
+  late final AnimationController _flight;
+
+  @override
+  void initState() {
+    super.initState();
+    _text = TextEditingController(
+      text: context
+          .read<HomeworkStore>()
+          .submission(widget.homeworkId, context.read<SessionStore>().me.id)
+          ?.text,
+    );
+    _flight = AnimationController(vsync: this, duration: PlaneFlight.duration)
+      ..addListener(_onFlight)
+      ..addStatusListener((s) {
+        if (s.isCompleted) _landed();
+      });
+  }
 
   @override
   void dispose() {
