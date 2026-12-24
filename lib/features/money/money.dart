@@ -1,26 +1,22 @@
-import 'package:material_ui/material_ui.dart';
-
 import '../../app/nav.dart';
-import '../../app/today_frame.dart';
-import '../../core/core.dart';
+import 'bill.dart';
+import 'fees.dart';
+import 'finance_report.dart';
+import 'invoices.dart';
+import 'lunch.dart';
+import 'payroll.dart';
+import 'payslips.dart';
+import 'spending.dart';
 
-class AccountantToday extends StatelessWidget {
-  const AccountantToday({super.key});
-
-  @override
-  Widget build(BuildContext context) => TodayFrame(
-    momentAt: (minute) => bellMoment(context, minute),
-    children: const [],
-  );
-}
+export 'accountant_today.dart';
 
 /// Pages for this part of the app.
 final moneyPages = <Feature, PageBuilder>{
-  Feature.fees: (arg) => PageFrame(title: Feature.fees.title),
-  Feature.invoices: (arg) => PageFrame(title: Feature.invoices.title),
-  Feature.spending: (arg) => PageFrame(title: Feature.spending.title),
-  Feature.payroll: (arg) => PageFrame(title: Feature.payroll.title),
-  Feature.payslips: (arg) => PageFrame(title: Feature.payslips.title),
-  Feature.financeReport: (arg) => PageFrame(title: Feature.financeReport.title),
-  Feature.canteen: (arg) => PageFrame(title: Feature.canteen.title),
+  Feature.fees: (arg) => arg == null ? const FeesPage() : BillPage(arg),
+  Feature.invoices: (arg) => arg == null ? const InvoicesPage() : BillPage(arg),
+  Feature.spending: (_) => const SpendingPage(),
+  Feature.payroll: (_) => const PayrollPage(),
+  Feature.payslips: (_) => const PayslipsPage(),
+  Feature.financeReport: (_) => const FinanceReportPage(),
+  Feature.canteen: (arg) => LunchPage(studentId: arg),
 };
