@@ -66,7 +66,11 @@ class _MarkingPageState extends State<MarkingPage>
   final _scroll = ScrollController();
   final _window = GlobalKey();
   final _sheet = GlobalKey();
+  final _ruler = GlobalKey();
   final _pile = GlobalKey();
+
+  /// Set for the one frame between sending a page back and its lifting off.
+  bool _leaving = false;
 
   _Turned? _turned;
   late final AnimationController _turn;
@@ -133,28 +137,50 @@ class _MarkingPageState extends State<MarkingPage>
       _noScore = false;
     });
     // The score is written at the foot of the page, which may be out of sight.
-    final box = _sheet.currentContext;
-    if (!show || box == null) return;
+    if (show) _bringIntoView(_sheet, atEnd: true);
+  }
+
+  void _bringIntoView(GlobalKey key, {bool atEnd = false}) {
+    final box = key.currentContext;
+    if (box == null) return;
     Scrollable.ensureVisible(
       box,
       duration: context.motion(Motion.slow),
       curve: Motion.enter,
-      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      alignment: .5,
+      alignmentPolicy: atEnd
+          ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+          : ScrollPositionAlignmentPolicy.explicit,
     );
   }
 
   void _return(Homework homework, String studentId) {
-    if (_turned != null) return;
+    if (_leaving || _turned != null) return;
     final score = _score;
     if (score == null) {
       Haptic.warn(context);
-      return setState(() {
+      setState(() {
         _noScore = true;
         _refused++;
       });
+      return _bringIntoView(_ruler);
     }
     _commentFocus.unfocus();
-    final turned = context.calm ? null : _lift();
+    if (context.calm) return _send(homework, studentId, score, null);
+    // One frame from now the caret has gone and the page can be copied as it
+    // looks.
+    setState(() => _leaving = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _send(homework, studentId, score, _lift());
+    });
+  }
+
+  void _send(
+    Homework homework,
+    String studentId,
+    double score,
+    _Turned? turned,
+  ) {
     context.read<HomeworkStore>().returnWork(
       homework.id,
       studentId,
@@ -164,6 +190,7 @@ class _MarkingPageState extends State<MarkingPage>
     );
     _comment.clear();
     setState(() {
+      _leaving = false;
       _strokes = const [];
       _before.clear();
       _score = null;
@@ -256,10 +283,14 @@ class _MarkingPageState extends State<MarkingPage>
         ? null
         : directory.student(_queue[math.min(_at, _queue.length - 1)]);
     final work = _finished ? null : store.submission(homework.id, _queue[_at]);
-    final picker = ScorePicker(
-      value: _score,
-      max: homework.points,
-      onChanged: (v) => _give(v, show: tall),
+    final picker = Shake(
+      key: _ruler,
+      trigger: _refused,
+      child: ScorePicker(
+        value: _score,
+        max: homework.points,
+        onChanged: (v) => _give(v, show: tall),
+      ),
     );
     final side = PageFrame.margin(context);
 
@@ -313,7 +344,6 @@ class _MarkingPageState extends State<MarkingPage>
                         problem: _noScore
                             ? 'Slide the pen along the ruler to give a score.'
                             : null,
-                        refused: _refused,
                         tools: ToolTray(
                           tool: _tool,
                           onTool: (t) => setState(() => _tool = t),

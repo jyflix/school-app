@@ -88,7 +88,6 @@ class MarkingDesk extends StatelessWidget {
     required this.tools,
     required this.score,
     required this.problem,
-    required this.refused,
     required this.action,
   });
 
@@ -97,7 +96,6 @@ class MarkingDesk extends StatelessWidget {
   /// Null when there is only room for it with the page.
   final Widget? score;
   final String? problem;
-  final int refused;
   final Widget action;
 
   @override
@@ -120,10 +118,7 @@ class MarkingDesk extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             tools,
-            if (score case final score?) ...[
-              const SizedBox(height: 6),
-              Shake(trigger: refused, child: score),
-            ],
+            if (score case final score?) ...[const SizedBox(height: 6), score],
             Resize(
               child: problem == null
                   ? const SizedBox(width: double.infinity, height: 8)

@@ -276,6 +276,27 @@ void main() {
       expect(find.bySemanticsLabel('20 out of 20'), findsOneWidget);
     });
 
+    testWidgets('a refusal on a small phone brings the ruler to hand', (
+      tester,
+    ) async {
+      final school = await openApp(
+        tester,
+        Role.teacher,
+        const Reader('a small phone', Screens.small, textScale: 1.6),
+      );
+      final (homework, students) = _handedIn(school, 1);
+      await _open(tester, 'marking:${homework.id}');
+      final ruler = find.byType(ScoreRuler).hitTestable();
+      expect(ruler, findsNothing);
+      await tester.tap(find.text('Return to ${students.single.firstName}'));
+      await settle(tester, 900);
+      expect(ruler, findsOneWidget);
+      await shot(tester, 'marking-refused-small');
+      await tester.tapAt(tester.getCenter(ruler));
+      await settle(tester, 500);
+      expect(find.bySemanticsLabel('10 out of 20'), findsOneWidget);
+    });
+
     testWidgets('a mark can be taken back, and so can rubbing out', (
       tester,
     ) async {

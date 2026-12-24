@@ -215,7 +215,7 @@ class _StudentWorkState extends State<StudentWork>
               : '$subject with $teacher, for ${student.firstName}',
           actions: [
             if (own && open)
-              _Saved(on: store.isStarted(homework.id, student.id)),
+              _Saved(on: !_sending && store.isStarted(homework.id, student.id)),
           ],
           controller: _scroll,
           bottom: open && own ? _handInBar(homework) : null,

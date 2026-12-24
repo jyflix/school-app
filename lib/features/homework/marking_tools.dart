@@ -10,7 +10,7 @@ import 'pen_moves.dart';
 /// What a teacher is holding.
 enum MarkTool {
   tick('Tick stamp', 'Tap to leave a tick'),
-  pen('Red pen', 'Draw with your finger');
+  pen('Red pen', 'Draw with your finger. Scroll at the edge.');
 
   const MarkTool(this.label, this.hint);
 

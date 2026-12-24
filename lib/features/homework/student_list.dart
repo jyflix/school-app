@@ -93,7 +93,8 @@ class _StudentListState extends State<StudentList> {
   }
 }
 
-/// Slides the old list out one way while the new one follows it in.
+/// Slides the old list out one way while the new one follows it in. The two
+/// move as one strip, so that neither ever lies on top of the other.
 class _Sideways extends StatelessWidget {
   const _Sideways({
     required this.value,
@@ -109,7 +110,7 @@ class _Sideways extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: context.motion(Motion.slow),
     switchInCurve: Motion.enter,
-    switchOutCurve: Motion.exit.flipped,
+    switchOutCurve: Motion.enter.flipped,
     layoutBuilder: (current, previous) => Stack(
       alignment: Alignment.topCenter,
       clipBehavior: Clip.none,
