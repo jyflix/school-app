@@ -7,10 +7,12 @@ import '../../data/data.dart';
 import 'bits.dart';
 import 'marked_sheet.dart';
 import 'marking_page.dart';
+import 'set_detail.dart';
 import 'sheet.dart';
 
 /// Where a link to marking leads: the pages still to mark, or one that already
-/// has its marks. [link] is a homework, or `homework/student`.
+/// has its marks. Before anything is in, it is the homework itself, with who
+/// to wait for. [link] is a homework, or `homework/student`.
 class MarkingLink extends StatefulWidget {
   const MarkingLink(this.link, {super.key});
 
@@ -33,6 +35,10 @@ class _MarkingLinkState extends State<MarkingLink> {
               .submission(_homeworkId, _studentId)
               ?.state ==
           SubmissionState.returned;
+  late final bool _early = context
+      .read<HomeworkStore>()
+      .submissionsFor(_homeworkId)
+      .isEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +51,7 @@ class _MarkingLinkState extends State<MarkingLink> {
         message: 'Everything waiting for your marks is under Marking.',
       );
     }
+    if (_early) return SetDetail(_homeworkId);
     return _marked
         ? _MarkedPage(homework: homework, studentId: _studentId!)
         : MarkingPage(_homeworkId, first: _studentId);

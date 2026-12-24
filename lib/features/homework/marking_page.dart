@@ -142,8 +142,14 @@ class _MarkingPageState extends State<MarkingPage>
   }
 
   void _return(Homework homework, String studentId) {
-    if (_leaving || _turned != null) return;
+    if (_leaving) return;
     final score = _marks.score;
+    if (_turned != null) {
+      // The second half of a double tap is not meant for the next page. But
+      // someone who has marked that already need not wait for this one to land.
+      if (score == null) return;
+      _turn.value = 1;
+    }
     if (score == null) {
       Haptic.warn(context);
       setState(() {

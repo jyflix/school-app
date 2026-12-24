@@ -136,10 +136,12 @@ class SetDetail extends StatelessWidget {
                     title: student.name,
                     subtitle: work.comment.isEmpty ? null : work.comment,
                     trailing: RingedScore(work.score ?? 0, homework.points),
-                    onTap: () => context.open(
-                      Feature.marking,
-                      arg: '$homeworkId/${student.id}',
-                    ),
+                    onTap: own
+                        ? () => context.open(
+                            Feature.marking,
+                            arg: '$homeworkId/${student.id}',
+                          )
+                        : null,
                   ),
               ],
             ),

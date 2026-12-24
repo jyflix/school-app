@@ -257,6 +257,55 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a quick hand is neither held up nor sent too far', (
+      tester,
+    ) async {
+      final school = await openApp(tester, Role.teacher, _reader);
+      final (homework, students) = _handedIn(school, 3);
+      SubmissionState state(int i) =>
+          school.homework.submission(homework.id, students[i].id)!.state;
+      Future<void> give() async {
+        await tester.tapAt(tester.getCenter(find.byType(ScoreRuler)));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(find.textContaining('Return to '));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await _open(tester, 'marking:${homework.id}');
+      await give();
+      expect(state(0), SubmissionState.returned);
+
+      // A double tap must not touch the page underneath, or scold for it.
+      await tester.tap(find.textContaining('Return to '));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byType(PageTurn), findsOneWidget);
+      expect(state(1), SubmissionState.submitted);
+      expect(find.textContaining('to give a score'), findsNothing);
+
+      // The first page is still in the air when the second goes back.
+      await give();
+      expect(state(1), SubmissionState.returned);
+      expect(find.byType(PageTurn), findsOneWidget);
+      await settle(tester, 1500);
+      expect(find.byType(PageTurn), findsNothing);
+      expect(find.text('3 of 3'), findsOneWidget);
+      expect(state(2), SubmissionState.submitted);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('homework nobody has handed in opens on who to wait for', (
+      tester,
+    ) async {
+      final school = await openApp(tester, Role.teacher, _reader);
+      final (homework, _) = _handedIn(school, 0);
+      final size = school.directory.studentsIn('8B').length;
+      await _open(tester, 'marking:${homework.id}');
+      expect(find.text('All marked'), findsNothing);
+      expect(find.text('of $size handed in'), findsOneWidget);
+      expect(find.text('Remind $size students'), findsOneWidget);
+    });
+
     testWidgets('a page cannot go back without a score', (tester) async {
       final school = await openApp(tester, Role.teacher, _reader);
       final (homework, students) = _handedIn(school, 1);

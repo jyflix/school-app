@@ -84,7 +84,7 @@ class _StudentListState extends State<StudentList> {
           forward: _forward,
           child: switch (_pile) {
             _Pile.todo => _ToDo(open, student: student, own: own),
-            _Pile.sent => _Sent(sent, student: student, own: own),
+            _Pile.sent => _Sent(sent, student: student),
             _Pile.marked => _Marked(marked, student: student, own: own),
           },
         ),
@@ -213,11 +213,10 @@ class _ToDo extends StatelessWidget {
 }
 
 class _Sent extends StatelessWidget {
-  const _Sent(this.sent, {required this.student, required this.own});
+  const _Sent(this.sent, {required this.student});
 
   final List<Homework> sent;
   final Student student;
-  final bool own;
 
   @override
   Widget build(BuildContext context) {
