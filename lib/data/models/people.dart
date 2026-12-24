@@ -80,6 +80,7 @@ final class Student extends Person {
     this.routeId,
     this.stopId,
     this.joinedOn,
+    this.movedOn,
     super.active,
   }) : super(role: Role.student);
 
@@ -98,6 +99,13 @@ final class Student extends Person {
   /// Set for a student who joined after the term had begun.
   final DateTime? joinedOn;
 
+  /// When they last changed class.
+  final DateTime? movedOn;
+
+  /// When they came to the class they are in now, unless that was before the
+  /// term.
+  DateTime? get inClassSince => movedOn ?? joinedOn;
+
   Student copyWith({
     String? name,
     String? email,
@@ -107,6 +115,7 @@ final class Student extends Person {
     House? house,
     List<String>? guardianIds,
     List<String>? allergies,
+    DateTime? movedOn,
     bool? active,
   }) => Student(
     id: id,
@@ -123,6 +132,7 @@ final class Student extends Person {
     routeId: routeId,
     stopId: stopId,
     joinedOn: joinedOn,
+    movedOn: movedOn ?? this.movedOn,
     active: active ?? this.active,
   );
 
@@ -143,6 +153,7 @@ final class Student extends Person {
     'routeId': routeId,
     'stopId': stopId,
     'joinedOn': joinedOn?.toIso8601String(),
+    'movedOn': movedOn?.toIso8601String(),
     'active': active,
   };
 
@@ -161,6 +172,7 @@ final class Student extends Person {
     routeId: j.strOr('routeId'),
     stopId: j.strOr('stopId'),
     joinedOn: j.dateOr('joinedOn'),
+    movedOn: j.dateOr('movedOn'),
     active: j.flag('active'),
   );
 }

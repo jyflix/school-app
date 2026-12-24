@@ -21,9 +21,16 @@ class MarksSoFar extends ChangeNotifier {
   double? get score => _score;
   double? _score;
 
+  /// The marks the page had to begin with: none, unless it is being changed.
+  List<PenStroke> _firstStrokes = const [];
+  double? _firstScore;
+  String _firstComment = '';
+
   /// Nothing would be lost by leaving now.
   bool get isEmpty =>
-      _strokes.isEmpty && _score == null && comment.text.trim().isEmpty;
+      identical(_strokes, _firstStrokes) &&
+      _score == _firstScore &&
+      comment.text.trim() == _firstComment;
 
   bool get canUndo => _before.isNotEmpty;
 
@@ -44,11 +51,17 @@ class MarksSoFar extends ChangeNotifier {
   }
 
   /// A clean page for the next student.
-  void clear() {
-    _strokes = const [];
+  void clear() => _start(const [], null, '');
+
+  /// Carries on from the marks a page already has.
+  void load(Submission work) => _start(work.strokes, work.score, work.comment);
+
+  void _start(List<PenStroke> strokes, double? score, String words) {
+    _strokes = _firstStrokes = strokes;
+    _score = _firstScore = score;
+    _firstComment = words;
     _before.clear();
-    _score = null;
-    comment.clear();
+    comment.text = words;
     notifyListeners();
   }
 

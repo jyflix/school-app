@@ -26,9 +26,9 @@ class SetDetail extends StatelessWidget {
         message: 'Everything you have set is under Homework.',
       );
     }
-    final students = context.watch<DirectoryStore>().studentsIn(
-      homework.classId,
-    );
+    // Who is in the class can change while this page is open.
+    context.watch<DirectoryStore>();
+    final students = store.studentsFor(homework);
     final names = shortNames(students);
     final own = context.watch<SessionStore>().me.id == homework.teacherId;
     final missing = <Student>[];

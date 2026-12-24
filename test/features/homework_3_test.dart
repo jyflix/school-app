@@ -4,6 +4,7 @@ import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/data/seed/seed_learning.dart' show RedPen;
 import 'package:school_app/features/homework/marking_sheet.dart';
 import 'package:school_app/features/homework/page_turn.dart';
 import 'package:school_app/features/homework/score_ruler.dart';
@@ -291,6 +292,63 @@ void main() {
       expect(find.byType(PageTurn), findsNothing);
       expect(find.text('3 of 3'), findsOneWidget);
       expect(state(2), SubmissionState.submitted);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('marks that have gone back can be changed', (tester) async {
+      final school = await openApp(tester, Role.teacher, _reader);
+      final (homework, students) = _handedIn(school, 2);
+      final maya = students.first;
+      school.homework.returnWork(
+        homework.id,
+        maya.id,
+        score: 4,
+        comment: 'Clear explanation.',
+        strokes: [RedPen.tick(.86, .2)],
+      );
+      Submission work() => school.homework.submission(homework.id, maya.id)!;
+
+      await _open(tester, 'marking:${homework.id}/${maya.id}');
+      await shot(tester, 'marked-page');
+      await tester.tap(find.text('Change the marks'));
+      await settle(tester, 900);
+      // It starts from the marks that are there, and leaving is no loss.
+      expect(find.text('Clear explanation.'), findsWidgets);
+      expect(find.text('4 out of 20'), findsNothing);
+      await shot(tester, 'change-marks');
+      await tester.tap(roundButton('Close'));
+      await settle(tester, 700);
+      expect(find.text('Keep the old marks?'), findsNothing);
+      expect(work().score, 4);
+
+      await tester.tap(find.text('Change the marks'));
+      await settle(tester, 900);
+      await tester.tapAt(tester.getCenter(find.byType(ScoreRuler)));
+      await tester.pump(const Duration(milliseconds: 50));
+      // Now there is something to lose.
+      await tester.tap(roundButton('Close'));
+      await settle(tester, 700);
+      expect(find.text('Keep the old marks?'), findsOneWidget);
+      await tester.tap(find.text('Keep marking'));
+      await settle(tester, 700);
+      await tester.tap(find.text('Return to ${maya.firstName}'));
+      await settle(tester, 900);
+      expect(work().score, 10);
+      expect(work().state, SubmissionState.returned);
+      expect(work().strokes, hasLength(1));
+      expect(
+        find.text('${maya.firstName} can see the new marks'),
+        findsOneWidget,
+      );
+      // Back on the page, with the new score on it.
+      expect(find.text('Change the marks'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('10 out of 20')), findsWidgets);
+      await shot(tester, 'marked-again');
+      // The other page is still waiting, untouched.
+      expect(
+        school.homework.submission(homework.id, students[1].id)!.state,
+        SubmissionState.submitted,
+      );
       expect(tester.takeException(), isNull);
     });
 

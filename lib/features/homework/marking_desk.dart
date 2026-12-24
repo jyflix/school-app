@@ -14,9 +14,13 @@ class MarkingBar extends StatelessWidget {
     required this.at,
     required this.of,
     required this.pile,
+    this.title,
   });
 
   final Homework homework;
+
+  /// Stands in for how far through the stack, when there is no stack.
+  final String? title;
   final int at;
   final int of;
   final Widget? pile;
@@ -25,7 +29,8 @@ class MarkingBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.type;
     final side = PageFrame.margin(context);
-    final count = of == 0 ? 'Marking' : '${math.min(at + 1, of)} of $of';
+    final count =
+        title ?? (of == 0 ? 'Marking' : '${math.min(at + 1, of)} of $of');
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
         math.max(6, side - 14),
@@ -67,7 +72,7 @@ class MarkingBar extends StatelessWidget {
               ],
             ),
           ),
-          if (of > 0)
+          if (of > 0 && title == null)
             Padding(
               padding: EdgeInsetsDirectional.only(
                 start: side - math.max(6, side - 14),

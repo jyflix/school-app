@@ -342,7 +342,7 @@ abstract final class RedPen {
           'the rocks, and the crabs would have to eat more winkles instead.',
       strokes: [
         RedPen.tick(.86, .205),
-        RedPen.underline(.09, .335, .42),
+        RedPen.underline(.09, .375, .42),
         RedPen.tick(.86, .415),
         RedPen.ring(.5, .515, .2, .034),
         RedPen.tick(.86, .62, .075),
@@ -363,7 +363,7 @@ abstract final class RedPen {
       strokes: [
         RedPen.tick(.86, .2),
         RedPen.tick(.86, .29),
-        RedPen.ring(.44, .275, .17, .034),
+        RedPen.ring(.67, .275, .155, .034),
         RedPen.tick(.86, .37),
       ],
     ),
@@ -488,8 +488,12 @@ abstract final class RedPen {
       final latest = now.isBefore(h.dueOn) ? now : h.dueOn;
       final window = latest.difference(h.setOn).inMinutes - 30;
       if (window <= 0) continue;
-      final submittedAt = h.setOn.add(
-        Duration(minutes: 20 + (window * (.25 + keen * .75)).floor()),
+      final submittedAt = _awake(
+        h.setOn.add(
+          Duration(minutes: 20 + (window * (.25 + keen * .75)).floor()),
+        ),
+        after: h.setOn,
+        unit: keen,
       );
       final pastDue = daysBetween(h.dueOn, now);
       final marked = pastDue > 2;
@@ -515,6 +519,22 @@ abstract final class RedPen {
     }
   }
   return (homework: homework, submissions: submissions);
+}
+
+/// Moves a moment in the night back to the evening before it.
+DateTime _awake(DateTime t, {required DateTime after, required double unit}) {
+  if (t.hour >= 7 && t.hour < 22) return t;
+  final day = t.hour < 7 ? addDays(t, -1) : t;
+  final evening = DateTime(
+    day.year,
+    day.month,
+    day.day,
+    16,
+    (unit * 330).floor(),
+  );
+  return evening.isAfter(after)
+      ? evening
+      : after.add(Duration(minutes: 20 + (unit * 40).floor()));
 }
 
 // Exams -----------------------------------------------------------------------

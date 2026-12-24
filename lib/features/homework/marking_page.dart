@@ -21,12 +21,20 @@ import 'sheet.dart';
 /// Marks one homework a page at a time: draw on it, give it a score, write a
 /// comment, and send it back.
 class MarkingPage extends StatefulWidget {
-  const MarkingPage(this.homeworkId, {super.key, this.first});
+  const MarkingPage(this.homeworkId, {super.key, this.first}) : change = null;
+
+  /// Changes the marks on one page that has already gone back.
+  const MarkingPage.change(this.homeworkId, String studentId, {super.key})
+    : first = null,
+      change = studentId;
 
   final String homeworkId;
 
   /// Whose page goes on top. The others follow in the order they came in.
   final String? first;
+
+  /// Whose marks are being changed, if that is what this is.
+  final String? change;
 
   @override
   State<MarkingPage> createState() => _MarkingPageState();
@@ -87,7 +95,15 @@ class _MarkingPageState extends State<MarkingPage>
       parent: _turn,
       curve: const Interval(.16, .74, curve: Motion.move),
     );
-    _begin(widget.homeworkId, first: widget.first);
+    if (widget.change case final student?) {
+      _homeworkId = widget.homeworkId;
+      _queue = [student];
+      _marks.load(
+        context.read<HomeworkStore>().submission(_homeworkId, student)!,
+      );
+    } else {
+      _begin(widget.homeworkId, first: widget.first);
+    }
   }
 
   @override
@@ -159,6 +175,7 @@ class _MarkingPageState extends State<MarkingPage>
       return _bringIntoView(_ruler);
     }
     _commentFocus.unfocus();
+    if (widget.change != null) return _sendChange(homework, studentId, score);
     if (context.calm) return _send(homework, studentId, score, null);
     // One frame from now the caret and the hint have gone, and the page can be
     // copied as it would look on paper.
@@ -166,6 +183,23 @@ class _MarkingPageState extends State<MarkingPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _send(homework, studentId, score, _lift());
     });
+  }
+
+  /// One page put right goes straight back, and so does the teacher.
+  void _sendChange(Homework homework, String studentId, double score) {
+    if (!_marks.isEmpty) {
+      context.read<HomeworkStore>().returnWork(
+        homework.id,
+        studentId,
+        score: score,
+        comment: _marks.comment.text.trim(),
+        strokes: _marks.strokes,
+      );
+      Haptic.success(context);
+      final name = context.read<DirectoryStore>().student(studentId).firstName;
+      Toast.show(context, '$name can see the new marks');
+    }
+    Navigator.pop(context);
   }
 
   void _send(
@@ -248,10 +282,13 @@ class _MarkingPageState extends State<MarkingPage>
   }
 
   Future<void> _askToLeave(String name) async {
+    final change = widget.change != null;
     final go = await confirm(
       context,
-      title: 'Leave this page unmarked?',
-      message: "What you put on $name's page will be lost.",
+      title: change ? 'Keep the old marks?' : 'Leave this page unmarked?',
+      message: change
+          ? "What you changed on $name's page will be lost."
+          : "What you put on $name's page will be lost.",
       action: 'Leave',
       cancel: 'Keep marking',
       danger: true,
@@ -299,9 +336,12 @@ class _MarkingPageState extends State<MarkingPage>
                 children: [
                   MarkingBar(
                     homework: homework,
+                    title: widget.change == null ? null : 'Change the marks',
                     at: _at,
                     of: _queue.length,
-                    pile: _finished
+                    pile: widget.change != null
+                        ? null
+                        : _finished
                         ? null
                         : LandingPile(_landed, key: _pile, size: 46),
                   ),

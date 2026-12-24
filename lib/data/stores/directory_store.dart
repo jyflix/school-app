@@ -171,7 +171,9 @@ class DirectoryStore extends SchoolStore {
   void moveToClass(String studentId, String classId) {
     final roster = studentsIn(classId).where((s) => s.id != studentId);
     final roll = roster.fold(0, (top, s) => s.roll > top ? s.roll : top) + 1;
-    updatePerson(student(studentId).copyWith(classId: classId, roll: roll));
+    updatePerson(
+      student(studentId).copyWith(classId: classId, roll: roll, movedOn: now),
+    );
   }
 
   /// The house with the fewest students or, among equals, the one with the

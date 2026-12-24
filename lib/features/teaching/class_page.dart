@@ -52,7 +52,7 @@ class ClassPage extends StatelessWidget {
         _NextLesson(schoolClass, subjectIds),
         _Actions(classId, subjectIds: subjectIds),
         _Today(schoolClass, students),
-        _HomeworkOut(classId, students.length),
+        _HomeworkOut(classId),
         if (isOwn || subjectIds.isNotEmpty)
           ClassAverage(classId, subjectIds: subjectIds),
         ClassStudents(students, subjectId: subjectIds.firstOrNull),
@@ -161,7 +161,7 @@ class _Actions extends StatelessWidget {
         (
           Feature.homework.icon,
           'Set homework',
-          () => context.open(Feature.homework),
+          () => context.open(Feature.homework, arg: 'new-$classId'),
         ),
         (
           Feature.gradebook.icon,
@@ -311,10 +311,9 @@ class _Today extends StatelessWidget {
 
 /// Homework this teacher has set for the class and is not finished with.
 class _HomeworkOut extends StatelessWidget {
-  const _HomeworkOut(this.classId, this.students);
+  const _HomeworkOut(this.classId);
 
   final String classId;
-  final int students;
 
   @override
   Widget build(BuildContext context) {
@@ -326,6 +325,7 @@ class _HomeworkOut extends StatelessWidget {
         if (h.teacherId == me.id)
           (
             homework: h,
+            students: store.studentsFor(h).length,
             handedIn: store.submissionsFor(h.id).length,
             toMark: store
                 .submissionsFor(h.id)
@@ -348,14 +348,14 @@ class _HomeworkOut extends StatelessWidget {
                 children: [
                   Text(
                     [
-                      '${e.handedIn} of $students handed in',
+                      '${e.handedIn} of ${e.students} handed in',
                       if (e.toMark > 0) '${e.toMark} to mark',
                     ].join(', '),
                     style: context.type.small,
                   ),
                   const SizedBox(height: 7),
                   ProgressLine(
-                    students == 0 ? 0 : e.handedIn / students,
+                    e.students == 0 ? 0 : e.handedIn / e.students,
                     height: 5,
                   ),
                 ],

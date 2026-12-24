@@ -114,10 +114,7 @@ class _SetRow extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final store = context.read<HomeworkStore>();
-    final size = context
-        .read<DirectoryStore>()
-        .studentsIn(homework.classId)
-        .length;
+    final size = store.studentsFor(homework).length;
     final work = store.submissionsFor(homework.id);
     final waiting = work
         .where((s) => s.state == SubmissionState.submitted)

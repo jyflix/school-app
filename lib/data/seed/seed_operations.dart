@@ -1892,6 +1892,7 @@ List<AppAlert> demoAlerts(DateTime now) {
       'Food web of a rock pool is marked',
       'You got 18 out of 20. Tap to see the red pen.',
       'homework:hw-8b-web',
+      about: 'hw-8b-web/${Cast.maya}',
     ),
     a(
       Cast.maya,
@@ -1953,6 +1954,7 @@ List<AppAlert> demoAlerts(DateTime now) {
       "Maya's homework came back",
       'Food web of a rock pool: 18 out of 20.',
       'homework:hw-8b-web',
+      about: 'hw-8b-web/${Cast.maya}',
     ),
     a(
       Cast.anita,

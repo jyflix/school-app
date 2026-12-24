@@ -77,6 +77,16 @@ class _MarkedPage extends StatelessWidget {
     return PageFrame(
       title: name,
       subtitle: '${homework.title}, ${homework.classId}',
+      bottom: AppButton(
+        'Change the marks',
+        wide: true,
+        kind: ButtonKind.soft,
+        icon: Symbols.stylus_note_rounded,
+        onPressed: () => context.push(
+          MarkingPage.change(homework.id, studentId),
+          name: Feature.marking.name,
+        ),
+      ),
       children: [
         MarkedSheet(
           work: work,

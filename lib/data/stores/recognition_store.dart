@@ -171,7 +171,8 @@ class RecognitionStore extends SchoolStore {
         .where((e) => !e.$2!.submittedAt!.isAfter(e.$1.dueOn))
         .length;
     final fullMarks = handedIn
-        .where((e) => e.$2!.score != null && e.$2!.score! >= e.$1.points)
+        .where((e) => e.$2!.state == SubmissionState.returned)
+        .where((e) => (e.$2!.score ?? 0) >= e.$1.points)
         .length;
     final attempts = learning.attemptsBy(studentId);
     final perfect = attempts
