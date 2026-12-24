@@ -1,26 +1,22 @@
-import 'package:material_ui/material_ui.dart';
-
 import '../../app/nav.dart';
-import '../../app/today_frame.dart';
-import '../../core/core.dart';
+import 'approvals_page.dart';
+import 'child_page.dart';
+import 'consents_page.dart';
+import 'gate_pass_page.dart';
+import 'health_page.dart';
+import 'leave_page.dart';
+import 'meetings_page.dart';
 
-class ParentToday extends StatelessWidget {
-  const ParentToday({super.key});
-
-  @override
-  Widget build(BuildContext context) => TodayFrame(
-    momentAt: (minute) => bellMoment(context, minute),
-    children: const [],
-  );
-}
+export 'parent_today.dart' show ParentToday;
 
 /// Pages for this part of the app.
 final familyPages = <Feature, PageBuilder>{
-  Feature.child: (arg) => PageFrame(title: Feature.child.title),
-  Feature.gatePass: (arg) => PageFrame(title: Feature.gatePass.title),
-  Feature.meetings: (arg) => PageFrame(title: Feature.meetings.title),
-  Feature.consents: (arg) => PageFrame(title: Feature.consents.title),
-  Feature.health: (arg) => PageFrame(title: Feature.health.title),
-  Feature.leave: (arg) => PageFrame(title: Feature.leave.title),
-  Feature.approvals: (arg) => PageFrame(title: Feature.approvals.title),
+  Feature.child: (_) => const ChildPage(),
+  Feature.gatePass: (arg) => GatePassPage(id: arg),
+  Feature.meetings: (_) => const MeetingsPage(),
+  Feature.consents: (arg) => ConsentsPage(id: arg),
+  Feature.health: (arg) => HealthPage(id: arg),
+  Feature.leave: (arg) =>
+      arg == null ? const LeavePage() : LeaveRequestPage(arg),
+  Feature.approvals: (arg) => ApprovalsPage(id: arg),
 };

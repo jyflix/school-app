@@ -111,6 +111,9 @@ class FamilyStore extends SchoolStore {
     () => _slots = _slots.where((s) => s.id != slotId || s.isBooked).toList(),
   );
 
+  /// Every form, newest first.
+  List<ConsentForm> get forms => List.unmodifiable(_forms);
+
   ConsentForm? form(String id) => _forms.where((f) => f.id == id).firstOrNull;
 
   /// Forms sent to a student's class, soonest due first.
@@ -130,6 +133,34 @@ class FamilyStore extends SchoolStore {
         (f) => f.answerFor(studentId) == null && !f.dueOn.isBefore(clock.today),
       )
       .toList();
+
+  /// Students a form asks about whose families have not answered, in roll
+  /// order. Give a [classId] to look at one class.
+  List<Student> unanswered(String formId, {String? classId}) {
+    final f = form(formId);
+    return [
+      for (final c in f?.classIds ?? const <String>[])
+        if (classId == null || c == classId)
+          for (final s in directory.studentsIn(c))
+            if (f!.answerFor(s.id) == null) s,
+    ];
+  }
+
+  /// Reminds the families who have not answered. Returns how many students are
+  /// still waiting for an answer.
+  int remind(String formId, {String? classId}) {
+    final f = form(formId);
+    final waiting = unanswered(formId, classId: classId);
+    if (f == null || waiting.isEmpty) return 0;
+    inbox.notify(
+      {for (final s in waiting) ...s.guardianIds},
+      kind: AlertKind.event,
+      title: 'Still to sign: ${f.title}',
+      body: '${directory.nameOf(f.createdBy)} is waiting for your answer.',
+      link: 'consents:$formId',
+    );
+    return waiting.length;
+  }
 
   void sign(
     String formId, {
