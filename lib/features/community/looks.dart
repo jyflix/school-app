@@ -98,52 +98,72 @@ String audienceLabel(Audience a) {
   return text[0].toUpperCase() + text.substring(1);
 }
 
+/// [audienceLabel] inside a sentence: "students and parents, 8B".
+String audienceInline(Audience a) {
+  final label = audienceLabel(a);
+  return label[0].toLowerCase() + label.substring(1);
+}
+
+/// The classes a member of staff is class teacher of.
+List<SchoolClass> ownClasses(DirectoryStore directory, String staffId) => [
+  for (final c in directory.classes)
+    if (c.homeroomTeacherId == staffId) c,
+];
+
+/// Staff the way their names are read: "Mr Okafor" under O.
+List<Staff> byLastName(List<Staff> staff) => [...staff]
+  ..sort((a, b) {
+    final last = a.lastName.compareTo(b.lastName);
+    return last == 0 ? a.name.compareTo(b.name) : last;
+  });
+
 /// The classes someone may write to: every class for the office, and the ones
 /// they teach for teachers.
 List<SchoolClass> classesFor(BuildContext context, Person me) {
-  final all = context.read<DirectoryStore>().classes;
-  if (me.role != Role.teacher) return all;
+  final directory = context.read<DirectoryStore>();
+  if (me.role != Role.teacher) return directory.classes;
   final mine = {
     for (final l in context.read<TimetableStore>().teachingLoad(me.id))
       l.classId,
-    ?(me as Staff).homeroomId,
+    for (final c in ownClasses(directory, me.id)) c.id,
   };
   return [
-    for (final c in all)
+    for (final c in directory.classes)
       if (mine.contains(c.id)) c,
   ];
 }
 
 /// Chooses who a notice, event or poll reaches, and says how many people that
-/// is.
+/// is. Teachers write to their own classes, the office to anyone.
 class AudienceField extends StatefulWidget {
   const AudienceField({
     super.key,
+    required this.me,
     required this.value,
     required this.onChanged,
-    required this.classes,
-    required this.wholeSchool,
   });
 
-  final Audience value;
-  final ValueChanged<Audience> onChanged;
-  final List<SchoolClass> classes;
+  final Person me;
 
-  /// Whether it can go to everyone. Teachers write to their own classes.
-  final bool wholeSchool;
+  /// Null until it is clear who it is for.
+  final Audience? value;
+  final ValueChanged<Audience?> onChanged;
 
-  /// Where a new form starts.
-  static Audience initial(List<SchoolClass> classes, {required bool wide}) =>
-      wide
-      ? Audience.everyone
-      : Audience(
-          roles: const {Role.student, Role.parent},
-          classIds: {if (classes.isNotEmpty) classes.first.id},
-        );
+  /// Where a new form starts: everyone for the office, and a teacher's own
+  /// class. A teacher without one has to choose.
+  static Audience? initial(BuildContext context, Person me) {
+    if (me.role != Role.teacher) return Audience.everyone;
+    final own = ownClasses(context.read<DirectoryStore>(), me.id);
+    return own.isEmpty
+        ? null
+        : Audience(
+            roles: const {Role.student, Role.parent},
+            classIds: {for (final c in own) c.id},
+          );
+  }
 
-  /// What still needs choosing, or null when it is fine.
-  static String? problem(Audience a, {required bool wide}) =>
-      !wide && a.classIds.isEmpty ? 'Choose at least one class.' : null;
+  /// What to say while there is no [value].
+  static const missing = 'Choose at least one class.';
 
   @override
   State<AudienceField> createState() => _AudienceFieldState();
@@ -152,86 +172,83 @@ class AudienceField extends StatefulWidget {
 enum _Group { students, parents, staff }
 
 class _AudienceFieldState extends State<AudienceField> {
-  late bool _someClasses =
-      !widget.wholeSchool || widget.value.classIds.isNotEmpty;
+  late final bool _wholeSchool = widget.me.role != Role.teacher;
+  late final _all = classesFor(context, widget.me);
+  late var _groups = _wholeSchool
+      ? _Group.values.toSet()
+      : {_Group.students, _Group.parents};
+  late var _classes = widget.value?.classIds ?? const <String>{};
+  late var _someClasses = !_wholeSchool;
 
-  Set<_Group> get _groups {
-    final roles = widget.value.roles;
-    if (roles.isEmpty) return _Group.values.toSet();
-    return {
-      if (roles.contains(Role.student)) _Group.students,
-      if (roles.contains(Role.parent)) _Group.parents,
-      if (roles.contains(Role.teacher)) _Group.staff,
-    };
-  }
+  bool get _families =>
+      _groups.contains(_Group.students) || _groups.contains(_Group.parents);
 
-  void _setGroups(Set<_Group> groups) {
-    if (groups.isEmpty) return;
-    final families = groups.length > 1 || !groups.contains(_Group.staff);
+  void _change(VoidCallback change) {
+    setState(change);
+    final some = _families && _someClasses;
     widget.onChanged(
-      Audience(
-        roles: groups.length == _Group.values.length
-            ? const {}
-            : {
-                if (groups.contains(_Group.students)) Role.student,
-                if (groups.contains(_Group.parents)) Role.parent,
-                if (groups.contains(_Group.staff)) ...staffRoles,
+      some && _classes.isEmpty
+          ? null
+          : !some && _groups.length == _Group.values.length
+          ? Audience.everyone
+          : Audience(
+              roles: {
+                if (_groups.contains(_Group.students)) Role.student,
+                if (_groups.contains(_Group.parents)) Role.parent,
+                if (_groups.contains(_Group.staff)) ...staffRoles,
               },
-        classIds: families ? widget.value.classIds : const {},
-      ),
+              classIds: some ? _classes : const {},
+            ),
     );
   }
 
-  void _setClasses(Set<String> ids) =>
-      widget.onChanged(Audience(roles: widget.value.roles, classIds: ids));
-
   @override
   Widget build(BuildContext context) {
-    final reach = context.read<DirectoryStore>().reach(widget.value).length;
-    final families =
-        _groups.contains(_Group.students) || _groups.contains(_Group.parents);
+    final audience = widget.value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const FieldLabel('Who is it for?'),
+        const SizedBox(height: 8),
         MultiChoices<_Group>(
           options: [
             (_Group.students, 'Students'),
             (_Group.parents, 'Parents'),
-            if (widget.wholeSchool) (_Group.staff, 'Staff'),
+            if (_wholeSchool) (_Group.staff, 'Staff'),
           ],
           values: _groups,
-          onChanged: _setGroups,
+          onChanged: (groups) {
+            if (groups.isNotEmpty) _change(() => _groups = groups);
+          },
         ),
-        if (widget.wholeSchool)
+        if (_wholeSchool)
           Unfold(
-            open: families,
+            open: _families,
             child: Padding(
               padding: const EdgeInsets.only(top: 8),
               child: SwitchRow(
                 title: 'Only some classes',
                 value: _someClasses,
-                onChanged: (on) {
-                  setState(() => _someClasses = on);
-                  if (!on) _setClasses(const {});
-                },
+                onChanged: (on) => _change(() => _someClasses = on),
               ),
             ),
           ),
         Unfold(
-          open: families && _someClasses,
+          open: _families && _someClasses,
           child: Padding(
             padding: const EdgeInsets.only(top: 10),
             child: MultiChoices<String>(
-              options: [for (final c in widget.classes) (c.id, c.id)],
-              values: widget.value.classIds,
-              onChanged: _setClasses,
+              options: [for (final c in _all) (c.id, c.id)],
+              values: _classes,
+              onChanged: (ids) => _change(() => _classes = ids),
             ),
           ),
         ),
         const SizedBox(height: 10),
         Text(
-          'Reaches ${Fmt.count(reach, 'person', 'people')}.',
+          audience == null
+              ? AudienceField.missing
+              : 'Reaches ${Fmt.count(context.read<DirectoryStore>().reach(audience).length, 'person', 'people')}.',
           style: context.type.small,
         ),
       ],

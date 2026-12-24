@@ -39,7 +39,34 @@ class EventPage extends StatelessWidget {
     final color = event.kind.colorIn(p);
     final over = event.endsAt.isBefore(fmt.now);
     final owns = event.createdBy == me.id || me.role == Role.admin;
-    final reply = event.rsvps[me.id];
+    // Whoever added it for others is told who is coming, not asked.
+    final invited = context.read<DirectoryStore>().inAudience(
+      me,
+      event.audience,
+    );
+    final leaf = Reveal(
+      scale: .94,
+      child: TearOffCalendar(date: event.startsAt, color: color),
+    );
+    final facts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 4),
+        Text(_countdown(fmt, event), style: type.title),
+        const SizedBox(height: 12),
+        _Line(
+          Symbols.schedule_rounded,
+          event.allDay
+              ? sameDay(event.startsAt, event.endsAt)
+                    ? 'All day'
+                    : 'All day, until ${fmt.shortDate(event.endsAt)}'
+              : '${fmt.time(event.startsAt)} to '
+                    '${fmt.time(event.endsAt)}',
+        ),
+        _Line(Symbols.location_on_rounded, event.place),
+        _Line(event.kind.icon, event.kind.label),
+      ],
+    );
     return PageFrame(
       title: event.title,
       actions: [
@@ -51,37 +78,19 @@ class EventPage extends StatelessWidget {
           ),
       ],
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Reveal(
-              scale: .94,
-              child: TearOffCalendar(date: event.startsAt, color: color),
-            ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 4),
-                  Text(_countdown(fmt, event), style: type.title),
-                  const SizedBox(height: 12),
-                  _Line(
-                    Symbols.schedule_rounded,
-                    event.allDay
-                        ? sameDay(event.startsAt, event.endsAt)
-                              ? 'All day'
-                              : 'All day, until ${fmt.shortDate(event.endsAt)}'
-                        : '${fmt.time(event.startsAt)} to '
-                              '${fmt.time(event.endsAt)}',
-                  ),
-                  _Line(Symbols.location_on_rounded, event.place),
-                  _Line(event.kind.icon, event.kind.label),
-                ],
-              ),
-            ),
-          ],
-        ),
+        if (context.cramped) ...[
+          Center(child: leaf),
+          const SizedBox(height: 14),
+          facts,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              leaf,
+              const SizedBox(width: 20),
+              Expanded(child: facts),
+            ],
+          ),
         const SizedBox(height: 26),
         Text(event.about, style: type.body.copyWith(fontSize: 17)),
         if (!over && event.kind != EventKind.holiday) ...[
@@ -93,13 +102,17 @@ class EventPage extends StatelessWidget {
         ],
         if (event.asksReply)
           Section(
-            title: over ? 'Who came' : 'Are you coming?',
+            title: over
+                ? 'Who came'
+                : invited
+                ? 'Are you coming?'
+                : 'Who is coming',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!over) ...[
+                if (!over && invited) ...[
                   _Replies(
-                    value: reply,
+                    value: event.rsvps[me.id],
                     onChanged: (r) {
                       community.reply(event.id, me.id, r);
                       if (r == Rsvp.going) Haptic.success(context);
@@ -134,14 +147,17 @@ class EventPage extends StatelessWidget {
     final yes = await confirm(
       context,
       title: 'Remove this event?',
-      message: 'It will disappear from everyone\u2019s calendar.',
+      message: event.endsAt.isBefore(context.fmt.now)
+          ? 'It will disappear from everyone\u2019s calendar.'
+          : 'It will disappear from everyone\u2019s calendar. Whoever was '
+                'coming will hear that it is off.',
       action: 'Remove',
       danger: true,
     );
     if (!yes || !context.mounted) return;
     Navigator.pop(context);
     Toast.show(context, 'Event removed', icon: Symbols.delete_rounded);
-    community.removeEvent(event.id);
+    community.removeEvent(event.id, by: context.read<SessionStore>().me.id);
   }
 }
 

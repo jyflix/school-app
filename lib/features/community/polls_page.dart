@@ -99,7 +99,7 @@ class PollView extends StatelessWidget {
         Text(
           open
               ? 'Closes ${context.fmt.dayInline(poll.closesAt)}. '
-                    'For ${audienceLabel(poll.audience).toLowerCase()}.'
+                    'For ${audienceInline(poll.audience)}.'
               : 'Closed ${context.fmt.dayInline(poll.closesAt)}.',
           style: type.small,
         ),

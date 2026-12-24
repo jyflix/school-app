@@ -19,9 +19,7 @@ class _NewNoticePageState extends State<NewNoticePage> {
   final _title = TextEditingController();
   final _body = TextEditingController();
   late final Person _me = context.read<SessionStore>().me;
-  late final List<SchoolClass> _classes = classesFor(context, _me);
-  late final bool _wide = _me.role != Role.teacher;
-  late Audience _audience = AudienceField.initial(_classes, wide: _wide);
+  late Audience? _audience = AudienceField.initial(context, _me);
   NoticeTopic _topic = NoticeTopic.general;
   bool _pinned = false;
   String? _problem;
@@ -43,10 +41,11 @@ class _NewNoticePageState extends State<NewNoticePage> {
         ? 'Give it a title first.'
         : body.isEmpty
         ? 'Write a line or two under the title.'
-        : AudienceField.problem(_audience, wide: _wide);
-    if (problem != null) {
+        : null;
+    final audience = _audience;
+    if (problem != null || audience == null) {
       setState(() {
-        _problem = problem;
+        _problem = problem ?? AudienceField.missing;
         _refused++;
       });
       return;
@@ -56,10 +55,10 @@ class _NewNoticePageState extends State<NewNoticePage> {
       body: body,
       authorId: _me.id,
       topic: _topic,
-      audience: _audience,
+      audience: audience,
       pinned: _pinned,
     );
-    final reach = context.read<DirectoryStore>().reach(_audience).length;
+    final reach = context.read<DirectoryStore>().reach(audience).length;
     Haptic.success(context);
     Toast.show(
       context,
@@ -158,13 +157,12 @@ class _NewNoticePageState extends State<NewNoticePage> {
           ),
           const SizedBox(height: 24),
           AudienceField(
+            me: _me,
             value: _audience,
             onChanged: (a) => setState(() {
               _audience = a;
               _problem = null;
             }),
-            classes: _classes,
-            wholeSchool: _wide,
           ),
           const SizedBox(height: 14),
           SwitchRow(

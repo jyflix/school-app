@@ -6,6 +6,7 @@ import '../../app/nav.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'looks.dart';
 
 /// Someone at the school: how to reach them, and where they are.
 class PersonPage extends StatelessWidget {
@@ -31,7 +32,7 @@ class PersonPage extends StatelessWidget {
       );
     }
     final self = person.id == me.id;
-    final (where, live) = _whereabouts(context, person);
+    final (where, live) = _whereabouts(context, person, me);
     return PageFrame(
       title: person.displayName,
       subtitle: describe(context, person),
@@ -81,8 +82,12 @@ class PersonPage extends StatelessWidget {
                         DirectoryStore.subject(id).name,
                     ]),
                   ),
-                if (s.homeroomId case final id?)
-                  ('Class teacher of', directory.classById(id).label),
+                if (ownClasses(directory, s.id) case final own
+                    when own.isNotEmpty)
+                  (
+                    'Class teacher of',
+                    Fmt.list([for (final c in own) c.label]),
+                  ),
                 ('Here since', '${s.joined.year}'),
               ]),
             ),
@@ -137,7 +142,11 @@ class PersonPage extends StatelessWidget {
   }
 
   /// Where someone is now, in words, and whether they are in a lesson.
-  static (String?, bool) _whereabouts(BuildContext context, Person person) {
+  static (String?, bool) _whereabouts(
+    BuildContext context,
+    Person person,
+    Person me,
+  ) {
     // Follow the clock, so this changes with the bell.
     context.select((SchoolClock c) => c.now.minute);
     final timetable = context.watch<TimetableStore>();
@@ -164,6 +173,12 @@ class PersonPage extends StatelessWidget {
         }
         return (null, false);
       case Student s:
+        if (_notInLesson(context, s) case final String reason) {
+          // Classmates are not told who is ill or away.
+          final told =
+              me is Staff || me.id == s.id || s.guardianIds.contains(me.id);
+          return (told ? reason : null, false);
+        }
         if (timetable.currentForClass(s.classId) case final now?) {
           return (
             '${DirectoryStore.subject(now.lesson.subjectId).name} in '
@@ -176,6 +191,37 @@ class PersonPage extends StatelessWidget {
         return (null, false);
     }
   }
+}
+
+/// Why a student is not where the timetable says today, or null when they are.
+String? _notInLesson(BuildContext context, Student s) {
+  final fmt = context.fmt;
+  final desk = context.watch<FrontDeskStore>();
+  final used = desk
+      .passes(studentId: s.id)
+      .map((p) => p.usedAt)
+      .where((at) => at != null && sameDay(at, fmt.now))
+      .firstOrNull;
+  if (used != null) return 'Left at ${fmt.time(used)}';
+  final visit = desk
+      .healthVisits(studentId: s.id)
+      .where((v) => sameDay(v.at, fmt.now))
+      .firstOrNull;
+  switch (visit?.outcome) {
+    case CareOutcome.sentHome:
+      return 'Sent home';
+    case CareOutcome.resting:
+      return 'In the sick bay';
+    case CareOutcome.backToClass || null:
+  }
+  final attendance = context.watch<AttendanceStore>();
+  final mark = attendance.markFor(s.id, fmt.now);
+  if (mark == AttendanceMark.absent) return 'Absent today';
+  if (mark == AttendanceMark.excused ||
+      mark == null && attendance.isExcused(s.id, fmt.now)) {
+    return 'Away today';
+  }
+  return null;
 }
 
 /// Message, call and email, as far as this person may use them.

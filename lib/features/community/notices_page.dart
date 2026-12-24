@@ -265,7 +265,7 @@ class _NoticePageState extends State<NoticePage> {
     if (!yes || !mounted) return;
     Navigator.pop(context);
     Toast.show(context, 'Notice taken down', icon: Symbols.delete_rounded);
-    community.removeNotice(notice.id);
+    community.removeNotice(notice.id, by: context.read<SessionStore>().me.id);
   }
 
   @override
@@ -298,7 +298,7 @@ class _NoticePageState extends State<NoticePage> {
     final read = readers.where((p) => notice.readBy.contains(p.id)).length;
     return PageFrame(
       title: notice.title,
-      subtitle: 'For ${_lower(audienceLabel(notice.audience))}',
+      subtitle: 'For ${audienceInline(notice.audience)}',
       actions: [
         if (owns)
           RoundButton(
@@ -374,6 +374,4 @@ class _NoticePageState extends State<NoticePage> {
       ],
     );
   }
-
-  String _lower(String s) => s[0].toLowerCase() + s.substring(1);
 }

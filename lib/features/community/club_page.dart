@@ -139,6 +139,14 @@ class ClubPage extends StatelessWidget {
   }
 }
 
+/// `today at 2:50 pm`, `on Thursday at 1:10 pm`.
+String _when(BuildContext context, Club club) {
+  final fmt = context.fmt;
+  final next = nextMeeting(club, fmt.now);
+  final near = daysBetween(fmt.now, next) < 2;
+  return '${near ? '' : 'on '}${fmt.dayInline(next)} at ${fmt.time(next)}';
+}
+
 class _JoinButton extends StatelessWidget {
   const _JoinButton(this.club, {required this.student, required this.joined});
 
@@ -167,7 +175,7 @@ class _JoinButton extends StatelessWidget {
             action: myself ? 'Leave' : 'Take out',
             danger: true,
           );
-          if (yes) community.toggleClub(club.id, student.id);
+          if (yes) community.toggleClub(club.id, student.id, by: me.id);
         },
       );
     }
@@ -181,13 +189,12 @@ class _JoinButton extends StatelessWidget {
       onPressed: club.isFull
           ? null
           : () {
-              if (community.toggleClub(club.id, student.id)) {
+              if (community.toggleClub(club.id, student.id, by: me.id)) {
                 Haptic.success(context);
                 Toast.show(
                   context,
                   myself
-                      ? 'You are in. See you on '
-                            '${weekdays[club.weekday - 1]}.'
+                      ? 'You are in. See you ${_when(context, club)}.'
                       : '$name is in.',
                 );
               }

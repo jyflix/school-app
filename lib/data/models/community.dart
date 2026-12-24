@@ -556,6 +556,14 @@ final class LostItem {
     claimedBy: personId,
   );
 
+  LostItem unclaim() => LostItem(
+    id: id,
+    name: name,
+    place: place,
+    foundOn: foundOn,
+    details: details,
+  );
+
   Json toJson() => {
     'id': id,
     'name': name,

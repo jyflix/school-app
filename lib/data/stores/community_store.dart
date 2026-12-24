@@ -81,6 +81,7 @@ class CommunityStore extends SchoolStore {
       title: title,
       body: body,
       link: 'notices:${n.id}',
+      about: n.id,
     );
     return n;
   }
@@ -105,18 +106,34 @@ class CommunityStore extends SchoolStore {
     ),
   );
 
-  void removeNotice(String noticeId) =>
-      commit(() => _notices = _notices.where((n) => n.id != noticeId).toList());
+  /// Takes a notice down. Its author hears about it when someone else did.
+  void removeNotice(String noticeId, {required String by}) {
+    final n = notice(noticeId);
+    if (n == null) return;
+    commit(() => _notices = _notices.where((n) => n.id != noticeId).toList());
+    inbox.withdraw(noticeId);
+    if (n.authorId == by) return;
+    inbox.notify(
+      [n.authorId],
+      kind: AlertKind.notice,
+      title: 'Your notice was taken down',
+      body: '${n.title}, by ${directory.nameOf(by)}.',
+      link: 'notices',
+    );
+  }
 
   // Events -------------------------------------------------------------------
 
   SchoolEvent? event(String id) => _events.where((e) => e.id == id).firstOrNull;
 
-  /// Events a person can see, soonest first.
+  /// Events a person can see: meant for them, or added by them. Soonest first.
   List<SchoolEvent> eventsFor(String personId, {DateTime? from}) {
     final me = directory.person(personId);
     return _events
-        .where((e) => directory.inAudience(me, e.audience))
+        .where(
+          (e) =>
+              e.createdBy == personId || directory.inAudience(me, e.audience),
+        )
         .where((e) => from == null || !e.endsAt.isBefore(from))
         .toList()
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
@@ -160,6 +177,7 @@ class CommunityStore extends SchoolStore {
       title: 'New event: $title',
       body: about,
       link: 'calendar:${e.id}',
+      about: e.id,
     );
     return e;
   }
@@ -172,8 +190,26 @@ class CommunityStore extends SchoolStore {
     }),
   );
 
-  void removeEvent(String eventId) =>
-      commit(() => _events = _events.where((e) => e.id != eventId).toList());
+  /// Takes an event off the calendar. Whoever knew of it hears that it is off.
+  void removeEvent(String eventId, {required String by}) {
+    final e = event(eventId);
+    if (e == null) return;
+    commit(() => _events = _events.where((e) => e.id != eventId).toList());
+    final knew = {
+      ...inbox.withdraw(eventId),
+      ?e.createdBy,
+      for (final MapEntry(:key, :value) in e.rsvps.entries)
+        if (value != Rsvp.no) key,
+    }..remove(by);
+    if (e.endsAt.isBefore(now)) return;
+    inbox.notify(
+      knew,
+      kind: AlertKind.event,
+      title: '${e.title} is cancelled',
+      body: '${directory.nameOf(by)} took it off the calendar.',
+      link: 'calendar',
+    );
+  }
 
   // Polls --------------------------------------------------------------------
 
@@ -260,8 +296,9 @@ class CommunityStore extends SchoolStore {
     return c;
   }
 
-  /// Joins or leaves. Returns false when the club is full.
-  bool toggleClub(String clubId, String studentId) {
+  /// Joins or leaves. Returns false when the club is full. A student hears about
+  /// it when someone else, such as a parent, decided.
+  bool toggleClub(String clubId, String studentId, {required String by}) {
     final c = club(clubId);
     final isMember = c.memberIds.contains(studentId);
     if (!isMember && c.isFull) return false;
@@ -276,6 +313,8 @@ class CommunityStore extends SchoolStore {
         ),
       ),
     );
+    final about = '$clubId/$studentId';
+    inbox.withdraw(about);
     if (!isMember) {
       inbox.notify(
         [c.leadId],
@@ -283,6 +322,18 @@ class CommunityStore extends SchoolStore {
         title: '${directory.nameOf(studentId)} joined ${c.name}',
         body: '${c.memberIds.length + 1} of ${c.capacity} places taken.',
         link: 'clubs:$clubId',
+        about: about,
+      );
+    }
+    if (by != studentId) {
+      final who = directory.nameOf(by);
+      inbox.notify(
+        [studentId],
+        kind: AlertKind.event,
+        title: isMember ? 'You have left ${c.name}' : 'You are in ${c.name}',
+        body: isMember ? '$who took you out.' : '$who signed you up.',
+        link: 'clubs:$clubId',
+        about: about,
       );
     }
     return true;
@@ -297,25 +348,39 @@ class CommunityStore extends SchoolStore {
       return b.foundOn.compareTo(a.foundOn);
     });
 
+  LostItem? _lostItem(String id) => _lost.where((l) => l.id == id).firstOrNull;
+
+  /// The front desk keeps the lost things, so it hears about finds and claims.
+  void _tellDesk(String title, LostItem item, {required String by}) =>
+      inbox.notify(
+        {directory.firstWithRole(Role.frontDesk).id}..remove(by),
+        kind: AlertKind.help,
+        title: title,
+        body: '${item.name}, found at ${item.place}.',
+        link: 'lostFound',
+        about: item.id,
+      );
+
   void reportFound({
     required String name,
     required String place,
+    required String by,
     String details = '',
-  }) => commit(
-    () => _lost = [
-      LostItem(
-        id: newId('lost'),
-        name: name,
-        place: place,
-        details: details,
-        foundOn: now,
-      ),
-      ..._lost,
-    ],
-  );
+  }) {
+    final item = LostItem(
+      id: newId('lost'),
+      name: name,
+      place: place,
+      details: details,
+      foundOn: now,
+    );
+    commit(() => _lost = [item, ..._lost]);
+    _tellDesk('${directory.nameOf(by)} found something', item, by: by);
+  }
 
   void claim(String itemId, String personId) {
-    final item = _lost.firstWhere((l) => l.id == itemId);
+    final item = _lostItem(itemId);
+    if (item == null || item.status == LostStatus.claimed) return;
     commit(
       () => _lost = replaceWhere(
         _lost,
@@ -323,12 +388,50 @@ class CommunityStore extends SchoolStore {
         (l) => l.claim(personId),
       ),
     );
+    _tellDesk(
+      '${directory.nameOf(personId)} claimed something',
+      item,
+      by: personId,
+    );
+  }
+
+  /// Hangs a claimed thing up again, when it was not theirs after all.
+  void putBack(String itemId, {required String by}) {
+    final item = _lostItem(itemId);
+    final claimedBy = item?.claimedBy;
+    if (item == null || claimedBy == null) return;
+    commit(
+      () => _lost = replaceWhere(
+        _lost,
+        (l) => l.id == itemId,
+        (l) => l.unclaim(),
+      ),
+    );
+    inbox.withdraw(itemId);
+    if (claimedBy == by) return;
     inbox.notify(
-      [directory.firstWithRole(Role.frontDesk).id],
+      [claimedBy],
       kind: AlertKind.help,
-      title: '${directory.nameOf(personId)} claimed something',
-      body: '${item.name}, found at ${item.place}.',
+      title: '${item.name} is back on the rail',
+      body: 'The front desk put it back. Ask there if it is yours after all.',
       link: 'lostFound',
+      about: itemId,
+    );
+  }
+
+  /// Takes a thing off the rail once its owner has it.
+  void handOver(String itemId) {
+    commit(() => _lost = _lost.where((l) => l.id != itemId).toList());
+    inbox.withdraw(itemId);
+  }
+
+  /// Hangs a thing back up as it was, after the wrong one was handed over.
+  void undoHandOver(LostItem item) {
+    if (_lostItem(item.id) != null) return;
+    // Newest first, as it was.
+    final older = _lost.indexWhere((l) => l.foundOn.isBefore(item.foundOn));
+    commit(
+      () => _lost = [..._lost]..insert(older < 0 ? _lost.length : older, item),
     );
   }
 
