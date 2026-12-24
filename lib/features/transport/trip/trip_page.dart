@@ -189,21 +189,29 @@ class _TripPageState extends State<TripPage> {
                               ),
                         ),
                         SliverPadding(
-                          padding: EdgeInsets.fromLTRB(side, 20, side, 28),
+                          padding: EdgeInsets.fromLTRB(side, 6, side, 28),
                           sliver: SliverToBoxAdapter(
-                            child: _Phase(
-                              id: '${trip.id}/${trip.state.name}',
-                              child: switch (trip.state) {
-                                TripState.waiting => BeforeRun(trip: trip),
-                                TripState.finished => AfterRun(trip: trip),
-                                TripState.running => OnTheRoad(
-                                  trip: trip,
-                                  map: _map,
-                                  seatsChecked: _checkedSeats == trip.id,
-                                  onSeatsChecked: () =>
-                                      setState(() => _checkedSeats = trip.id),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Simulated(),
+                                const SizedBox(height: 12),
+                                _Phase(
+                                  id: '${trip.id}/${trip.state.name}',
+                                  child: switch (trip.state) {
+                                    TripState.waiting => BeforeRun(trip: trip),
+                                    TripState.finished => AfterRun(trip: trip),
+                                    TripState.running => OnTheRoad(
+                                      trip: trip,
+                                      map: _map,
+                                      seatsChecked: _checkedSeats == trip.id,
+                                      onSeatsChecked: () => setState(
+                                        () => _checkedSeats = trip.id,
+                                      ),
+                                    ),
+                                  },
                                 ),
-                              },
+                              ],
                             ),
                           ),
                         ),
@@ -279,8 +287,15 @@ class _MapDelegate extends SliverPersistentHeaderDelegate {
   /// The height of the picture behind, however much of it shows.
   final double room;
 
+  /// What the buttons on the map take up at the top.
+  static const _buttons = 76.0;
+
   @override
-  double get maxExtent => math.max(height, minExtent);
+  double get maxExtent => math.max(
+    height,
+    // On a small phone there is still room for the bus under the buttons.
+    trip.state == TripState.running ? inset + _buttons + 64 : minExtent,
+  );
 
   @override
   double get minExtent => inset + 96;
@@ -306,7 +321,7 @@ class _MapDelegate extends SliverPersistentHeaderDelegate {
               follow: live,
               caption: false,
               insets: EdgeInsets.only(
-                top: cut + inset + (live ? 66 : 0),
+                top: cut + inset + (live ? _buttons : 0),
                 bottom: cut,
               ),
               buses: [MapBus(trip: trip, motion: motion)],
@@ -316,7 +331,6 @@ class _MapDelegate extends SliverPersistentHeaderDelegate {
             ),
           ),
         ),
-        const Positioned(left: 10, bottom: 8, child: Simulated()),
         Positioned(
           left: side - 6,
           right: side - 6,

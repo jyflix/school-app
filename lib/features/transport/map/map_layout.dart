@@ -80,8 +80,6 @@ class MapLayout {
       }
     }
 
-    final words = Simulated.measure(context, scaler);
-
     /// Tries one zoom with the route moved [shift] pixels from the middle.
     ({double cost, MapLayout Function() build}) attempt(
       double scale,
@@ -93,14 +91,6 @@ class MapLayout {
       // A map that moves has no edges to keep names inside.
       final view = follow ? null : (zoom.place(focus) - open.center) & size;
       final markers = [for (final s in spots) zoom.place(s.at)];
-      final caption = view == null
-          ? null
-          : Rect.fromLTWH(
-              view.left + 10,
-              view.bottom - insets.bottom - 8 - words.height,
-              words.width,
-              words.height,
-            ).inflate(3);
       final placed = placeLabels(
         [
           for (final (i, s) in spots.indexed)
@@ -140,16 +130,11 @@ class MapLayout {
               view.top + corner.height,
             ),
           ],
-          ?caption,
         ],
         within: view == null ? null : insets.deflateRect(view).deflate(8),
       );
-      // A stop under the caption, or the school, is worse than any odd label.
-      final hidden = caption == null
-          ? 0
-          : markers.where((m) => distanceTo(caption, m) < zoom.stop).length;
       return (
-        cost: placed == null ? double.infinity : placed.cost + hidden * 150,
+        cost: placed == null ? double.infinity : placed.cost,
         build: () => MapLayout._(
           town: town,
           zoom: zoom,

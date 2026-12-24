@@ -278,7 +278,8 @@ class _LookAt extends StatelessWidget {
           spacing: 10,
           children: [
             Expanded(
-              flex: 4,
+              // The one with the most to say gets the room.
+              flex: mark == false ? 5 : 4,
               child: mark == false
                   ? BigAction(
                       'Fine after all',
@@ -292,7 +293,7 @@ class _LookAt extends StatelessWidget {
                     ),
             ),
             Expanded(
-              flex: 5,
+              flex: mark == false ? 4 : 5,
               child: mark == false
                   ? BigAction(
                       done == CheckItem.walk.length ? 'Done' : 'Next',
