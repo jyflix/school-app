@@ -2,6 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/subject_tile.dart';
 import '../../core/core.dart';
 import 'chart_plan.dart';
 import 'lesson_look.dart';

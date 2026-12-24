@@ -26,9 +26,12 @@ class WaitingQuestion extends StatefulWidget {
 }
 
 class _WaitingQuestionState extends State<WaitingQuestion> {
-  final _answer = TextEditingController();
+  /// Picks up an answer that was left half way.
+  late final _answer = TextEditingController(
+    text: context.read<LearningStore>().answerDrafts[widget.doubt.id],
+  );
   final _focus = FocusNode();
-  late bool _writing = widget.writing;
+  late bool _writing = widget.writing || _answer.text.trim().isNotEmpty;
   String? _problem;
   int _refusals = 0;
 
@@ -146,7 +149,11 @@ class _WaitingQuestionState extends State<WaitingQuestion> {
                       hint: 'Your answer to $first',
                       lines: 3,
                       error: _problem,
-                      onChanged: (_) {
+                      onChanged: (text) {
+                        context
+                                .read<LearningStore>()
+                                .answerDrafts[widget.doubt.id] =
+                            text;
                         if (_problem != null) setState(() => _problem = null);
                       },
                     ),

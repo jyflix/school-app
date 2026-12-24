@@ -80,6 +80,7 @@ class LearningStore extends SchoolStore {
 
   void finishQuiz(String quizId, String studentId, List<int> answers) {
     final q = quiz(quizId);
+    final again = bestAttempt(quizId, studentId) != null;
     var correct = 0;
     for (var i = 0; i < q.questions.length && i < answers.length; i++) {
       if (answers[i] == q.questions[i].answer) correct++;
@@ -96,6 +97,8 @@ class LearningStore extends SchoolStore {
         ),
       ],
     );
+    // The report shows the best try. Practising is not news each time.
+    if (again) return;
     inbox.notify(
       [q.teacherId],
       kind: AlertKind.grade,
@@ -213,6 +216,10 @@ class LearningStore extends SchoolStore {
           return b.askedAt.compareTo(a.askedAt);
         });
 
+  /// Answers that were begun and not sent, by question. Kept until the app
+  /// closes.
+  final answerDrafts = <String, String>{};
+
   Doubt? doubt(String id) => _doubts.where((d) => d.id == id).firstOrNull;
 
   void ask({
@@ -241,6 +248,7 @@ class LearningStore extends SchoolStore {
 
   void answer(String doubtId, String text) {
     final d = _doubts.firstWhere((d) => d.id == doubtId);
+    answerDrafts.remove(doubtId);
     commit(
       () => _doubts = replaceWhere(
         _doubts,
@@ -305,17 +313,25 @@ class LearningStore extends SchoolStore {
       _focus.where((f) => f.studentId == studentId).toList()
         ..sort((a, b) => b.finishedAt.compareTo(a.finishedAt));
 
-  int focusMinutes(String studentId, {DateTime? since}) =>
+  /// Minutes of focus [on] one day, or in all.
+  int focusMinutes(String studentId, {DateTime? on}) =>
       focusFor(studentId)
-          .where((f) => since == null || !f.finishedAt.isBefore(since))
+          .where((f) => on == null || sameDay(f.finishedAt, on))
           .fold(0, (sum, f) => sum + f.minutes);
 
-  void logFocus(String studentId, int minutes, {String? subjectId}) => commit(
+  /// Keeps a session that ended at [finishedAt], which is earlier than now when
+  /// the time ran out with the app closed.
+  void logFocus(
+    String studentId,
+    int minutes, {
+    required DateTime finishedAt,
+    String? subjectId,
+  }) => commit(
     () => _focus = [
       ..._focus,
       FocusSession(
         studentId: studentId,
-        finishedAt: now,
+        finishedAt: finishedAt,
         minutes: minutes,
         subjectId: subjectId,
       ),
@@ -331,15 +347,22 @@ class LearningStore extends SchoolStore {
       .where((m) => m.studentId == studentId && sameDay(m.date, date))
       .firstOrNull;
 
-  /// Saves today's mood, replacing an earlier one from the same day.
-  void logMood(String studentId, int level, {String note = ''}) => commit(
-    () => _moods = [
-      ..._moods.where(
-        (m) => m.studentId != studentId || !sameDay(m.date, clock.today),
-      ),
-      MoodEntry(studentId: studentId, date: now, level: level, note: note),
-    ],
-  );
+  /// Saves today's mood, replacing an earlier one from the same day. What was
+  /// written about the day stays unless there is a new [note].
+  void logMood(String studentId, int level, {String? note}) {
+    final earlier = moodOn(studentId, clock.today);
+    commit(
+      () => _moods = [
+        ..._moods.where((m) => m != earlier),
+        MoodEntry(
+          studentId: studentId,
+          date: now,
+          level: level,
+          note: note ?? earlier?.note ?? '',
+        ),
+      ],
+    );
+  }
 
   @override
   String get key => 'learning';

@@ -1,5 +1,7 @@
 import 'package:flutter/animation.dart';
 
+import '../../data/data.dart';
+
 /// Where the sun stands once [share] of the time has gone: high at the start,
 /// on the hills at the end.
 ///
@@ -12,22 +14,30 @@ double sunAt(double share) {
 
 /// A countdown that reads the clock instead of counting frames, so time still
 /// passes while the phone is locked or the app is in the background.
+///
+/// It measures with the phone's own time. The school's time can stand still or
+/// jump to the next morning while the app is away, and is only used to say when
+/// the studying stopped.
 class FocusTimer {
-  FocusTimer(this._now, this.length) : _left = length;
+  FocusTimer(this._clock, this.length) : _left = length;
 
-  final DateTime Function() _now;
+  final SchoolClock _clock;
   final Duration length;
 
-  /// Set while it is running.
-  DateTime? _endsAt;
+  /// When it last started, while it is running.
+  ({DateTime phone, DateTime school})? _since;
 
   /// What was left when it last stopped.
   Duration _left;
 
-  bool get isRunning => _endsAt != null;
+  late DateTime _stoppedAt;
+
+  bool get isRunning => _since != null;
 
   Duration get left {
-    final left = _endsAt?.difference(_now()) ?? _left;
+    final since = _since;
+    if (since == null) return _left;
+    final left = _left - _clock.phoneTime.difference(since.phone);
     return left.isNegative ? Duration.zero : left;
   }
 
@@ -38,12 +48,22 @@ class FocusTimer {
   int get minutesDone => (length - left).inMinutes;
 
   /// When it will be over if it is not paused again.
-  DateTime get endsAt => _now().add(left);
+  DateTime get endsAt => _clock.now.add(left);
 
-  void start() => _endsAt ??= _now().add(_left);
+  /// When the studying stopped, for a timer that has been paused. If the time
+  /// ran out while the app was away, that is earlier than when it came back.
+  DateTime get stoppedAt => _stoppedAt;
+
+  void start() => _since ??= (phone: _clock.phoneTime, school: _clock.now);
 
   void pause() {
+    final since = _since;
+    if (since == null) return;
+    final now = _clock.now;
+    final left = this.left;
+    final stopped = since.school.add(_left - left);
+    _stoppedAt = stopped.isAfter(now) ? now : stopped;
     _left = left;
-    _endsAt = null;
+    _since = null;
   }
 }

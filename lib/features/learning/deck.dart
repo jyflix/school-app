@@ -105,9 +105,16 @@ class _DeckPageState extends State<DeckPage> {
     setState(() {
       _before.clear();
       _turned = false;
+      final top = _queue.first.card;
       _queue = [..._queue]..shuffle();
+      // A shuffle that leaves the same card on top looks like none at all.
+      final other = _queue.indexWhere((t) => t.card != top);
+      if (_queue.first.card == top && other > 0) {
+        _queue.insert(0, _queue.removeAt(other));
+      }
       _round++;
     });
+    return _deck!.cards[_queue.first.card];
   });
 
   Future<void> _startOver() async {

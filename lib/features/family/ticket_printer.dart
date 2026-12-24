@@ -27,24 +27,31 @@ class TicketPrinter extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Opacity(
-          opacity: slot,
-          child: Container(
-            height: 8 * slot,
-            decoration: BoxDecoration(
-              color: p.ink,
-              borderRadius: BorderRadius.circular(4),
+        // The slot is wider than the ticket, which keeps its own width all the
+        // way out. Made narrower, its words would break in other places.
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            SizedBox(height: 8 * slot),
+            Positioned(
+              left: -7,
+              right: -7,
+              top: 0,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: p.ink.withValues(alpha: slot),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 7 * slot),
-          child: ClipRect(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              heightFactor: math.min(1, out),
-              child: ticket,
-            ),
+        ClipRect(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            heightFactor: math.min(1, out),
+            child: ticket,
           ),
         ),
       ],

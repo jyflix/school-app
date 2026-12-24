@@ -21,6 +21,7 @@ class QuestionDraft {
   /// Keeps fields apart when questions are removed.
   final int id;
   final prompt = TextEditingController();
+  final promptFocus = FocusNode();
   final why = TextEditingController();
   final options = [TextEditingController(), TextEditingController()];
 
@@ -92,6 +93,7 @@ class QuestionDraft {
 
   void dispose() {
     prompt.dispose();
+    promptFocus.dispose();
     why.dispose();
     for (final o in options) {
       o.dispose();

@@ -99,7 +99,16 @@ class InboxStore extends SchoolStore {
   void dismiss(String alertId) =>
       commit(() => _alerts = _alerts.where((a) => a.id != alertId).toList());
 
-  /// Puts back something the user just swiped away.
+  /// Removes what a person has already read, and returns it so that it can be
+  /// put back.
+  List<AppAlert> clearRead(String personId) {
+    bool matches(AppAlert a) => a.personId == personId && a.read;
+    final gone = _alerts.where(matches).toList();
+    commit(() => _alerts = _alerts.where((a) => !matches(a)).toList());
+    return gone;
+  }
+
+  /// Puts back something the user just removed.
   void undoDismiss(AppAlert alert) {
     if (_alerts.any((a) => a.id == alert.id)) return;
     commit(() => _alerts = [alert, ..._alerts]);

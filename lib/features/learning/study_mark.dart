@@ -2,14 +2,11 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/subject_tile.dart';
 import '../../core/core.dart';
 
 /// The three kinds of thing there are to study from.
 enum StudyKind { quiz, cards, note }
-
-/// Ink that reads on a solid subject colour.
-Color onSubject(Color fill) =>
-    fill.computeLuminance() > .34 ? const Color(0xFF14171F) : Colors.white;
 
 /// A quiz paper, a fan of cards or a page of notes, drawn in its subject's
 /// colour so lists show what each thing is before it is read.
@@ -37,12 +34,13 @@ class StudyMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final look = SubjectLook.of(subjectId);
+    final tile = tileLook(subjectId);
     final fill = onHill
         ? const Color(0xFFFDFCF8)
         : quiet
         ? p.tint(look.color, .16)
-        : look.color;
-    final ink = onHill || quiet ? look.color : onSubject(look.color);
+        : tile.fill;
+    final ink = onHill || quiet ? look.color : tile.ink;
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,

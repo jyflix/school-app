@@ -24,6 +24,11 @@ bool isSigned(BuildContext context, List<PenStroke> ink) {
   return length > .12;
 }
 
+/// Room under the signature line for a button, on a letter being signed. A signed
+/// one leaves it empty.
+double _toolsHeight(BuildContext context) =>
+    46 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.6);
+
 /// The foot of a letter: two boxes to tick and a line to sign on.
 class SignHere extends StatefulWidget {
   const SignHere({
@@ -158,7 +163,7 @@ class _SignHereState extends State<SignHere> {
           const ProblemLine('That is very short. Clear it and sign again.'),
         const SizedBox(height: 4),
         SizedBox(
-          height: 46 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.6),
+          height: _toolsHeight(context),
           child: Swap(
             value: empty,
             child: empty
@@ -213,9 +218,7 @@ class SignedFoot extends StatelessWidget {
       TickBox('I do not agree', ticked: !agreed),
       const SizedBox(height: 6),
       SignatureLine(name: name, on: on, child: signature),
-      SizedBox(
-        height: 50 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.6),
-      ),
+      SizedBox(height: 4 + _toolsHeight(context)),
     ],
   );
 }

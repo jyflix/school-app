@@ -62,7 +62,7 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
   );
   late final _riffle = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 720),
+    duration: const Duration(milliseconds: 900),
   );
 
   final _drag = ValueNotifier(Offset.zero);
@@ -77,7 +77,14 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
   /// real one does when pushed from there.
   double _lean = 1;
   bool _past = false;
-  VoidCallback? _shuffle;
+
+  /// The cards that lay on top before a shuffle, one for each hand. They part,
+  /// and come back under the new top card.
+  List<({Object tag, FlashCard card})> _parted = const [];
+  bool _partedTurned = false;
+
+  /// Halfway through, when the hands are clear of the stack.
+  bool _partedUnder = false;
 
   /// The last card let go. When it was the last of all, the stack is kept on
   /// screen for a moment while the page moves on, and must not show it twice.
@@ -100,10 +107,8 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _riffle.addListener(() {
-      if (_riffle.value >= .5 && _shuffle != null) {
-        _shuffle!();
-        _shuffle = null;
-      }
+      final under = _riffle.value >= .5;
+      if (under != _partedUnder) setState(() => _partedUnder = under);
     });
   }
 
@@ -143,13 +148,26 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
     _goHome(_firm);
   }
 
-  /// Riffles the cards and calls [swap] to change their order half way.
-  void riffle(VoidCallback swap) {
+  /// Changes the order while two hands of cards part to show the new top card,
+  /// then slide back in under it. No card changes its word in sight. [swap]
+  /// makes the new order and returns the card on top of it.
+  void riffle(FlashCard Function() swap) {
     if (_riffle.isAnimating) return;
     Haptic.tick(context);
-    if (context.calm) return swap();
-    _shuffle = swap;
-    _riffle.forward(from: 0);
+    if (context.calm) {
+      swap();
+      return;
+    }
+    final old = widget.cards;
+    _home.stop();
+    _drag.value = Offset.zero;
+    _partedTurned = widget.turned;
+    _partedUnder = false;
+    final top = swap();
+    _parted = [old.first, ...old.skip(1).where((c) => c.card != top).take(1)];
+    _riffle.forward(from: 0).whenComplete(() {
+      if (mounted) setState(() => _parted = const []);
+    });
   }
 
   void _start(DragStartDetails d) {
@@ -287,6 +305,7 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
             clipBehavior: Clip.none,
             alignment: Alignment.topCenter,
             children: [
+              if (_partedUnder) ..._hands(size),
               for (
                 var i = math.min(widget.cards.length, Pile.visible) - 1;
                 i >= 1;
@@ -296,6 +315,7 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
               if (widget.cards.firstOrNull case final top?
                   when top.tag != _gone)
                 _top(size),
+              if (!_partedUnder) ..._hands(size),
               for (final f in _flights)
                 FlyingCard(
                   f,
@@ -311,27 +331,52 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
     );
   }
 
-  Matrix4 _riffled(int i, Size size) {
-    final t = _riffle.value;
-    if (t == 0 || t == 1) return Matrix4.identity();
-    // Odd cards go one way and even ones the other, then they slot together.
-    final out = math.sin(t * math.pi);
-    final way = i.isEven ? 1.0 : -1.0;
-    return Matrix4.identity()
-      ..translateByDouble(way * out * size.width * .36, -out * i * 4, 0, 1)
-      ..rotateZ(way * out * .1);
-  }
+  /// The two hands of a shuffle, the old top card in the right one.
+  Iterable<Widget> _hands(Size size) => [
+    for (final (i, entry) in _parted.indexed.toList().reversed)
+      IgnorePointer(
+        key: ValueKey((i, 'hand')),
+        child: ExcludeSemantics(
+          child: AnimatedBuilder(
+            animation: _riffle,
+            child: CardFace(
+              entry.card,
+              widget.subjectId,
+              back: i == 0 && _partedTurned,
+            ),
+            builder: (context, child) {
+              final t = _riffle.value;
+              final way = i == 0 ? 1.0 : -1.0;
+              final out = (1 - math.cos(t * math.pi * 2)) / 2;
+              return Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..translateByDouble(
+                    way * out * size.width * 1.12,
+                    -out * 10,
+                    0,
+                    1,
+                  )
+                  ..rotateZ(way * out * .07)
+                  ..multiply(Pile.place(i + t, size)),
+                child: SizedBox.fromSize(size: size, child: child),
+              );
+            },
+          ),
+        ),
+      ),
+  ];
 
   Widget _under(int i, Size size) {
     final entry = widget.cards[i];
     return AnimatedBuilder(
       key: ValueKey((entry.tag, 'under')),
-      animation: Listenable.merge([_drag, _rise, _riffle]),
+      animation: Listenable.merge([_drag, _rise]),
       builder: (context, _) {
         final depth = i + _settling - _lift(_drag.value.dx);
         return Transform(
           alignment: Alignment.center,
-          transform: _riffled(i, size)..multiply(Pile.place(depth, size)),
+          transform: Pile.place(depth, size),
           child: SizedBox.fromSize(
             size: size,
             child: Opacity(
@@ -353,7 +398,7 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
     final entry = widget.cards.first;
     return AnimatedBuilder(
       key: ValueKey((entry.tag, 'top')),
-      animation: Listenable.merge([_drag, _rise, _riffle]),
+      animation: Listenable.merge([_drag, _rise]),
       child: Flip(
         key: ValueKey(entry.tag),
         flipped: widget.turned,
@@ -364,7 +409,7 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
         final depth = _settling;
         return Transform(
           alignment: Alignment.center,
-          transform: _riffled(0, size)..multiply(Pile.place(depth, size)),
+          transform: Pile.place(depth, size),
           child: HeldCard(
             offset: _drag.value,
             lean: _lean,

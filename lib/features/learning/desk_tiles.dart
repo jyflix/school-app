@@ -49,10 +49,7 @@ class _Sunset extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final today = context.select((SchoolClock c) => c.today);
-    final done = context.watch<LearningStore>().focusMinutes(
-      me.id,
-      since: today,
-    );
+    final done = context.watch<LearningStore>().focusMinutes(me.id, on: today);
     final words = MediaQuery.textScalerOf(context).scale(48);
     return Pressable(
       onTap: () => context.open(Feature.focus),

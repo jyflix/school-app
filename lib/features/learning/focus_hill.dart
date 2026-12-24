@@ -8,6 +8,9 @@ import 'on_hill.dart';
 /// Where a focus session has got to.
 enum FocusStage { choosing, running, paused, done }
 
+/// A session that was kept, and when the studying stopped.
+typedef SavedSession = ({int minutes, DateTime at});
+
 /// What someone chose after asking to stop early.
 enum StopAnswer { keep, drop, carryOn }
 
@@ -16,9 +19,7 @@ Future<StopAnswer?> askToKeep(BuildContext context, int minutes) =>
     showSheet<StopAnswer>(
       context,
       title: 'Stop here?',
-      message:
-          'You have done ${Fmt.minutes(minutes)}. It can count towards '
-          'today.',
+      message: 'You have done ${Fmt.minutes(minutes)}. Do you want to keep it?',
       builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -71,8 +72,8 @@ class FocusHill extends StatelessWidget {
   final ValueNotifier<int> secondsLeft;
   final DateTime Function() endsAt;
 
-  /// Minutes kept from the session that just ended.
-  final int saved;
+  /// Set once a session is done.
+  final SavedSession? saved;
   final ValueChanged<int> onMinutes;
   final ValueChanged<String?> onSubject;
   final VoidCallback onStart;
@@ -102,14 +103,15 @@ class FocusHill extends StatelessWidget {
           child: AnimatedSwitcher(
             duration: context.motion(Motion.slow),
             layoutBuilder: _fromTheTop,
-            child: stage == FocusStage.done
-                ? _Done(
-                    key: const ValueKey('done'),
-                    saved: saved,
-                    subjectId: subjectId,
-                    onAgain: onAgain,
-                  )
-                : _clock(context),
+            child: switch (saved) {
+              final saved? when stage == FocusStage.done => _Done(
+                key: const ValueKey('done'),
+                saved: saved,
+                subjectId: subjectId,
+                onAgain: onAgain,
+              ),
+              _ => _clock(context),
+            },
           ),
         ),
       ),
@@ -291,7 +293,7 @@ class _BigTime extends StatelessWidget {
   }
 }
 
-/// After sunset: what this session added to today.
+/// After sunset: what this session added to its day.
 class _Done extends StatelessWidget {
   const _Done({
     super.key,
@@ -300,7 +302,7 @@ class _Done extends StatelessWidget {
     required this.onAgain,
   });
 
-  final int saved;
+  final SavedSession saved;
   final String? subjectId;
   final VoidCallback onAgain;
 
@@ -308,11 +310,10 @@ class _Done extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.type;
     final me = context.watch<SessionStore>().focusStudent;
-    final today = context.select((SchoolClock c) => c.today);
-    final total = context.watch<LearningStore>().focusMinutes(
-      me.id,
-      since: today,
-    );
+    final (:minutes, :at) = saved;
+    // Not always today: the time may have run out while the app was closed.
+    final day = context.fmt.dayInline(at);
+    final total = context.watch<LearningStore>().focusMinutes(me.id, on: at);
     final subject = subjectId;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: PageFrame.margin(context)),
@@ -321,8 +322,8 @@ class _Done extends StatelessWidget {
         children: [
           Text(
             subject == null
-                ? '${Fmt.minutes(saved)} done'
-                : '${Fmt.minutes(saved)} of '
+                ? '${Fmt.minutes(minutes)} done'
+                : '${Fmt.minutes(minutes)} of '
                       '${DirectoryStore.subject(subject).name} done',
             textAlign: TextAlign.center,
             style: type.title.copyWith(color: Colors.white),
@@ -331,14 +332,14 @@ class _Done extends StatelessWidget {
           Center(
             child: CountUp(
               total,
-              from: total - saved,
+              from: total - minutes,
               duration: const Duration(milliseconds: 1600),
               style: type.figure.copyWith(fontSize: 88, color: Colors.white),
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            total == 1 ? 'minute today' : 'minutes today',
+            total == 1 ? 'minute $day' : 'minutes $day',
             textAlign: TextAlign.center,
             style: type.row.copyWith(color: Colors.white),
           ),

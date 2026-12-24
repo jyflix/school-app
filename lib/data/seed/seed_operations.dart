@@ -1899,7 +1899,7 @@ List<AppAlert> demoAlerts(DateTime now) {
       -1,
       13,
       20,
-      '+3 for Maya',
+      '+3 for you',
       'Great question, from Mr Okafor.',
       'achievements:${Cast.maya}',
     ),

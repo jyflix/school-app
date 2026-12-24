@@ -40,6 +40,15 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
       if (s.isCompleted) _showAnswer();
     });
 
+  /// Something else is under the finger after every step, so the second half of
+  /// a double tap must not count. This takes time a person needs, so it runs in
+  /// full with animations off.
+  late final _pause = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 400),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
   final _scroll = ScrollController();
 
   /// Where the right option of each question is. One each, because the last
@@ -73,6 +82,7 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
   void dispose() {
     _time.dispose();
     _verdict.dispose();
+    _pause.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -80,6 +90,7 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
   void _lock(int choice) {
     if (_choice != null) return;
     _time.stop();
+    _pause.forward(from: 0);
     setState(() {
       _choice = choice;
       _answers.add(choice);
@@ -102,6 +113,7 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
   }
 
   void _next() {
+    _pause.forward(from: 0);
     if (_isLast) return _finish();
     _verdict.value = 0;
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -123,6 +135,7 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
   }
 
   void _again() {
+    _pause.forward(from: 0);
     _verdict.value = 0;
     setState(() {
       _round++;
@@ -161,17 +174,22 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _leave();
       },
-      child: AnimatedSwitcher(
-        duration: context.motion(Motion.base),
-        child: done == null
-            ? KeyedSubtree(key: ValueKey(_round), child: _run(context))
-            : QuizResult(
-                _quiz,
-                List.of(_answers),
-                before: done.before,
-                practice: widget.practice,
-                onAgain: _again,
-              ),
+      child: AnimatedBuilder(
+        animation: _pause,
+        builder: (context, child) =>
+            IgnorePointer(ignoring: _pause.isAnimating, child: child),
+        child: AnimatedSwitcher(
+          duration: context.motion(Motion.base),
+          child: done == null
+              ? KeyedSubtree(key: ValueKey(_round), child: _run(context))
+              : QuizResult(
+                  _quiz,
+                  List.of(_answers),
+                  before: done.before,
+                  practice: widget.practice,
+                  onAgain: _again,
+                ),
+        ),
       ),
     );
   }

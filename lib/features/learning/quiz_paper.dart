@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/nav.dart';
+import '../../app/subject_tile.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'study_mark.dart';
 
 /// About how long a quiz takes, for planning rather than for timing.
 String quizLength(Quiz quiz) =>
@@ -34,8 +34,7 @@ class QuizPaper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    final look = SubjectLook.of(quiz.subjectId);
-    final band = onSubject(look.color);
+    final band = tileLook(quiz.subjectId);
     return Panel(
       outlined: true,
       padding: EdgeInsets.zero,
@@ -44,22 +43,30 @@ class QuizPaper extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ColoredBox(
-            color: look.color,
+            color: band.fill,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               child: Row(
                 children: [
-                  Icon(look.icon, size: 20, color: band, fill: 1),
+                  Icon(
+                    SubjectLook.of(quiz.subjectId).icon,
+                    size: 20,
+                    color: band.ink,
+                    fill: 1,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       DirectoryStore.subject(quiz.subjectId).name,
-                      style: type.label.copyWith(color: band, fontSize: 15),
+                      style: type.label.copyWith(color: band.ink, fontSize: 15),
                     ),
                   ),
                   Text(
                     quizLength(quiz),
-                    style: type.number.copyWith(color: band, fontSize: 15.5),
+                    style: type.number.copyWith(
+                      color: band.ink,
+                      fontSize: 15.5,
+                    ),
                   ),
                 ],
               ),

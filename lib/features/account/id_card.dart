@@ -18,7 +18,10 @@ class IdCardPage extends StatefulWidget {
 class _IdCardPageState extends State<IdCardPage>
     with SingleTickerProviderStateMixin {
   bool _back = false;
-  Offset _tilt = Offset.zero;
+
+  /// How far it leans, in radians. On its own, so that only the card is drawn
+  /// again as it moves.
+  final _tilt = ValueNotifier(Offset.zero);
   Offset _from = Offset.zero;
 
   late final AnimationController _settle = AnimationController(
@@ -26,21 +29,29 @@ class _IdCardPageState extends State<IdCardPage>
     duration: const Duration(milliseconds: 700),
   )..addListener(_ease);
 
-  void _ease() => setState(
-    () => _tilt = _from * (1 - Curves.elasticOut.transform(_settle.value)),
-  );
+  void _ease() =>
+      _tilt.value = _from * (1 - Curves.elasticOut.transform(_settle.value));
 
   @override
   void dispose() {
     _settle.dispose();
+    _tilt.dispose();
     super.dispose();
   }
 
   void _drop() {
-    if (context.calm) return setState(() => _tilt = Offset.zero);
-    _from = _tilt;
+    if (context.calm) {
+      _tilt.value = Offset.zero;
+      return;
+    }
+    _from = _tilt.value;
     _settle.forward(from: 0);
   }
+
+  void _lean(DragUpdateDetails d) => _tilt.value = Offset(
+    (_tilt.value.dx + d.delta.dx / 260).clamp(-.42, .42),
+    (_tilt.value.dy + d.delta.dy / 260).clamp(-.42, .42),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -62,20 +73,13 @@ class _IdCardPageState extends State<IdCardPage>
                   setState(() => _back = !_back);
                 },
                 onPanStart: (_) => _settle.stop(),
-                onPanUpdate: (d) => setState(
-                  () => _tilt = Offset(
-                    (_tilt.dx + d.delta.dx / 260).clamp(-.42, .42),
-                    (_tilt.dy + d.delta.dy / 260).clamp(-.42, .42),
-                  ),
-                ),
+                onPanUpdate: _lean,
                 onPanEnd: (_) => _drop(),
                 onPanCancel: _drop,
-                child: Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, .0013)
-                    ..rotateX(-_tilt.dy)
-                    ..rotateY(_tilt.dx),
+                child: ValueListenableBuilder(
+                  valueListenable: _tilt,
+                  builder: (context, tilt, card) =>
+                      Turn(x: -tilt.dy, y: tilt.dx, child: card),
                   child: Reveal(
                     from: const Offset(0, 60),
                     duration: Motion.scene,
@@ -109,7 +113,7 @@ class _Face extends StatelessWidget {
   const _Face(this.person, {required this.tilt});
 
   final Person person;
-  final Offset tilt;
+  final ValueNotifier<Offset> tilt;
 
   @override
   Widget build(BuildContext context) {
@@ -124,39 +128,43 @@ class _Face extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             final w = box.maxWidth, h = box.maxHeight;
-            // The sun shifts as the card tilts, as if printed on foil.
-            final t = (.5 + tilt.dx * .9).clamp(.02, .98);
             return MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.15,
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: CustomPaint(
-                      painter: SkyPainter(
-                        t: t,
-                        arc: SunArc(
-                          width: w,
-                          top: h * .13,
-                          horizon: h * .4,
-                          inset: 40,
-                        ),
-                        hill: p.hill,
-                        hillShade: p.hillShade,
-                        dark: p.isDark,
-                        sunRadius: 19,
-                        showClouds: false,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 20,
-                    right: 20,
-                    top: 18,
-                    child: Text(
-                      school.name,
-                      style: type.heading.copyWith(
-                        color: SkyColors.at(t, dark: p.isDark).ink,
-                      ),
+                    child: ValueListenableBuilder(
+                      valueListenable: tilt,
+                      builder: (context, tilt, _) {
+                        // The sun shifts as the card tilts, as if printed on
+                        // foil.
+                        final t = (.5 + tilt.dx * .9).clamp(.02, .98);
+                        return CustomPaint(
+                          painter: SkyPainter(
+                            t: t,
+                            arc: SunArc(
+                              width: w,
+                              top: h * .13,
+                              horizon: h * .4,
+                              inset: 40,
+                            ),
+                            hill: p.hill,
+                            hillShade: p.hillShade,
+                            dark: p.isDark,
+                            sunRadius: 19,
+                            showClouds: false,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                            child: Text(
+                              school.name,
+                              style: type.heading.copyWith(
+                                color: SkyColors.at(t, dark: p.isDark).ink,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                   Positioned(

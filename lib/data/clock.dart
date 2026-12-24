@@ -36,6 +36,10 @@ class SchoolClock extends ChangeNotifier {
   DateTime get today => dayOf(now);
   int get minuteOfDay => now.hour * 60 + now.minute;
 
+  /// The time on the phone. [now] can stand still or jump while the app is out
+  /// of sight, so measure how long something takes with this.
+  DateTime get phoneTime => _source();
+
   bool get useRealTime => _realTime;
   set useRealTime(bool value) {
     if (value == _realTime) return;

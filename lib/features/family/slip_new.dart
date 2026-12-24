@@ -5,6 +5,7 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'family_bits.dart';
+import 'keep_writing.dart';
 import 'slip_letter.dart';
 import 'slip_replies.dart';
 
@@ -90,112 +91,119 @@ class _NewSlipState extends State<NewSlip> {
     final parents = {for (final s in students) ...s.guardianIds}.length;
     final all = _classes.length == mine.length;
 
-    return PageFrame(
-      title: 'New slip',
-      bottom: AppButton(
-        parents == 0 ? 'Send' : 'Send to ${Fmt.count(parents, 'parent')}',
-        wide: true,
-        icon: Symbols.send_rounded,
-        onPressed: _send,
-      ),
-      children: [
-        const SizedBox(height: 4),
-        AppField(
-          controller: _title,
-          label: 'What it is about',
-          hint: 'Trip to the science museum',
-          error: _tried && _title.text.trim().isEmpty
-              ? 'Give it a title, so parents know what they are signing.'
-              : null,
-          onChanged: (_) => setState(() {}),
+    final begun = _title.text.trim().isNotEmpty || _text.text.trim().isNotEmpty;
+
+    return KeepWriting(
+      begun: begun,
+      child: PageFrame(
+        title: 'New slip',
+        bottom: AppButton(
+          parents == 0 ? 'Send' : 'Send to ${Fmt.count(parents, 'parent')}',
+          wide: true,
+          icon: Symbols.send_rounded,
+          onPressed: _send,
         ),
-        const SizedBox(height: 18),
-        AppField(
-          controller: _text,
-          label: 'What parents should know',
-          hint: 'What will happen, when, where, and what to bring',
-          lines: 5,
-          error: _tried && _text.text.trim().isEmpty
-              ? 'Write what they are agreeing to.'
-              : null,
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 18),
-        Shake(
-          trigger: _classes.isEmpty ? _refused : 0,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Labelled(
-                'Which classes',
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (mine.length > 3)
-                      ChoicePill(
-                        all ? 'Clear all' : 'Every class',
-                        selected: false,
-                        icon: all
-                            ? Symbols.remove_done_rounded
-                            : Symbols.done_all_rounded,
-                        onTap: () => setState(
-                          () => _classes = all ? <String>{} : {...mine},
-                        ),
-                      ),
-                    for (final c in mine)
-                      ChoicePill(
-                        c,
-                        selected: _classes.contains(c),
-                        icon: _classes.contains(c)
-                            ? Symbols.check_rounded
-                            : null,
-                        onTap: () => setState(
-                          () => _classes = _classes.contains(c)
-                              ? ({..._classes}..remove(c))
-                              : {..._classes, c},
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              ProblemLine(
-                _tried && _classes.isEmpty
-                    ? 'Choose at least one class.'
-                    : null,
-              ),
-            ],
+        children: [
+          const SizedBox(height: 4),
+          AppField(
+            controller: _title,
+            label: 'What it is about',
+            hint: 'Trip to the science museum',
+            error: _tried && _title.text.trim().isEmpty
+                ? 'Give it a title, so parents know what they are signing.'
+                : null,
+            onChanged: (_) => setState(() {}),
           ),
-        ),
-        const SizedBox(height: 18),
-        DateField(
-          label: 'Answer by',
-          value: _due,
-          first: addDays(today, 1),
-          last: addDays(today, 180),
-          schoolDaysOnly: true,
-          error: _tried && _due == null ? 'Pick the last day to answer.' : null,
-          onChanged: (d) => setState(() => _due = d),
-        ),
-        Unfold(
-          open: _title.text.trim().isNotEmpty || _text.text.trim().isNotEmpty,
-          child: Section(
-            title: 'What parents will see',
-            child: SlipLetter(
-              ConsentForm(
-                id: 'preview',
-                title: _title.text.trim().isEmpty
-                    ? 'No title yet'
-                    : _title.text.trim(),
-                details: _text.text.trim(),
-                classIds: _classes.toList(),
-                dueOn: _due ?? today,
-                createdBy: me.id,
+          const SizedBox(height: 18),
+          AppField(
+            controller: _text,
+            label: 'What parents should know',
+            hint: 'What will happen, when, where, and what to bring',
+            lines: 5,
+            error: _tried && _text.text.trim().isEmpty
+                ? 'Write what they are agreeing to.'
+                : null,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 18),
+          Shake(
+            trigger: _classes.isEmpty ? _refused : 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Labelled(
+                  'Which classes',
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (mine.length > 3)
+                        ChoicePill(
+                          all ? 'Clear all' : 'Every class',
+                          selected: false,
+                          icon: all
+                              ? Symbols.remove_done_rounded
+                              : Symbols.done_all_rounded,
+                          onTap: () => setState(
+                            () => _classes = all ? <String>{} : {...mine},
+                          ),
+                        ),
+                      for (final c in mine)
+                        ChoicePill(
+                          c,
+                          selected: _classes.contains(c),
+                          icon: _classes.contains(c)
+                              ? Symbols.check_rounded
+                              : null,
+                          onTap: () => setState(
+                            () => _classes = _classes.contains(c)
+                                ? ({..._classes}..remove(c))
+                                : {..._classes, c},
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                ProblemLine(
+                  _tried && _classes.isEmpty
+                      ? 'Choose at least one class.'
+                      : null,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          DateField(
+            label: 'Answer by',
+            value: _due,
+            first: addDays(today, 1),
+            last: addDays(today, 180),
+            schoolDaysOnly: true,
+            error: _tried && _due == null
+                ? 'Pick the last day to answer.'
+                : null,
+            onChanged: (d) => setState(() => _due = d),
+          ),
+          Unfold(
+            open: begun,
+            child: Section(
+              title: 'What parents will see',
+              child: SlipLetter(
+                ConsentForm(
+                  id: 'preview',
+                  title: _title.text.trim().isEmpty
+                      ? 'No title yet'
+                      : _title.text.trim(),
+                  details: _text.text.trim(),
+                  classIds: _classes.toList(),
+                  dueOn: _due ?? today,
+                  createdBy: me.id,
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

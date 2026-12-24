@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
@@ -123,19 +124,66 @@ class Flip extends StatelessWidget {
     builder: (context, t, _) {
       final showBack = t > .5;
       final angle = (showBack ? t - 1 : t) * math.pi;
-      // Lifts towards the viewer mid-turn.
-      final lift = 1 + math.sin(t * math.pi) * .04;
-      final turn = Matrix4.identity()
-        ..setEntry(3, 2, .0011)
-        ..scaleByDouble(lift, lift, lift, 1);
-      axis == Axis.horizontal ? turn.rotateY(angle) : turn.rotateX(angle);
-      return Transform(
-        alignment: Alignment.center,
-        transform: turn,
+      final across = axis == Axis.horizontal;
+      return Turn(
+        x: across ? 0 : angle,
+        y: across ? angle : 0,
         child: showBack ? back : front,
       );
     },
   );
+}
+
+/// Turns something flat about its middle in 3D, by [x] radians like a flap and
+/// [y] radians like a page.
+///
+/// Its nearest corner stays level with the page and the rest falls away behind,
+/// so it never grows out of the space it has.
+class Turn extends SingleChildRenderObjectWidget {
+  const Turn({super.key, this.x = 0, this.y = 0, super.child});
+
+  final double x;
+  final double y;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTurn(x, y);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderTurn).turn(x, y);
+}
+
+class _RenderTurn extends RenderTransform {
+  _RenderTurn(this._x, this._y)
+    : super(transform: Matrix4.identity(), alignment: Alignment.center);
+
+  double _x;
+  double _y;
+
+  void turn(double x, double y) {
+    if (x == _x && y == _y) return;
+    _x = x;
+    _y = y;
+    if (hasSize) _place();
+  }
+
+  /// How far back it has to stand depends on how big it is.
+  @override
+  void performLayout() {
+    super.performLayout();
+    _place();
+  }
+
+  void _place() {
+    final nearest =
+        size.height / 2 * math.sin(_x).abs() +
+        size.width / 2 * (math.sin(_y) * math.cos(_x)).abs();
+    transform = Matrix4.identity()
+      ..setEntry(3, 2, .0012)
+      ..translateByDouble(0, 0, nearest, 1)
+      ..rotateX(_x)
+      ..rotateY(_y);
+  }
 }
 
 /// Shakes sideways each time [trigger] changes. Used when something is refused.

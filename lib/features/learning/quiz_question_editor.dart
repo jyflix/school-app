@@ -179,6 +179,7 @@ class QuestionEditor extends StatelessWidget {
             label: 'Question $number',
             hint: 'What gas do leaves take in?',
             controller: draft.prompt,
+            focusNode: draft.promptFocus,
             lines: 2,
             error: checked ? problems.prompt : null,
             onChanged: (_) => onChanged(),
@@ -203,6 +204,7 @@ class QuestionEditor extends StatelessWidget {
                 onChanged: onChanged,
                 onRemove: draft.options.length > QuestionDraft.fewest
                     ? () {
+                        FocusScope.of(context).unfocus();
                         draft.removeOption(i);
                         onChanged();
                       }

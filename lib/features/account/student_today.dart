@@ -149,7 +149,7 @@ class _Weather extends StatelessWidget {
   }
 }
 
-/// Lunch, clubs and the bus home.
+/// Lunch, clubs and the way home, for as long as they are still to come.
 class _Later extends StatelessWidget {
   const _Later(this.me);
 
@@ -158,69 +158,102 @@ class _Later extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fmt = context.fmt;
-    final today = context.select((SchoolClock c) => c.today);
+    final (today, minute) = context.select(
+      (SchoolClock c) => (c.today, c.minuteOfDay),
+    );
     final canteen = context.watch<CanteenStore>();
     final community = context.watch<CommunityStore>();
-    final transport = context.watch<TransportStore>();
-    // Who is on the bus depends on these too.
-    context
-      ..watch<AttendanceStore>()
-      ..watch<FrontDeskStore>();
+    final pass = context
+        .watch<FrontDeskStore>()
+        .passes(studentId: me.id)
+        .where(
+          (p) => p.state != PassState.cancelled && sameDay(p.pickupAt, today),
+        )
+        .firstOrNull;
+    if (!isSchoolDay(today) || pass?.state == PassState.used) {
+      return const SizedBox.shrink();
+    }
+    final lunch = TimetableStore.bells.firstWhere(
+      (b) => b.kind == PeriodKind.lunch,
+    );
     final order = canteen.orderFor(me.id, today);
+    final dishes = canteen.menuOn(today).length;
     final clubs = community
         .clubsOf(me.id)
-        .where((c) => c.weekday == today.weekday);
-    final route = transport.routeOfStudent(me.id);
-    final stop = route?.stop(me.stopId);
-    final trip = route == null
-        ? null
-        : transport.trip(route.id, TripRun.afternoon);
+        .where((c) => c.weekday == today.weekday && minute < c.time);
+    final rows = [
+      if (order != null && minute < lunch.end)
+        RowTile(
+          leading: IconMark(Feature.canteen.icon, quiet: true),
+          title: Fmt.list([
+            for (final id in order.dishIds) canteen.dish(id).name,
+          ]),
+          subtitle: 'Lunch at ${fmt.minute(lunch.start)}',
+          trailing: canteen.clashes(order).isEmpty
+              ? null
+              : const Tag(
+                  'Allergy',
+                  icon: Symbols.warning_rounded,
+                  tone: Tone.bad,
+                ),
+          onTap: () => context.open(Feature.canteen),
+        )
+      else if (order == null && minute < lunch.start && dishes > 0)
+        RowTile(
+          leading: IconMark(Feature.canteen.icon, quiet: true),
+          title: 'Order lunch',
+          subtitle: '${Fmt.count(dishes, 'thing')} on the menu',
+          onTap: () => context.open(Feature.canteen),
+        ),
+      for (final c in clubs)
+        RowTile(
+          leading: IconMark(Feature.clubs.icon, quiet: true),
+          title: c.name,
+          subtitle: '${fmt.minute(c.time)}, ${c.place}',
+          onTap: () => context.open(Feature.clubs, arg: c.id),
+        ),
+      if (pass != null && minute < TimetableStore.dayEnd)
+        RowTile(
+          leading: IconMark(Feature.gatePass.icon, quiet: true),
+          title: '${pass.pickupBy} is collecting you',
+          subtitle: 'At ${fmt.time(pass.pickupAt)}',
+        )
+      else
+        ?_busHome(context),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
     return Section(
       title: 'Later today',
-      child: Rows(
-        indent: 58,
-        children: [
-          RowTile(
-            leading: IconMark(Feature.canteen.icon, quiet: true),
-            title: order == null
-                ? 'Order lunch'
-                : Fmt.list([
-                    for (final id in order.dishIds) canteen.dish(id).name,
-                  ]),
-            subtitle: order == null
-                ? '${canteen.menuOn(today).length} things on the menu'
-                : 'Ordered for 11:40',
-            trailing: order != null && canteen.clashes(order).isNotEmpty
-                ? const Tag(
-                    'Allergy',
-                    icon: Symbols.warning_rounded,
-                    tone: Tone.bad,
-                  )
-                : null,
-            onTap: () => context.open(Feature.canteen),
-          ),
-          for (final c in clubs)
-            RowTile(
-              leading: IconMark(Feature.clubs.icon, quiet: true),
-              title: c.name,
-              subtitle: '${fmt.minute(c.time)}, ${c.place}',
-              onTap: () => context.open(Feature.clubs, arg: c.id),
-            ),
-          if (route != null && stop != null)
-            RowTile(
-              leading: IconMark(Feature.bus.icon, quiet: true),
-              title: '${route.name} bus',
-              subtitle:
-                  transport.whyAway(trip!, me) ??
-                  'At ${stop.name} by ${fmt.minute(transport.timeAt(trip, stop))}'
-                      '${trip.delayMinutes > 0 ? ', running ${trip.delayMinutes} min late' : ''}',
-              trailing: trip.state == TripState.running
-                  ? const Tag('On the way', tone: Tone.live)
-                  : null,
-              onTap: () => context.open(Feature.bus),
-            ),
-        ],
-      ),
+      child: Rows(indent: 58, children: rows),
+    );
+  }
+
+  /// Null for someone who does not take it today, and once it has been past
+  /// their stop.
+  Widget? _busHome(BuildContext context) {
+    final transport = context.watch<TransportStore>();
+    // Whether they take it depends on the register too.
+    context.watch<AttendanceStore>();
+    final route = transport.routeOfStudent(me.id);
+    final stop = route?.stop(me.stopId);
+    if (route == null || stop == null) return null;
+    final trip = transport.trip(route.id, TripRun.afternoon);
+    if (trip.dropped.contains(me.id) ||
+        transport.whyAway(trip, me) != null ||
+        transport.minutesTo(trip, stop.id) == null) {
+      return null;
+    }
+    return RowTile(
+      leading: IconMark(Feature.bus.icon, quiet: true),
+      title: '${route.name} bus',
+      subtitle:
+          'At ${stop.name} by '
+          '${context.fmt.minute(transport.timeAt(trip, stop))}'
+          '${trip.delayMinutes > 0 ? ', ${trip.delayMinutes} min late' : ''}',
+      trailing: trip.state == TripState.running
+          ? const Tag('On the way', tone: Tone.live)
+          : null,
+      onTap: () => context.open(Feature.bus),
     );
   }
 }
