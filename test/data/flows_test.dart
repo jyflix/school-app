@@ -231,11 +231,13 @@ void main() {
     });
 
     test('renewing has a limit, and is refused when someone is waiting', () {
+      final (s, wait) = tickingSchool();
       final candle = s.library
           .loansOf(Cast.maya)
           .firstWhere((l) => l.isOut && l.bookId == 'bk-candle');
       for (var i = 0; i < LibraryStore.maxRenewals; i++) {
         expect(s.library.renew(candle.id), isNull);
+        wait(const Duration(days: 1));
       }
       expect(s.library.renew(candle.id), isNotNull);
       final hound = s.library.openLoans.firstWhere(
@@ -404,11 +406,11 @@ void main() {
     );
 
     final full = s.community.clubs.firstWhere((c) => c.isFull);
-    expect(s.community.toggleClub(full.id, Cast.maya), isFalse);
+    expect(s.community.toggleClub(full.id, Cast.maya, by: Cast.maya), isFalse);
     final open = s.community.clubs.firstWhere(
       (c) => !c.isFull && !c.memberIds.contains(Cast.maya),
     );
-    expect(s.community.toggleClub(open.id, Cast.maya), isTrue);
+    expect(s.community.toggleClub(open.id, Cast.maya, by: Cast.maya), isTrue);
 
     final house = s.directory.student(Cast.maya).house;
     final points = s.recognition.pointsOf(Cast.maya);

@@ -31,6 +31,13 @@ class _ReturnsPageState extends State<ReturnsPage> {
   final _justBack = <String, Loan>{};
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A moment ago ends when the desk is left.
+    if (!TickerMode.valuesOf(context).enabled) _justBack.clear();
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
@@ -62,7 +69,10 @@ class _ReturnsPageState extends State<ReturnsPage> {
     final out = library.openLoans;
     final q = _search.text.trim().toLowerCase();
     final shown = [
-      for (final l in [...out, ..._justBack.values])
+      for (final l in [
+        ...out,
+        ..._justBack.values.where(library.canUndoReturn),
+      ])
         if (q.isEmpty ||
             library.book(l.bookId).title.toLowerCase().contains(q) ||
             library.book(l.bookId).author.toLowerCase().contains(q) ||

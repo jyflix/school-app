@@ -20,9 +20,7 @@ class _NewEventPageState extends State<NewEventPage> {
   final _place = TextEditingController();
   final _about = TextEditingController();
   late final Person _me = context.read<SessionStore>().me;
-  late final List<SchoolClass> _classes = classesFor(context, _me);
-  late final bool _wide = _me.role != Role.teacher;
-  late Audience _audience = AudienceField.initial(_classes, wide: _wide);
+  late Audience? _audience = AudienceField.initial(context, _me);
   late DateTime _date = _firstDate();
   EventKind _kind = EventKind.academic;
   int _from = 15 * 60;
@@ -59,15 +57,15 @@ class _NewEventPageState extends State<NewEventPage> {
 
   void _save() {
     setState(() => _tried = true);
-    final audienceProblem = AudienceField.problem(_audience, wide: _wide);
+    final audience = _audience;
     if (_titleError != null ||
         _placeError != null ||
         _timesWrong ||
         _started ||
-        audienceProblem != null) {
+        audience == null) {
       setState(() => _refused++);
       Haptic.warn(context);
-      if (audienceProblem != null) Toast.problem(context, audienceProblem);
+      if (audience == null) Toast.problem(context, AudienceField.missing);
       return;
     }
     context.read<CommunityStore>().createEvent(
@@ -80,9 +78,9 @@ class _NewEventPageState extends State<NewEventPage> {
       createdBy: _me.id,
       allDay: _allDay,
       asksReply: _asks && _kind != EventKind.holiday,
-      audience: _audience,
+      audience: audience,
     );
-    final reach = context.read<DirectoryStore>().reach(_audience).length;
+    final reach = context.read<DirectoryStore>().reach(audience).length;
     Haptic.success(context);
     Toast.show(
       context,
@@ -199,10 +197,9 @@ class _NewEventPageState extends State<NewEventPage> {
               maxLength: 600,
             ),
             AudienceField(
+              me: _me,
               value: _audience,
               onChanged: (a) => setState(() => _audience = a),
-              classes: _classes,
-              wholeSchool: _wide,
             ),
             Unfold(
               open: _kind != EventKind.holiday,

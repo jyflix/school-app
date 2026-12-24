@@ -48,3 +48,11 @@ String cardNumber(String personId) {
 /// First names for students, and what everyone calls them for grown-ups.
 String shortName(Person person) =>
     person is Student ? person.firstName : person.displayName;
+
+/// `One is being kept for someone else.`, for the copies behind the desk.
+String keptWords(int kept, {required Book of}) =>
+    '${of.copies == 1
+        ? 'It is'
+        : kept == 1
+        ? 'One is'
+        : '$kept are'} being kept for someone else.';

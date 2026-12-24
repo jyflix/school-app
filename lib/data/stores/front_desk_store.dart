@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 import 'attendance_store.dart';
 import 'directory_store.dart';
@@ -34,6 +36,21 @@ class FrontDeskStore extends SchoolStore {
   List<Ticket> _tickets;
 
   String get _desk => directory.firstWithRole(Role.frontDesk).id;
+
+  /// Whoever answers requests: the principal and the front desk.
+  Set<String> get _office => {directory.firstWithRole(Role.admin).id, _desk};
+
+  /// `11:30`. In school hours it is clear which half of the day that is.
+  static String _clock(DateTime t) =>
+      '${(t.hour + 11) % 12 + 1}:${t.minute.toString().padLeft(2, '0')}';
+
+  /// `today`, `tomorrow`, `on Thursday`, `on 2 April`.
+  String _day(DateTime t) => switch (daysBetween(now, t)) {
+    0 => 'today',
+    1 => 'tomorrow',
+    > 1 && < 7 => 'on ${DateFormat('EEEE').format(t)}',
+    _ => 'on ${DateFormat('d MMMM').format(t)}',
+  };
 
   // Visitors -----------------------------------------------------------------
 
@@ -144,23 +161,56 @@ class FrontDeskStore extends SchoolStore {
       reason: reason,
     );
     commit(() => _passes = [p, ..._passes]);
-    inbox.notify(
-      [_desk, directory.homeroomTeacherOf(studentId).id],
-      kind: AlertKind.visitor,
-      title: 'Early pickup for ${directory.nameOf(studentId)}',
-      body: '$pickupBy ($relation) is collecting. $reason',
-      link: 'passes:${p.id}',
-    );
+    final day = _day(pickupAt), time = _clock(pickupAt);
+    inbox
+      ..notify(
+        [_desk, directory.homeroomTeacherOf(studentId).id],
+        kind: AlertKind.visitor,
+        title: 'Early pickup for ${directory.nameOf(studentId)}',
+        body: '$pickupBy ($relation) is collecting $day at $time. $reason',
+        link: 'passes:${p.id}',
+        about: p.id,
+      )
+      ..notify(
+        [studentId],
+        kind: AlertKind.visitor,
+        title: 'You are leaving early $day',
+        body: '$pickupBy ($relation) is collecting you at $time. $reason',
+        link: 'gatePass:${p.id}',
+        about: p.id,
+      );
     return p;
   }
 
-  void cancelPass(String passId) => commit(
-    () => _passes = replaceWhere(
-      _passes,
-      (p) => p.id == passId && p.state == PassState.active,
-      (p) => p.copyWith(state: PassState.cancelled),
-    ),
-  );
+  /// Calls a pickup off. Its news is taken back, and whoever had already read
+  /// it hears that it is off.
+  void cancelPass(String passId) {
+    final p = pass(passId);
+    if (p == null || p.state != PassState.active) return;
+    commit(
+      () => _passes = replaceWhere(
+        _passes,
+        (p) => p.id == passId,
+        (p) => p.copyWith(state: PassState.cancelled),
+      ),
+    );
+    final day = _day(p.pickupAt);
+    for (final id in inbox.withdraw(passId)) {
+      final own = id == p.studentId;
+      inbox.notify(
+        [id],
+        kind: AlertKind.visitor,
+        title: own
+            ? 'You are not leaving early $day'
+            : 'Pickup cancelled for ${directory.nameOf(p.studentId)}',
+        body: own
+            ? '${directory.nameOf(p.createdBy)} cancelled the pickup at '
+                  '${_clock(p.pickupAt)}.'
+            : 'Nobody is collecting $day at ${_clock(p.pickupAt)} any more.',
+        link: own ? 'gatePass:$passId' : 'passes:$passId',
+      );
+    }
+  }
 
   /// Finds today's active pass for a six-digit code.
   GatePass? verify(String code) => _passes
@@ -182,6 +232,7 @@ class FrontDeskStore extends SchoolStore {
         (p) => p.copyWith(state: PassState.used, usedAt: now),
       ),
     );
+    inbox.withdraw(passId);
     final student = directory.student(p.studentId);
     inbox.notify(
       student.guardianIds,
@@ -241,13 +292,36 @@ class FrontDeskStore extends SchoolStore {
     );
   }
 
-  void updateOutcome(String visitId, CareOutcome outcome) => commit(
-    () => _visits = replaceWhere(
-      _visits,
-      (v) => v.id == visitId,
-      (v) => v.copyWith(outcome: outcome),
-    ),
-  );
+  /// Notes what became of a visit. On the day itself the family hears about it.
+  void updateOutcome(String visitId, CareOutcome outcome) {
+    final v = _visits.where((v) => v.id == visitId).firstOrNull;
+    if (v == null || v.outcome == outcome) return;
+    commit(
+      () => _visits = replaceWhere(
+        _visits,
+        (v) => v.id == visitId,
+        (v) => v.copyWith(outcome: outcome),
+      ),
+    );
+    if (!sameDay(v.at, now)) return;
+    final student = directory.student(v.studentId);
+    inbox
+      // Only the last word counts, also after a slip of the finger.
+      ..withdraw(visitId)
+      ..notify(
+        student.guardianIds,
+        kind: AlertKind.health,
+        title: switch (outcome) {
+          CareOutcome.sentHome => '${student.firstName} is going home',
+          CareOutcome.backToClass => '${student.firstName} is back in class',
+          CareOutcome.resting =>
+            '${student.firstName} is resting in the sick bay',
+        },
+        body: '${v.complaint}, seen in the sick bay at ${_clock(v.at)}.',
+        link: 'health:${v.studentId}',
+        about: visitId,
+      );
+  }
 
   // Requests to the office ---------------------------------------------------
 
@@ -280,7 +354,7 @@ class FrontDeskStore extends SchoolStore {
     );
     commit(() => _tickets = [t, ..._tickets]);
     inbox.notify(
-      [directory.firstWithRole(Role.admin).id, _desk]..remove(raisedBy),
+      _office..remove(raisedBy),
       kind: AlertKind.help,
       title: 'New request: $title',
       body: 'From ${directory.nameOf(raisedBy)}. $details',
@@ -307,7 +381,8 @@ class FrontDeskStore extends SchoolStore {
     final others = {t.raisedBy, for (final r in t.replies) r.authorId}
       ..remove(authorId);
     inbox.notify(
-      others,
+      // Until someone in the office has answered, it is for all of them.
+      others.isEmpty ? (_office..remove(authorId)) : others,
       kind: AlertKind.help,
       title: '${directory.nameOf(authorId)} replied',
       body: text,
@@ -315,6 +390,8 @@ class FrontDeskStore extends SchoolStore {
     );
   }
 
+  /// Moves a request along. Whoever sent it hears how it is going, and the
+  /// office hears when they send it back.
   void setStatus(String ticketId, TicketStatus status, String by) {
     final t = ticket(ticketId);
     if (t == null || t.status == status) return;
@@ -325,7 +402,17 @@ class FrontDeskStore extends SchoolStore {
         (t) => t.copyWith(status: status),
       ),
     );
-    if (t.raisedBy == by) return;
+    if (t.raisedBy == by) {
+      if (status != TicketStatus.open) return;
+      inbox.notify(
+        _office..remove(by),
+        kind: AlertKind.help,
+        title: 'Still not right: ${t.title}',
+        body: '${directory.nameOf(by)} opened the request again.',
+        link: 'helpdesk:$ticketId',
+      );
+      return;
+    }
     inbox.notify(
       [t.raisedBy],
       kind: AlertKind.help,

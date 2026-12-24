@@ -5,6 +5,7 @@ import '../../app/nav.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'looks.dart';
 
 /// Picks who to write to: one person, or a few for a group.
 class NewChatPage extends StatefulWidget {
@@ -182,7 +183,7 @@ class _NewChatPageState extends State<NewChatPage> {
         ...directory.childrenOf(g.id),
       ],
       Staff s => [
-        ...directory.staffMembers,
+        ...byLastName(directory.staffMembers),
         for (final c in directory.homeroomsOf(s.id))
           for (final student in directory.studentsIn(c.id))
             ...directory.guardiansOf(student.id),

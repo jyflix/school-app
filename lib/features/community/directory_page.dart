@@ -5,6 +5,7 @@ import '../../app/nav.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'looks.dart';
 export 'person_page.dart';
 
 enum _Group { mine, staff, students, parents }
@@ -58,7 +59,10 @@ class _DirectoryPageState extends State<DirectoryPage> {
               timetable,
               session.focusStudent,
             ),
-            _Group.staff => _sorted(directory.staffMembers),
+            // By last name, which is how staff are written.
+            _Group.staff => [
+              for (final p in byLastName(directory.staffMembers)) (p, null),
+            ],
             _Group.students => _sorted(
               me is Student
                   ? directory.studentsIn(me.classId)
@@ -66,6 +70,10 @@ class _DirectoryPageState extends State<DirectoryPage> {
             ),
             _Group.parents => _sorted(directory.guardians),
           };
+    final away = {
+      for (final p in context.watch<LeaveStore>().staffAway(context.fmt.now))
+        p.id,
+    };
     final shown = [
       for (final p in people)
         if (p.$1.id != me.id) p,
@@ -85,7 +93,9 @@ class _DirectoryPageState extends State<DirectoryPage> {
                 Divider(indent: 58, color: context.colors.line),
             itemBuilder: (context, i) {
               final (person, note) = shown[i];
-              final lesson = timetable.currentForTeacher(person.id);
+              final lesson = away.contains(person.id)
+                  ? null
+                  : timetable.currentForTeacher(person.id);
               return PersonTile(
                 person,
                 key: ValueKey(person.id),

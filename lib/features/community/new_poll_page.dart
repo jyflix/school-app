@@ -19,9 +19,7 @@ class _NewPollPageState extends State<NewPollPage> {
   final _question = TextEditingController();
   final _options = [TextEditingController(), TextEditingController()];
   late final Person _me = context.read<SessionStore>().me;
-  late final List<SchoolClass> _classes = classesFor(context, _me);
-  late final bool _wide = _me.role != Role.teacher;
-  late Audience _audience = AudienceField.initial(_classes, wide: _wide);
+  late Audience? _audience = AudienceField.initial(context, _me);
   late DateTime _closes = addDays(dayOf(context.read<SchoolClock>().now), 7);
   bool _tried = false;
   int _refused = 0;
@@ -52,13 +50,11 @@ class _NewPollPageState extends State<NewPollPage> {
 
   void _save() {
     setState(() => _tried = true);
-    final audienceProblem = AudienceField.problem(_audience, wide: _wide);
-    if (_questionError != null ||
-        _optionsError != null ||
-        audienceProblem != null) {
+    final audience = _audience;
+    if (_questionError != null || _optionsError != null || audience == null) {
       setState(() => _refused++);
       Haptic.warn(context);
-      if (audienceProblem != null) Toast.problem(context, audienceProblem);
+      if (audience == null) Toast.problem(context, AudienceField.missing);
       return;
     }
     context.read<CommunityStore>().createPoll(
@@ -66,7 +62,7 @@ class _NewPollPageState extends State<NewPollPage> {
       options: _answers,
       authorId: _me.id,
       closesAt: _closes.add(const Duration(hours: 17)),
-      audience: _audience,
+      audience: audience,
     );
     Haptic.success(context);
     Toast.show(context, 'Poll sent out', icon: Symbols.how_to_vote_rounded);
@@ -164,10 +160,9 @@ class _NewPollPageState extends State<NewPollPage> {
               ),
               const SizedBox(height: 22),
               AudienceField(
+                me: _me,
                 value: _audience,
                 onChanged: (a) => setState(() => _audience = a),
-                classes: _classes,
-                wholeSchool: _wide,
               ),
             ],
           ),

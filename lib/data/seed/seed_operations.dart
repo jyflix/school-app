@@ -1970,7 +1970,7 @@ List<AppAlert> demoAlerts(DateTime now) {
       0,
       8,
       30,
-      'Library book overdue',
+      "Leo's library book is overdue",
       'Treasure Island, 2 days late.',
       'library:bk-treasure',
       read: true,

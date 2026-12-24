@@ -146,7 +146,14 @@ class _Foot extends StatelessWidget {
     final fmt = context.fmt;
     final child = context.watch<DirectoryStore>().find(pass.studentId);
     final name = child?.firstName ?? 'your child';
+    context.select((SchoolClock c) => c.minuteOfDay);
+    final past = daysBetween(pass.pickupAt, fmt.now) > 0;
+    final missed = pass.pickupAt.isBefore(fmt.now);
     final Widget foot = switch (pass.state) {
+      PassState.active when past => Text(
+        'Nobody used this pass. The code no longer works.',
+        style: type.small,
+      ),
       PassState.active when parent => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -177,7 +184,10 @@ class _Foot extends StatelessWidget {
         ],
       ),
       PassState.active => Text(
-        'Meet ${pass.pickupBy} at the front desk.',
+        missed
+            ? 'It was due at ${fmt.time(pass.pickupAt)}. Ask at the front desk '
+                  'if ${pass.pickupBy} has not come.'
+            : 'Meet ${pass.pickupBy} at the front desk.',
         style: type.small,
       ),
       PassState.used => Text(
@@ -192,7 +202,7 @@ class _Foot extends StatelessWidget {
     };
     return Padding(
       padding: const EdgeInsets.only(top: 14),
-      child: Swap(value: pass.state, child: foot),
+      child: Swap(value: (pass.state, past, !parent && missed), child: foot),
     );
   }
 

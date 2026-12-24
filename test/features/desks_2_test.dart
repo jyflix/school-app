@@ -210,7 +210,7 @@ void main() {
 
   group('reading', () {
     testWidgets('renews twice, then is told why not', (tester) async {
-      final s = demoSchool();
+      final (s, wait) = tickingSchool();
       await _as(tester, s, Role.student, appPages.build(Feature.library));
       Loan loan() => s.library
           .loansOf(Cast.maya)
@@ -223,8 +223,12 @@ void main() {
         );
         await _tap(tester, button);
         expect(loan().renewals, i);
+        expect(button, findsNothing);
+        wait(const Duration(days: 1));
+        s.clock.wake();
+        await settle(tester, 600);
       }
-      expect(loan().dueOn, DateTime(2026, 3, 31));
+      expect(loan().dueOn, DateTime(2026, 4));
       expect(find.text('Renewed 2 times already'), findsOneWidget);
       await shot(tester, 'library-renewed');
       expect(s.library.renew(loan().id), isNotNull);

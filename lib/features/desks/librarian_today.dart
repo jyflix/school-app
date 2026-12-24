@@ -36,7 +36,9 @@ class LibrarianToday extends StatelessWidget {
               child: AppButton(
                 'Lend',
                 icon: Symbols.approval_rounded,
-                onPressed: () => context.open(Feature.desk),
+                // A page of its own, since the tab may have been left on the
+                // other side.
+                onPressed: () => context.push(const LendingDesk()),
               ),
             ),
             Expanded(

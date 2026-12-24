@@ -8,6 +8,7 @@ import '../../app/nav.dart';
 import '../../app/today_frame.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import '../desks/leaving_early.dart';
 
 /// A student's day: what is on, what is due, and how they are getting home.
 class StudentToday extends StatefulWidget {
@@ -49,6 +50,7 @@ class _StudentTodayState extends State<StudentToday> {
                   'at ${context.fmt.minute(tomorrow.first.period.start)}',
       ),
       children: [
+        LeavingEarly(me.id),
         Section(
           title: 'Due soon',
           top: 22,

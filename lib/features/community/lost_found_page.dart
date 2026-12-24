@@ -17,8 +17,10 @@ class LostFoundPage extends StatelessWidget {
     final columns = large ? 1 : (wide ? 3 : 2);
     return PageFrame(
       title: 'Lost and found',
-      subtitle: waiting == 0
+      subtitle: items.isEmpty
           ? 'Everything has gone home'
+          : waiting == 0
+          ? 'Everything here has found its owner'
           : '${Fmt.count(waiting, 'thing')} waiting at the front desk',
       floating: FloatingAction(
         'I found something',
@@ -135,7 +137,7 @@ class _HangingTag extends StatelessWidget {
               onTap: () => showSheet<void>(
                 context,
                 title: item.name,
-                builder: (_) => _ItemSheet(item.id),
+                builder: (_) => _ItemSheet(item),
               ),
               label:
                   '${item.name}, found at ${item.place}'
@@ -286,18 +288,35 @@ class _TagPainter extends CustomPainter {
 }
 
 class _ItemSheet extends StatelessWidget {
-  const _ItemSheet(this.itemId);
+  const _ItemSheet(this.opened);
 
-  final String itemId;
+  /// The thing as it was when the sheet opened. Still shown while the sheet
+  /// closes after it was handed over.
+  final LostItem opened;
 
   @override
   Widget build(BuildContext context) {
     final community = context.watch<CommunityStore>();
     final me = context.read<SessionStore>().me;
     final directory = context.read<DirectoryStore>();
-    final item = community.lostItems.firstWhere((i) => i.id == itemId);
+    final item =
+        community.lostItems.where((i) => i.id == opened.id).firstOrNull ??
+        opened;
     final claimed = item.status == LostStatus.claimed;
     final staff = me is Staff;
+    // The front desk keeps the things and gives them out.
+    final keeper = me.role == Role.frontDesk;
+    void close(String said, {VoidCallback? undo}) {
+      Navigator.pop(context);
+      Haptic.success(context);
+      Toast.show(
+        context,
+        said,
+        action: undo == null ? null : 'Undo',
+        onAction: undo,
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -319,7 +338,31 @@ class _ItemSheet extends StatelessWidget {
             ),
         ]),
         const SizedBox(height: 20),
-        if (claimed)
+        if (keeper) ...[
+          AppButton(
+            'Handed over',
+            wide: true,
+            onPressed: () {
+              community.handOver(item.id);
+              close(
+                '${item.name} is off the rail',
+                undo: () => community.undoHandOver(item),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (claimed && keeper)
+          AppButton(
+            'Not theirs, put it back',
+            wide: true,
+            kind: ButtonKind.soft,
+            onPressed: () {
+              community.putBack(item.id, by: me.id);
+              close('${item.name} is back on the rail');
+            },
+          )
+        else if (claimed)
           Note(
             item.claimedBy == me.id
                 ? 'Collect it from the front desk.'
@@ -329,11 +372,14 @@ class _ItemSheet extends StatelessWidget {
           AppButton(
             'This is mine',
             wide: true,
+            kind: keeper ? ButtonKind.soft : ButtonKind.primary,
             onPressed: () {
-              Navigator.pop(context);
               community.claim(item.id, me.id);
-              Haptic.success(context);
-              Toast.show(context, 'The front desk will keep it for you');
+              close(
+                keeper
+                    ? 'Marked as yours'
+                    : 'The front desk will keep it for you',
+              );
             },
           ),
       ],
@@ -372,6 +418,7 @@ class _FoundFormState extends State<_FoundForm> {
     context.read<CommunityStore>().reportFound(
       name: name,
       place: place,
+      by: context.read<SessionStore>().me.id,
       details: _details.text.trim(),
     );
     Haptic.success(context);

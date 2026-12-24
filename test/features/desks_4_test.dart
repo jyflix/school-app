@@ -64,12 +64,16 @@ void main() {
     });
 
     test('renewBlock says why before anyone tries', () {
+      final (school, wait) = tickingSchool();
+      final library = school.library;
       Loan loan(String book, String person) => library
           .loansOf(person)
           .firstWhere((l) => l.bookId == book && l.isOut);
       final secret = loan('bk-secret', Cast.maya);
       expect(library.renewBlock(secret.id), isNull);
       expect(library.renew(secret.id), isNull);
+      expect(library.renewBlock(secret.id), 'You can renew it from tomorrow');
+      wait(const Duration(days: 1));
       expect(library.renew(secret.id), isNull);
       expect(library.renewBlock(secret.id), 'Renewed 2 times already');
       expect(library.renew(secret.id), 'Renewed 2 times already');
@@ -80,15 +84,13 @@ void main() {
       expect(library.renewBlock(hound.id), 'This book is already back');
     });
 
-    test('holdFree gives a copy to the next person waiting', () {
+    test('a copy given up goes to the next person waiting', () {
       final hound = library.openLoans.firstWhere((l) => l.bookId == 'bk-hound');
       final [first, second] = library.queueFor('bk-hound');
       expect(first.personId, Cast.maya);
 
       // Nothing to give while the only copy is out.
-      library
-        ..cancelReservation(first.id)
-        ..holdFree('bk-hound');
+      library.cancelReservation(first.id, by: first.personId);
       expect(
         library.reservationOf('bk-hound', second.personId)!.ready,
         isFalse,
@@ -98,9 +100,7 @@ void main() {
       library.returnBook(hound.id);
       final kept = library.reservationOf('bk-hound', second.personId)!;
       expect(kept.ready, isTrue);
-      library
-        ..cancelReservation(kept.id)
-        ..holdFree('bk-hound');
+      library.cancelReservation(kept.id, by: kept.personId);
       expect(library.reservationOf('bk-hound', Cast.maya)!.ready, isTrue);
       expect(library.available('bk-hound'), 0);
       expect(
@@ -183,13 +183,13 @@ void main() {
     tester,
   ) async {
     useScreen(tester, Screens.phone);
-    final s = demoSchool();
+    final (s, wait) = tickingSchool();
     final renewed = s.library
         .loansOf(Cast.maya)
         .firstWhere((l) => l.bookId == 'bk-secret');
-    s.library
-      ..renew(renewed.id)
-      ..renew(renewed.id);
+    s.library.renew(renewed.id);
+    wait(const Duration(days: 1));
+    s.library.renew(renewed.id);
     for (final loan in [
       s.library.issue('bk-holmes', Cast.leo)!,
       s.library.overdue.first,

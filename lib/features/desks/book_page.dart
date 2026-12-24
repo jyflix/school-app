@@ -132,7 +132,7 @@ class _ChildrenStatus extends StatelessWidget {
       return Text(
         library.available(book.id) > 0
             ? 'On the shelf at school, shelf ${book.shelf}.'
-            : 'Every copy is out at the moment.',
+            : 'No copy is free at the moment.',
         style: type.title,
       );
     }
