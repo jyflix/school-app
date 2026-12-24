@@ -5,7 +5,6 @@ import '../../app/nav.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'family_bits.dart';
 import 'health_bits.dart';
 import 'health_page.dart';
 import 'sick_bed.dart';
@@ -74,7 +73,7 @@ class SickBay extends StatelessWidget {
         ),
       ],
       children: [
-        Grow(
+        Resize(
           duration: Motion.slow,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

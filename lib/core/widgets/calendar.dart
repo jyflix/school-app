@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/models/json.dart';
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
+import '../motion/resize.dart';
 import '../motion/reveal.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
@@ -120,10 +121,7 @@ class _MonthGridState extends State<MonthGrid> {
             ),
           ),
           const SizedBox(height: 6),
-          AnimatedSize(
-            duration: context.motion(Motion.base),
-            curve: Motion.enter,
-            alignment: Alignment.topCenter,
+          Resize(
             child: ClipRect(
               child: AnimatedSwitcher(
                 duration: context.motion(Motion.slow),

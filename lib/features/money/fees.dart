@@ -50,15 +50,7 @@ class FeesPage extends StatelessWidget {
           // Stays the same widget when the page has finished moving in, or the
           // bars would fill up a second time.
           key: GlobalObjectKey(context),
-          // AnimatedSize fails when its duration is zero.
-          child: context.calm
-              ? bills
-              : AnimatedSize(
-                  duration: Motion.slow,
-                  curve: Motion.enter,
-                  alignment: Alignment.topCenter,
-                  child: bills,
-                ),
+          child: Resize(duration: Motion.slow, child: bills),
         ),
         if (paid.isNotEmpty)
           Section(

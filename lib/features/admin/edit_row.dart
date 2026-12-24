@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
-import 'resize.dart';
 
 /// Something written down that can be changed where it stands: tap the row and
 /// it turns into a field.

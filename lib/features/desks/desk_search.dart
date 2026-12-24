@@ -58,10 +58,7 @@ class _FindBoxState<T> extends State<_FindBox<T>> {
           hint: widget.hint,
           onChanged: (v) => setState(() => _query = v),
         ),
-        AnimatedSize(
-          duration: context.motion(Motion.base),
-          curve: Motion.enter,
-          alignment: Alignment.topCenter,
+        Resize(
           child: !searching
               ? widget.idle
               : Padding(

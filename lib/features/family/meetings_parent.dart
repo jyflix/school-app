@@ -116,7 +116,7 @@ class _ParentMeetingsState extends State<ParentMeetings> {
         Section(
           title: 'Your meetings',
           top: 6,
-          child: Grow(
+          child: Resize(
             duration: Motion.slow,
             child: booked.isEmpty
                 ? Padding(

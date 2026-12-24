@@ -157,7 +157,7 @@ class _OfferTimesState extends State<OfferTimes> {
         const SizedBox(height: 26),
         Shake(
           trigger: _refused,
-          child: Grow(
+          child: Resize(
             child: LetterPaper(
               striped: false,
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),

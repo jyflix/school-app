@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'decline_sheet.dart';
-import 'family_bits.dart';
 import 'leave_letter.dart';
 import 'letter_out.dart';
 
@@ -172,7 +171,7 @@ class _ApprovalPileState extends State<ApprovalPile>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Grow(
+        Resize(
           duration: Motion.slow,
           clip: Clip.none,
           child: Stack(

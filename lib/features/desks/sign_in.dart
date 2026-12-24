@@ -241,10 +241,7 @@ class _BeenBefore extends StatelessWidget {
                     v.name.toLowerCase().split(' ').any((w) => w.startsWith(q)),
               )
               .firstOrNull;
-    return AnimatedSize(
-      duration: context.motion(Motion.base),
-      curve: Motion.enter,
-      alignment: Alignment.topCenter,
+    return Resize(
       child: match == null
           ? const SizedBox(width: double.infinity)
           : Padding(

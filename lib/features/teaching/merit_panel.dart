@@ -87,14 +87,7 @@ class MeritPanel extends StatelessWidget {
               ),
             ],
           );
-    if (context.calm) return body;
-    return AnimatedSize(
-      duration: Motion.base,
-      curve: Motion.enter,
-      alignment: Alignment.topCenter,
-      onEnd: onSettled,
-      child: body,
-    );
+    return Resize(onEnd: onSettled, child: body);
   }
 }
 

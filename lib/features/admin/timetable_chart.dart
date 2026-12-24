@@ -6,7 +6,6 @@ import '../../app/lessons.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'chart_plan.dart';
-import 'resize.dart';
 import 'week_board.dart';
 
 enum ChartView { day, week }

@@ -9,6 +9,7 @@ export 'motion/effects.dart';
 export 'motion/fly.dart';
 export 'motion/motion.dart';
 export 'motion/pressable.dart';
+export 'motion/resize.dart';
 export 'motion/reveal.dart';
 export 'sky/sky_colors.dart';
 export 'sky/sky_hero.dart';

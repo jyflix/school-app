@@ -200,10 +200,7 @@ void main() {
       expect(find.widgetWithText(Stamp, 'RELEASED'), findsOneWidget);
       expect(find.text('Daniyar has left with Joan Ahmed'), findsOneWidget);
       final clara = s.frontDesk.pass('pass-1')!.createdBy;
-      expect(
-        s.inbox.forPerson(clara).first.title,
-        'Daniyar has left school',
-      );
+      expect(s.inbox.forPerson(clara).first.title, 'Daniyar has left school');
 
       // The same code does not work twice.
       await _tap(tester, find.text('Check another pass'));
@@ -313,10 +310,7 @@ void main() {
       );
       await settle(tester, 400);
       await _tap(tester, find.text('Log Leo as late'));
-      expect(
-        s.frontDesk.latesOn(tuesday).first.reason,
-        'The road was flooded',
-      );
+      expect(s.frontDesk.latesOn(tuesday).first.reason, 'The road was flooded');
     });
 
     testWidgets('before the first bell there is nothing to log', (

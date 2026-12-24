@@ -7,7 +7,6 @@ import '../../data/data.dart';
 import 'bell_line.dart';
 import 'edit_row.dart';
 import 'enquiry_form.dart';
-import 'resize.dart';
 import 'school_sign.dart';
 
 enum _View { details, classes, subjects, bells }

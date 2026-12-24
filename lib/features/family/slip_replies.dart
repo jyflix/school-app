@@ -226,7 +226,7 @@ class _SlipRepliesState extends State<SlipReplies> {
             value: view,
             onChanged: (v) => setState(() => _picked = v),
           ),
-        Grow(
+        Resize(
           child: view != SlipReply.waiting || waiting.isEmpty
               ? const SizedBox(width: double.infinity, height: 8)
               : Padding(

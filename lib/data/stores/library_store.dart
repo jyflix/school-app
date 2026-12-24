@@ -131,8 +131,9 @@ class LibraryStore extends SchoolStore {
           )
           .toList()
         ..sort(
-          (a, b) =>
-              (b.returnedOn ?? b.issuedOn).compareTo(a.returnedOn ?? a.issuedOn),
+          (a, b) => (b.returnedOn ?? b.issuedOn).compareTo(
+            a.returnedOn ?? a.issuedOn,
+          ),
         );
 
   /// Every time a book has been out, latest first.

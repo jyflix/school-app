@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/child_switch.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
-import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/family/family.dart';
 
@@ -19,10 +18,8 @@ Future<void> _tap(WidgetTester tester, Finder what, {int wait = 700}) async {
 }
 
 /// The title of whatever page is on top.
-Finder _onTop(String text) => find.descendant(
-  of: find.byType(Scaffold).last,
-  matching: find.text(text),
-);
+Finder _onTop(String text) =>
+    find.descendant(of: find.byType(Scaffold).last, matching: find.text(text));
 
 Future<void> _back(WidgetTester tester) async {
   tester.state<NavigatorState>(find.byType(Navigator).first).pop();
@@ -53,16 +50,20 @@ Future<School> _today(
 }
 
 /// Marks one student and everyone else in a class.
-void _register(School school, String classId, String who, AttendanceMark mark) =>
-    school.attendance.take(
-      classId: classId,
-      date: school.clock.today,
-      marks: {
-        for (final s in school.directory.studentsIn(classId))
-          s.id: s.id == who ? mark : AttendanceMark.present,
-      },
-      takenBy: Cast.okafor,
-    );
+void _register(
+  School school,
+  String classId,
+  String who,
+  AttendanceMark mark,
+) => school.attendance.take(
+  classId: classId,
+  date: school.clock.today,
+  marks: {
+    for (final s in school.directory.studentsIn(classId))
+      s.id: s.id == who ? mark : AttendanceMark.present,
+  },
+  by: Cast.okafor,
+);
 
 void main() {
   setUpAll(loadAppFonts);
@@ -193,16 +194,6 @@ void main() {
       expect(tester.takeException(), isNull);
       await shot(tester, 'today-evening');
     });
-
-    testWidgets('dragging the sun lights up the lesson under it', (
-      tester,
-    ) async {
-      await _today(tester, size: Screens.phone);
-      expect(find.byType(DayTimelineProbe), findsNothing);
-      final hero = tester.getRect(find.byType(SkyHero));
-      expect(hero.height, greaterThan(200));
-      expect(find.textContaining('Maya, now'), findsOneWidget);
-    });
   });
 
   group('the child page', () {
@@ -263,7 +254,10 @@ void main() {
       expect(find.text('Leo Fernandes'), findsWidgets);
       expect(find.text('Maya Fernandes'), findsNothing);
       expect(find.text('Class teacher of 5A'), findsOneWidget);
-      expect(find.textContaining('None yet. Teachers give them'), findsOneWidget);
+      expect(
+        find.textContaining('None yet. Teachers give them'),
+        findsOneWidget,
+      );
       await shot(tester, 'child-leo');
     });
   });

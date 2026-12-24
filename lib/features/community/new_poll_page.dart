@@ -97,10 +97,7 @@ class _NewPollPageState extends State<NewPollPage> {
               const SizedBox(height: 22),
               const FieldLabel('Choices'),
               const SizedBox(height: 7),
-              AnimatedSize(
-                duration: context.motion(Motion.base),
-                curve: Motion.enter,
-                alignment: Alignment.topCenter,
+              Resize(
                 child: Column(
                   spacing: 10,
                   children: [

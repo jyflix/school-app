@@ -115,10 +115,7 @@ class _TakeBackState extends State<_TakeBack> {
           ],
         ),
         const SizedBox(height: 18),
-        AnimatedSize(
-          duration: context.motion(Motion.base),
-          curve: Motion.enter,
-          alignment: Alignment.topCenter,
+        Resize(
           child: next != null
               ? Note(
                   _done

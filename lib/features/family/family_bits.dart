@@ -27,35 +27,6 @@ Color paperEdge(Palette p) =>
 DateTime atMinute(DateTime day, int minute) =>
     DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
 
-/// Changes height with its child. With motion turned off it takes the new
-/// height at once, which [AnimatedSize] cannot do: a change that takes no time
-/// would finish while it is still being laid out.
-class Grow extends StatelessWidget {
-  const Grow({
-    super.key,
-    required this.child,
-    this.duration = Motion.base,
-    this.alignment = Alignment.topCenter,
-    this.clip = Clip.hardEdge,
-  });
-
-  final Widget child;
-  final Duration duration;
-  final AlignmentGeometry alignment;
-  final Clip clip;
-
-  @override
-  Widget build(BuildContext context) => context.calm
-      ? child
-      : AnimatedSize(
-          duration: duration,
-          curve: Motion.enter,
-          alignment: alignment,
-          clipBehavior: clip,
-          child: child,
-        );
-}
-
 /// A row with one button. The button drops below the text when text is large.
 class ActionRow extends StatelessWidget {
   const ActionRow({
@@ -268,7 +239,7 @@ class ProblemLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    return Grow(
+    return Resize(
       alignment: AlignmentDirectional.topStart,
       child: text == null
           ? const SizedBox(width: double.infinity)

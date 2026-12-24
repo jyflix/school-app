@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/feature.dart';
 import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';

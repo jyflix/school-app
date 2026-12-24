@@ -54,12 +54,7 @@ void main() {
   group('lending', () {
     testWidgets('stamps the due date onto the slip', (tester) async {
       final s = demoSchool();
-      await _as(
-        tester,
-        s,
-        Role.librarian,
-        appPages.build(Feature.desk),
-      );
+      await _as(tester, s, Role.librarian, appPages.build(Feature.desk));
       await _type(tester, 'Name or card number', 'maya');
       await _tap(tester, find.text('Maya Fernandes'));
       await _type(tester, 'Title or author', 'sherlock');
@@ -85,12 +80,7 @@ void main() {
 
     testWidgets('finds a borrower by the number on their card', (tester) async {
       final s = demoSchool();
-      await _as(
-        tester,
-        s,
-        Role.librarian,
-        appPages.build(Feature.desk),
-      );
+      await _as(tester, s, Role.librarian, appPages.build(Feature.desk));
       final number = cardNumber(Cast.leo);
       await _type(tester, 'Name or card number', number.substring(0, 5));
       await _tap(tester, find.text('Leo Fernandes'));
@@ -115,12 +105,7 @@ void main() {
         s.library.loansOf(Cast.maya).where((l) => l.isOut),
         hasLength(LibraryStore.maxLoans),
       );
-      await _as(
-        tester,
-        s,
-        Role.librarian,
-        appPages.build(Feature.desk),
-      );
+      await _as(tester, s, Role.librarian, appPages.build(Feature.desk));
       await _type(tester, 'Name or card number', 'maya');
       await _tap(tester, find.text('Maya Fernandes'));
       await _type(tester, 'Title or author', 'princess');
@@ -167,12 +152,7 @@ void main() {
     testWidgets('an overdue book, with its fine', (tester) async {
       final s = demoSchool();
       final loan = s.library.overdue.first;
-      await _as(
-        tester,
-        s,
-        Role.librarian,
-        const LendingDesk(takingBack: true),
-      );
+      await _as(tester, s, Role.librarian, const LendingDesk(takingBack: true));
       await _tap(tester, _inRow('Little Women', 'Take back'));
       expect(find.text('12 days late'), findsWidgets);
       expect(find.text(r'$3'), findsOneWidget);
@@ -190,12 +170,7 @@ void main() {
 
     testWidgets('says who to keep it for', (tester) async {
       final s = demoSchool();
-      await _as(
-        tester,
-        s,
-        Role.librarian,
-        const LendingDesk(takingBack: true),
-      );
+      await _as(tester, s, Role.librarian, const LendingDesk(takingBack: true));
       await _type(tester, 'Book, name or card number', 'hound');
       await _tap(tester, _inRow('The Hound of the Baskervilles', 'Take back'));
       expect(
@@ -215,12 +190,7 @@ void main() {
       final loan = s.library
           .loansOf(Cast.maya)
           .firstWhere((l) => l.bookId == 'bk-secret');
-      await _as(
-        tester,
-        s,
-        Role.librarian,
-        const LendingDesk(takingBack: true),
-      );
+      await _as(tester, s, Role.librarian, const LendingDesk(takingBack: true));
       await _tap(tester, _inRow('The Secret Garden', 'Take back'));
       expect(s.library.loan(loan.id)!.isOut, isFalse);
       expect(find.text('Back on shelf C2'), findsOneWidget);
@@ -455,9 +425,7 @@ void main() {
     final s = demoSchool();
     s.library
       ..issue('bk-holmes', Cast.leo)
-      ..returnBook(
-        s.library.loansOf(Cast.maya).firstWhere((l) => l.isOut).id,
-      );
+      ..returnBook(s.library.loansOf(Cast.maya).firstWhere((l) => l.isOut).id);
     await _as(
       tester,
       s,
