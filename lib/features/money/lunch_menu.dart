@@ -155,7 +155,7 @@ class _DishRowState extends State<_DishRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                WholeWords(
                   dish.name,
                   style: type.row.copyWith(color: blocked ? p.inkSoft : null),
                 ),

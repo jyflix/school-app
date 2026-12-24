@@ -233,7 +233,7 @@ class _WhereNow extends StatelessWidget {
               const SizedBox(height: 1),
               Swap(
                 value: unit?.id,
-                child: Text(
+                child: WholeWords(
                   unit?.title ?? 'The whole course',
                   style: type.display.copyWith(fontSize: 28),
                 ),

@@ -77,6 +77,15 @@ class _WaitingQuestionState extends State<WaitingQuestion> {
         ? directory.classById(person.classId).label
         : null;
     final first = person?.firstName ?? 'this student';
+    final below = context.largeText;
+    final answer = doubt.isAnswered || _writing
+        ? null
+        : AppButton(
+            'Answer',
+            small: true,
+            kind: ButtonKind.soft,
+            onPressed: _write,
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -105,17 +114,17 @@ class _WaitingQuestionState extends State<WaitingQuestion> {
                         : '$room, ${context.fmt.dayTimeInline(doubt.askedAt)}',
                     style: type.small,
                   ),
+                  if (below && answer != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: answer,
+                    ),
                 ],
               ),
             ),
-            if (!doubt.isAnswered && !_writing) ...[
+            if (!below && answer != null) ...[
               const SizedBox(width: 10),
-              AppButton(
-                'Answer',
-                small: true,
-                kind: ButtonKind.soft,
-                onPressed: _write,
-              ),
+              answer,
             ],
           ],
         ),

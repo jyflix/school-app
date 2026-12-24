@@ -94,7 +94,10 @@ class _OpenPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(note.title, style: type.display.copyWith(fontSize: 27)),
+              WholeWords(
+                note.title,
+                style: type.display.copyWith(fontSize: 27),
+              ),
               const SizedBox(height: 8),
               Text(
                 note.paragraphs.first,

@@ -200,17 +200,16 @@ class WeatherScene extends StatelessWidget {
                 tween: _LookTween(WeatherLook.of(level, dark: p.isDark)),
                 duration: context.motion(const Duration(milliseconds: 1500)),
                 curve: Motion.move,
-                builder: (context, look, _) => Loop(
+                builder: (context, look, _) => Loop.paint(
                   period: const Duration(seconds: 60),
                   rest: _still,
-                  builder: (context, t, _) => CustomPaint(
-                    painter: WeatherPainter(
-                      look: look,
-                      t: t,
-                      hill: p.hill,
-                      hillShade: p.hillShade,
-                      hillShare: hillShare,
-                    ),
+                  size: Size.infinite,
+                  painter: (minute) => WeatherPainter(
+                    look: look,
+                    minute: minute,
+                    hill: p.hill,
+                    hillShade: p.hillShade,
+                    hillShare: hillShare,
                   ),
                 ),
               ),
@@ -223,19 +222,20 @@ class WeatherScene extends StatelessWidget {
   }
 }
 
-/// Paints one moment of [look]. [t] runs from 0 to 1 over a minute and joins up
-/// with itself.
+/// Paints [look] as it moves through a [minute] that runs from 0 to 1 and joins
+/// up with itself.
 class WeatherPainter extends CustomPainter {
   const WeatherPainter({
     required this.look,
-    required this.t,
+    required this.minute,
     required this.hill,
     required this.hillShade,
     required this.hillShare,
-  });
+  }) : super(repaint: minute);
 
   final WeatherLook look;
-  final double t;
+  final Animation<double> minute;
+  double get t => minute.value;
   final Color hill;
   final Color hillShade;
   final double hillShare;
@@ -432,7 +432,7 @@ class WeatherPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(WeatherPainter old) =>
-      old.t != t || old.look != look || old.hill != hill;
+      old.look != look || old.hill != hill;
 }
 
 /// One day's weather as a small round picture, for a month of them together.

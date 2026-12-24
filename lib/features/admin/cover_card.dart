@@ -204,13 +204,13 @@ class _CoverCardState extends State<CoverCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    WholeWords(
                       directory.nameOf(id),
                       style: context.type.row.copyWith(
                         color: covered ? p.ink : p.inkSoft,
                       ),
                     ),
-                    Text(
+                    WholeWords(
                       covered
                           ? 'Covering for $away'
                           : directory.find(_cover.absentTeacherId)?.active !=

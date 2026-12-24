@@ -123,37 +123,47 @@ class RangeFigure extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final days = schoolDaysIn(range);
-    return MergeSemantics(
-      child: Row(
-        children: [
-          DateLeaf(range.from),
-          if (!sameDay(range.from, range.to)) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              child: Icon(
-                Symbols.arrow_forward_rounded,
-                size: 18,
-                color: p.inkFaint,
-              ),
-            ),
-            DateLeaf(range.to),
-          ],
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  Fmt.count(days, 'school day'),
-                  style: type.title.copyWith(height: 1.15),
-                ),
-                const SizedBox(height: 2),
-                Text(rangeShort(context, range), style: type.small),
-              ],
+    final dates = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DateLeaf(range.from),
+        if (!sameDay(range.from, range.to)) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Icon(
+              Symbols.arrow_forward_rounded,
+              size: 18,
+              color: p.inkFaint,
             ),
           ),
+          DateLeaf(range.to),
         ],
-      ),
+      ],
+    );
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          Fmt.count(days, 'school day'),
+          style: type.title.copyWith(height: 1.15),
+        ),
+        const SizedBox(height: 2),
+        Text(rangeShort(context, range), style: type.small),
+      ],
+    );
+    return MergeSemantics(
+      child: context.cramped
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [dates, const SizedBox(height: 10), words],
+            )
+          : Row(
+              children: [
+                dates,
+                const SizedBox(width: 15),
+                Expanded(child: words),
+              ],
+            ),
     );
   }
 }

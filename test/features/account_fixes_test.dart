@@ -122,15 +122,24 @@ void main() {
     });
 
     testWidgets('shows what was ordered until lunch is over', (tester) async {
-      void order(School s) => s.canteen.order(Cast.maya, s.clock.today, [
+      useScreen(tester, const Size(390, 2400));
+      final (s, wait) = tickingSchool(day(11, 0));
+      s.canteen.order(Cast.maya, s.clock.today, [
         s.canteen
             .menuOn(s.clock.today)
             .firstWhere((d) => s.canteen.conflicts(d, Cast.maya).isEmpty)
             .id,
       ]);
-      await at(tester, day(12, 0), order);
+      Future<void> look() async {
+        await pumpPage(tester, s, StudentToday(key: UniqueKey()));
+        await settle(tester);
+      }
+
+      wait(const Duration(hours: 1));
+      await look();
       expect(find.text('Lunch at 11:40 am'), findsOneWidget);
-      await at(tester, day(13, 15), order);
+      wait(const Duration(minutes: 75));
+      await look();
       expect(find.text('Lunch at 11:40 am'), findsNothing);
     });
 

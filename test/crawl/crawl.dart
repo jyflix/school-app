@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/app.dart';
@@ -54,6 +55,32 @@ List<Feature> featuresFor(Role role) => {
 /// The page on top of everything else.
 Finder get topPage => find.byType(Scaffold).last;
 
+/// Words on the screen that run on in the middle on the next line.
+Set<String> splitWords(WidgetTester tester) {
+  final view = tester.view;
+  final screen = Offset.zero & view.physicalSize / view.devicePixelRatio;
+  final found = <String>{};
+  final texts = find.descendant(of: topPage, matching: find.byType(RichText));
+  for (final e in texts.evaluate()) {
+    final text = e.renderObject! as RenderParagraph;
+    if (!text.hasSize || text.size.isEmpty) continue;
+    if (!(text.localToGlobal(Offset.zero) & text.size).overlaps(screen)) {
+      continue;
+    }
+    final plain = text.text.toPlainText();
+    for (final word in RegExp(r"[\w'’]+").allMatches(plain)) {
+      final boxes = text.getBoxesForSelection(
+        TextSelection(baseOffset: word.start, extentOffset: word.end),
+      );
+      if (boxes.isEmpty) continue;
+      if ((boxes.first.top - boxes.last.top).abs() > 6) {
+        found.add('"${word[0]}" is split in "$plain"');
+      }
+    }
+  }
+  return found;
+}
+
 /// Opens every feature of [role] in turn, scrolls it to its end and back, and
 /// reports each problem with the page it came from.
 Future<void> crawl(WidgetTester tester, Role role, Reader reader) async {
@@ -67,6 +94,9 @@ Future<void> crawl(WidgetTester tester, Role role, Reader reader) async {
       e = tester.takeException()
     ) {
       problems.add('$where: ${'$e'.split('\n').take(3).join(' ')}');
+    }
+    for (final word in splitWords(tester)) {
+      problems.add('$where: $word');
     }
   }
 
