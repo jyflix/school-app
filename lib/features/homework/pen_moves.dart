@@ -17,6 +17,9 @@ sealed class PenMove {
   /// Where the tip is, a [share] of the way through. Null while it is away.
   Offset? tip(double share);
 
+  /// Where this leaves ink, if it does.
+  Rect? get area => null;
+
   void paint(Canvas canvas, double share, PenLook look);
 }
 
@@ -61,6 +64,9 @@ class PenLine extends PenMove {
   final double width;
   final PathMetric? metric;
 
+  @override
+  late final Rect area = path.getBounds();
+
   double _along(double share) =>
       (metric?.length ?? 0) * Curves.easeInOutSine.transform(share);
 
@@ -93,6 +99,9 @@ class PenWords extends PenMove {
   /// The corner of all the words, and the part that belongs to this line.
   final Offset at;
   final Rect line;
+
+  @override
+  Rect get area => line;
 
   double _x(double share) => line.left + (line.width + 4) * share;
 

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/homework/marked_sheet.dart';
 import 'package:school_app/features/homework/photo.dart';
 import 'package:school_app/features/homework/plane_flight.dart';
 import 'package:school_app/features/homework/sheet.dart';
@@ -356,6 +357,43 @@ void main() {
       find.bySemanticsLabel(RegExp('Marked 18 out of 20')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a small phone follows the red pen until someone scrolls', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      Role.student,
+      const Reader('a small phone', Screens.small),
+    );
+    await _open(tester, 'homework:hw-8b-web');
+    ScrollPosition page() =>
+        Scrollable.of(tester.element(find.byType(MarkedSheet))).position;
+    final score = find.bySemanticsLabel(RegExp('Marked 18 out of 20'));
+    expect(page().pixels, 0);
+    expect(tester.getRect(score).top, greaterThan(Screens.small.height));
+
+    // By the end the score, the comment and the button are all in view.
+    await settle(tester, 8000);
+    expect(tester.getRect(score).top, greaterThan(100));
+    expect(
+      tester.getRect(find.text('Play again')).bottom,
+      lessThan(Screens.small.height),
+    );
+    await shot(tester, 'follow-end');
+
+    // Once more, from the top. This time someone wants to read.
+    final end = page().pixels;
+    await tester.tap(find.text('Play again'));
+    await settle(tester, 1500);
+    expect(page().pixels, lessThan(end - 100));
+    await tester.drag(find.byType(MarkedSheet), const Offset(0, -60));
+    await settle(tester, 800);
+    final chosen = page().pixels;
+    await settle(tester, 7000);
+    expect(find.text('Play again'), findsOneWidget);
+    expect(page().pixels, chosen);
   });
 
   testWidgets('a parent reads both children’s work but cannot hand it in', (
