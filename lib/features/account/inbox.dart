@@ -44,7 +44,9 @@ class InboxPage extends StatelessWidget {
             title: day,
             top: day == days.keys.first ? 4 : 26,
             child: Column(
-              children: [for (final a in list) _AlertTile(a, key: ValueKey(a.id))],
+              children: [
+                for (final a in list) _AlertTile(a, key: ValueKey(a.id)),
+              ],
             ),
           ),
       ],

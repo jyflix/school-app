@@ -50,13 +50,9 @@ enum Feature {
     _school,
     'absent late present days off',
   ),
-  register(
-    'Take the register',
-    Symbols.how_to_reg_rounded,
-    FeatureGroup.day,
-    {Role.teacher},
-    'attendance roll call absent late',
-  ),
+  register('Take the register', Symbols.how_to_reg_rounded, FeatureGroup.day, {
+    Role.teacher,
+  }, 'attendance roll call absent late'),
   exams(
     'Exams',
     Symbols.edit_document_rounded,
@@ -85,92 +81,52 @@ enum Feature {
     _all,
     'tasks reminders planner',
   ),
-  cover(
-    'Cover lessons',
-    Symbols.swap_horiz_rounded,
-    FeatureGroup.day,
-    {Role.teacher, Role.admin},
-    'substitute replacement absent teacher',
-  ),
-  leave(
-    'Time off',
-    Symbols.beach_access_rounded,
-    FeatureGroup.day,
-    {Role.parent, ..._staff},
-    'leave absence sick holiday request',
-  ),
-  approvals(
-    'Approvals',
-    Symbols.approval_rounded,
-    FeatureGroup.day,
-    {Role.teacher, Role.admin},
-    'leave requests approve decline',
-  ),
+  cover('Cover lessons', Symbols.swap_horiz_rounded, FeatureGroup.day, {
+    Role.teacher,
+    Role.admin,
+  }, 'substitute replacement absent teacher'),
+  leave('Time off', Symbols.beach_access_rounded, FeatureGroup.day, {
+    Role.parent,
+    ..._staff,
+  }, 'leave absence sick holiday request'),
+  approvals('Approvals', Symbols.approval_rounded, FeatureGroup.day, {
+    Role.teacher,
+    Role.admin,
+  }, 'leave requests approve decline'),
 
   learn('Learn', Symbols.school_rounded, FeatureGroup.learning, {Role.student}),
-  classes(
-    'Classes',
-    Symbols.groups_rounded,
-    FeatureGroup.learning,
-    {Role.teacher},
-    'students groups',
-  ),
-  homework(
-    'Homework',
-    Symbols.assignment_rounded,
-    FeatureGroup.learning,
-    {Role.student, Role.parent, Role.teacher},
-    'assignments due hand in submit set',
-  ),
-  marking(
-    'Marking',
-    Symbols.stylus_note_rounded,
-    FeatureGroup.learning,
-    {Role.teacher},
-    'grade feedback submissions red pen',
-  ),
-  gradebook(
-    'Gradebook',
-    Symbols.grid_on_rounded,
-    FeatureGroup.learning,
-    {Role.teacher},
-    'marks scores exams results enter',
-  ),
-  quizzes(
-    'Quizzes',
-    Symbols.quiz_rounded,
-    FeatureGroup.learning,
-    {Role.student, Role.teacher},
-    'test questions practice',
-  ),
-  flashcards(
-    'Flashcards',
-    Symbols.style_rounded,
-    FeatureGroup.learning,
-    {Role.student},
-    'revision memory decks cards',
-  ),
-  notes(
-    'Notes',
-    Symbols.description_rounded,
-    FeatureGroup.learning,
-    {Role.student},
-    'reading revision study material',
-  ),
-  syllabus(
-    'Syllabus',
-    Symbols.route_rounded,
-    FeatureGroup.learning,
-    {Role.student, Role.parent, Role.teacher},
-    'topics units course progress',
-  ),
-  focus(
-    'Focus timer',
-    Symbols.hourglass_top_rounded,
-    FeatureGroup.learning,
-    {Role.student},
-    'study pomodoro concentrate',
-  ),
+  classes('Classes', Symbols.groups_rounded, FeatureGroup.learning, {
+    Role.teacher,
+  }, 'students groups'),
+  homework('Homework', Symbols.assignment_rounded, FeatureGroup.learning, {
+    Role.student,
+    Role.parent,
+    Role.teacher,
+  }, 'assignments due hand in submit set'),
+  marking('Marking', Symbols.stylus_note_rounded, FeatureGroup.learning, {
+    Role.teacher,
+  }, 'grade feedback submissions red pen'),
+  gradebook('Gradebook', Symbols.grid_on_rounded, FeatureGroup.learning, {
+    Role.teacher,
+  }, 'marks scores exams results enter'),
+  quizzes('Quizzes', Symbols.quiz_rounded, FeatureGroup.learning, {
+    Role.student,
+    Role.teacher,
+  }, 'test questions practice'),
+  flashcards('Flashcards', Symbols.style_rounded, FeatureGroup.learning, {
+    Role.student,
+  }, 'revision memory decks cards'),
+  notes('Notes', Symbols.description_rounded, FeatureGroup.learning, {
+    Role.student,
+  }, 'reading revision study material'),
+  syllabus('Syllabus', Symbols.route_rounded, FeatureGroup.learning, {
+    Role.student,
+    Role.parent,
+    Role.teacher,
+  }, 'topics units course progress'),
+  focus('Focus timer', Symbols.hourglass_top_rounded, FeatureGroup.learning, {
+    Role.student,
+  }, 'study pomodoro concentrate'),
   questions(
     'Ask a teacher',
     Symbols.contact_support_rounded,
@@ -179,12 +135,9 @@ enum Feature {
     'doubts help questions answers',
   ),
 
-  progress(
-    'Progress',
-    Symbols.trending_up_rounded,
-    FeatureGroup.growing,
-    {Role.student},
-  ),
+  progress('Progress', Symbols.trending_up_rounded, FeatureGroup.growing, {
+    Role.student,
+  }),
   achievements(
     'Badges',
     Symbols.military_tech_rounded,
@@ -199,13 +152,10 @@ enum Feature {
     _school,
     'points leaderboard aurora comet zenith solstice',
   ),
-  merits(
-    'Give merits',
-    Symbols.star_rounded,
-    FeatureGroup.growing,
-    {Role.teacher, Role.admin},
-    'reward points praise behaviour',
-  ),
+  merits('Give merits', Symbols.star_rounded, FeatureGroup.growing, {
+    Role.teacher,
+    Role.admin,
+  }, 'reward points praise behaviour'),
   mood(
     'How I feel',
     Symbols.sentiment_satisfied_rounded,
@@ -222,27 +172,20 @@ enum Feature {
     _home,
     'gate pass pick up collect',
   ),
-  meetings(
-    'Meetings',
-    Symbols.handshake_rounded,
-    FeatureGroup.care,
-    {Role.parent, Role.teacher},
-    'parents evening book teacher slot',
-  ),
-  consents(
-    'Permission slips',
-    Symbols.signature_rounded,
-    FeatureGroup.care,
-    {Role.parent, Role.teacher, Role.admin},
-    'consent forms trip sign',
-  ),
-  health(
-    'Health',
-    Symbols.medical_services_rounded,
-    FeatureGroup.care,
-    {Role.student, Role.parent, Role.frontDesk},
-    'sick bay nurse allergies medical',
-  ),
+  meetings('Meetings', Symbols.handshake_rounded, FeatureGroup.care, {
+    Role.parent,
+    Role.teacher,
+  }, 'parents evening book teacher slot'),
+  consents('Permission slips', Symbols.signature_rounded, FeatureGroup.care, {
+    Role.parent,
+    Role.teacher,
+    Role.admin,
+  }, 'consent forms trip sign'),
+  health('Health', Symbols.medical_services_rounded, FeatureGroup.care, {
+    Role.student,
+    Role.parent,
+    Role.frontDesk,
+  }, 'sick bay nurse allergies medical'),
   studentProfile(
     'Student profile',
     Symbols.account_box_rounded,
@@ -250,27 +193,16 @@ enum Feature {
     {},
   ),
 
-  fees(
-    'Fees',
-    Symbols.payments_rounded,
-    FeatureGroup.money,
-    {Role.parent},
-    'pay invoices receipts bills',
-  ),
-  invoices(
-    'Fees',
-    Symbols.receipt_long_rounded,
-    FeatureGroup.money,
-    {Role.accountant},
-    'invoices bills payments collect overdue',
-  ),
-  spending(
-    'Spending',
-    Symbols.shopping_bag_rounded,
-    FeatureGroup.money,
-    {Role.accountant, Role.admin},
-    'expenses costs vendors bills',
-  ),
+  fees('Fees', Symbols.payments_rounded, FeatureGroup.money, {
+    Role.parent,
+  }, 'pay invoices receipts bills'),
+  invoices('Fees', Symbols.receipt_long_rounded, FeatureGroup.money, {
+    Role.accountant,
+  }, 'invoices bills payments collect overdue'),
+  spending('Spending', Symbols.shopping_bag_rounded, FeatureGroup.money, {
+    Role.accountant,
+    Role.admin,
+  }, 'expenses costs vendors bills'),
   payroll(
     'Payroll',
     Symbols.account_balance_wallet_rounded,
@@ -285,35 +217,21 @@ enum Feature {
     _staff,
     'salary pay wages',
   ),
-  financeReport(
-    'Money report',
-    Symbols.bar_chart_rounded,
-    FeatureGroup.money,
-    {Role.accountant, Role.admin},
-    'income spending report chart',
-  ),
+  financeReport('Money report', Symbols.bar_chart_rounded, FeatureGroup.money, {
+    Role.accountant,
+    Role.admin,
+  }, 'income spending report chart'),
 
-  books(
-    'Books',
-    Symbols.menu_book_rounded,
-    FeatureGroup.services,
-    {Role.librarian},
-    'catalogue shelves add',
-  ),
-  desk(
-    'Desk',
-    Symbols.barcode_scanner_rounded,
-    FeatureGroup.services,
-    {Role.librarian},
-    'issue return lend borrow',
-  ),
-  library(
-    'Library',
-    Symbols.local_library_rounded,
-    FeatureGroup.services,
-    {Role.student, Role.teacher},
-    'books borrow reading renew',
-  ),
+  books('Books', Symbols.menu_book_rounded, FeatureGroup.services, {
+    Role.librarian,
+  }, 'catalogue shelves add'),
+  desk('Desk', Symbols.barcode_scanner_rounded, FeatureGroup.services, {
+    Role.librarian,
+  }, 'issue return lend borrow'),
+  library('Library', Symbols.local_library_rounded, FeatureGroup.services, {
+    Role.student,
+    Role.teacher,
+  }, 'books borrow reading renew'),
   reservations(
     'Reserved books',
     Symbols.bookmark_rounded,
@@ -335,77 +253,47 @@ enum Feature {
     _home,
     'transport live map stop route driver',
   ),
-  transport(
-    'Bus routes',
-    Symbols.map_rounded,
-    FeatureGroup.services,
-    {Role.admin, Role.frontDesk},
-    'transport buses drivers live',
-  ),
-  trip(
-    'Trip',
-    Symbols.directions_bus_rounded,
-    FeatureGroup.services,
-    {Role.driver},
-  ),
-  riders('Riders', Symbols.groups_rounded, FeatureGroup.services, {Role.driver}),
-  vehicleCheck(
-    'Bus check',
-    Symbols.car_repair_rounded,
-    FeatureGroup.services,
-    {Role.driver},
-    'inspection tyres lights fuel safety',
-  ),
-  canteen(
-    'Lunch',
-    Symbols.lunch_dining_rounded,
-    FeatureGroup.services,
-    {Role.student, Role.parent, Role.frontDesk, Role.admin},
-    'canteen menu food order wallet kitchen',
-  ),
+  transport('Bus routes', Symbols.map_rounded, FeatureGroup.services, {
+    Role.admin,
+    Role.frontDesk,
+  }, 'transport buses drivers live'),
+  trip('Trip', Symbols.directions_bus_rounded, FeatureGroup.services, {
+    Role.driver,
+  }),
+  riders('Riders', Symbols.groups_rounded, FeatureGroup.services, {
+    Role.driver,
+  }),
+  vehicleCheck('Bus check', Symbols.car_repair_rounded, FeatureGroup.services, {
+    Role.driver,
+  }, 'inspection tyres lights fuel safety'),
+  canteen('Lunch', Symbols.lunch_dining_rounded, FeatureGroup.services, {
+    Role.student,
+    Role.parent,
+    Role.frontDesk,
+    Role.admin,
+  }, 'canteen menu food order wallet kitchen'),
 
-  people(
-    'People',
-    Symbols.group_rounded,
-    FeatureGroup.office,
-    {Role.admin},
-    'students staff enrol hire',
-  ),
-  insights(
-    'Insights',
-    Symbols.monitoring_rounded,
-    FeatureGroup.office,
-    {Role.admin},
-    'analytics statistics charts',
-  ),
-  visitors(
-    'Visitors',
-    Symbols.badge_rounded,
-    FeatureGroup.office,
-    {Role.frontDesk, Role.admin},
-    'sign in guests reception',
-  ),
-  passes(
-    'Passes',
-    Symbols.key_rounded,
-    FeatureGroup.office,
-    {Role.frontDesk},
-    'gate pass release code pick up',
-  ),
-  lateLog(
-    'Late arrivals',
-    Symbols.alarm_rounded,
-    FeatureGroup.office,
-    {Role.frontDesk, Role.admin},
-    'late sign in register',
-  ),
-  admissions(
-    'Admissions',
-    Symbols.person_add_rounded,
-    FeatureGroup.office,
-    {Role.admin, Role.frontDesk},
-    'applicants enquiries enrol new students',
-  ),
+  people('People', Symbols.group_rounded, FeatureGroup.office, {
+    Role.admin,
+  }, 'students staff enrol hire'),
+  insights('Insights', Symbols.monitoring_rounded, FeatureGroup.office, {
+    Role.admin,
+  }, 'analytics statistics charts'),
+  visitors('Visitors', Symbols.badge_rounded, FeatureGroup.office, {
+    Role.frontDesk,
+    Role.admin,
+  }, 'sign in guests reception'),
+  passes('Passes', Symbols.key_rounded, FeatureGroup.office, {
+    Role.frontDesk,
+  }, 'gate pass release code pick up'),
+  lateLog('Late arrivals', Symbols.alarm_rounded, FeatureGroup.office, {
+    Role.frontDesk,
+    Role.admin,
+  }, 'late sign in register'),
+  admissions('Admissions', Symbols.person_add_rounded, FeatureGroup.office, {
+    Role.admin,
+    Role.frontDesk,
+  }, 'applicants enquiries enrol new students'),
   helpdesk(
     'Helpdesk',
     Symbols.build_rounded,
@@ -413,13 +301,9 @@ enum Feature {
     _staff,
     'tickets repairs broken it support',
   ),
-  school(
-    'School details',
-    Symbols.domain_rounded,
-    FeatureGroup.office,
-    {Role.admin},
-    'settings name address classes subjects',
-  ),
+  school('School details', Symbols.domain_rounded, FeatureGroup.office, {
+    Role.admin,
+  }, 'settings name address classes subjects'),
 
   chat(
     'Chat',
@@ -493,9 +377,21 @@ enum Feature {
     _all,
     'dark mode theme motion vibration reset',
   ),
-  about('About', Symbols.info_rounded, FeatureGroup.you, _all, 'version licences');
+  about(
+    'About',
+    Symbols.info_rounded,
+    FeatureGroup.you,
+    _all,
+    'version licences',
+  );
 
-  const Feature(this.title, this.icon, this.group, this.roles, [this.words = '']);
+  const Feature(
+    this.title,
+    this.icon,
+    this.group,
+    this.roles, [
+    this.words = '',
+  ]);
 
   final String title;
   final IconData icon;

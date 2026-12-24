@@ -220,7 +220,8 @@ class _SwingState extends State<Swing> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(Swing old) {
     super.didUpdateWidget(old);
-    if (old.nudge != widget.nudge && !context.calm) _controller.forward(from: 0);
+    if (old.nudge != widget.nudge && !context.calm)
+      _controller.forward(from: 0);
   }
 
   @override
@@ -307,7 +308,11 @@ class _TickPainter extends CustomPainter {
 /// Confetti that bursts whenever [burst] changes to a new non-zero value.
 /// Place it over the content with `Positioned.fill`.
 class Confetti extends StatefulWidget {
-  const Confetti({super.key, required this.burst, this.origin = const Alignment(0, -.2)});
+  const Confetti({
+    super.key,
+    required this.burst,
+    this.origin = const Alignment(0, -.2),
+  });
 
   final int burst;
   final Alignment origin;
@@ -413,7 +418,11 @@ class _ConfettiPainter extends CustomPainter {
       } else {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: w, height: w * .62 * flat),
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: w,
+              height: w * .62 * flat,
+            ),
             const Radius.circular(1.5),
           ),
           paint,

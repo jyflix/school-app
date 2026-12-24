@@ -27,7 +27,11 @@ void main() {
         ];
         final teachers = {for (final l in lessons) l.teacherId};
         final rooms = {for (final l in lessons) l.room};
-        expect(teachers, hasLength(lessons.length), reason: 'day $day slot $slot');
+        expect(
+          teachers,
+          hasLength(lessons.length),
+          reason: 'day $day slot $slot',
+        );
         expect(rooms, hasLength(lessons.length), reason: 'day $day slot $slot');
       }
     }
@@ -43,10 +47,7 @@ void main() {
 
   test('the bell schedule has no gaps or overlaps', () {
     for (var i = 1; i < TimetableStore.bells.length; i++) {
-      expect(
-        TimetableStore.bells[i].start,
-        TimetableStore.bells[i - 1].end,
-      );
+      expect(TimetableStore.bells[i].start, TimetableStore.bells[i - 1].end);
     }
     expect(TimetableStore.bells.first.start, TimetableStore.dayStart);
     expect(TimetableStore.bells.last.end, TimetableStore.dayEnd);
@@ -65,7 +66,8 @@ void main() {
     String? refused;
     var worked = false;
     final week = [
-      for (var d = 1; d <= 5; d++) ...s.timetable.weekly(classId: '7A', weekday: d),
+      for (var d = 1; d <= 5; d++)
+        ...s.timetable.weekly(classId: '7A', weekday: d),
     ];
     for (final a in week) {
       for (final b in week) {
@@ -76,13 +78,22 @@ void main() {
         if (clash != null && refused == null) {
           refused = s.timetable.swap(a, b);
           expect(refused, isNotNull);
-          expect(s.timetable.lesson('7A', a.weekday, a.slot)!.subjectId, a.subjectId);
+          expect(
+            s.timetable.lesson('7A', a.weekday, a.slot)!.subjectId,
+            a.subjectId,
+          );
         }
         if (clash == null && !worked) {
           expect(s.timetable.swap(a, b), isNull);
           worked = true;
-          expect(s.timetable.lesson('7A', a.weekday, a.slot)!.subjectId, b.subjectId);
-          expect(s.timetable.lesson('7A', b.weekday, b.slot)!.subjectId, a.subjectId);
+          expect(
+            s.timetable.lesson('7A', a.weekday, a.slot)!.subjectId,
+            b.subjectId,
+          );
+          expect(
+            s.timetable.lesson('7A', b.weekday, b.slot)!.subjectId,
+            a.subjectId,
+          );
           return;
         }
       }

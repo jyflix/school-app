@@ -52,7 +52,11 @@ class LearningStore extends SchoolStore {
   Quiz quiz(String id) => _quizzes.firstWhere((q) => q.id == id);
 
   /// Newest first.
-  List<Quiz> quizzesFor({String? classId, String? teacherId, String? subjectId}) =>
+  List<Quiz> quizzesFor({
+    String? classId,
+    String? teacherId,
+    String? subjectId,
+  }) =>
       _quizzes
           .where(
             (q) =>
@@ -124,7 +128,8 @@ class LearningStore extends SchoolStore {
       [for (final s in directory.studentsIn(classId)) s.id],
       kind: AlertKind.homework,
       title: 'New quiz: $title',
-      body: '${questions.length} questions in '
+      body:
+          '${questions.length} questions in '
           '${DirectoryStore.subject(subjectId).name}.',
       link: 'quizzes:${q.id}',
     );
@@ -263,11 +268,10 @@ class LearningStore extends SchoolStore {
   // Planner ------------------------------------------------------------------
 
   List<PlannerTask> tasksFor(String ownerId) =>
-      _tasks.where((t) => t.ownerId == ownerId).toList()
-        ..sort((a, b) {
-          if (a.done != b.done) return a.done ? 1 : -1;
-          return a.due.compareTo(b.due);
-        });
+      _tasks.where((t) => t.ownerId == ownerId).toList()..sort((a, b) {
+        if (a.done != b.done) return a.done ? 1 : -1;
+        return a.due.compareTo(b.due);
+      });
 
   PlannerTask addTask(String ownerId, String title, DateTime due) {
     final task = PlannerTask(
@@ -291,7 +295,8 @@ class LearningStore extends SchoolStore {
   void removeTask(String taskId) =>
       commit(() => _tasks = _tasks.where((t) => t.id != taskId).toList());
 
-  void restoreTask(PlannerTask task) => commit(() => _tasks = [..._tasks, task]);
+  void restoreTask(PlannerTask task) =>
+      commit(() => _tasks = [..._tasks, task]);
 
   // Focus and mood -----------------------------------------------------------
 
@@ -300,9 +305,10 @@ class LearningStore extends SchoolStore {
       _focus.where((f) => f.studentId == studentId).toList()
         ..sort((a, b) => b.finishedAt.compareTo(a.finishedAt));
 
-  int focusMinutes(String studentId, {DateTime? since}) => focusFor(studentId)
-      .where((f) => since == null || !f.finishedAt.isBefore(since))
-      .fold(0, (sum, f) => sum + f.minutes);
+  int focusMinutes(String studentId, {DateTime? since}) =>
+      focusFor(studentId)
+          .where((f) => since == null || !f.finishedAt.isBefore(since))
+          .fold(0, (sum, f) => sum + f.minutes);
 
   void logFocus(String studentId, int minutes, {String? subjectId}) => commit(
     () => _focus = [

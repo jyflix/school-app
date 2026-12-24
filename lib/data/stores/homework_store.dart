@@ -78,7 +78,8 @@ class HomeworkStore extends SchoolStore {
     return _submissions.values
         .where(
           (s) =>
-              s.state == SubmissionState.submitted && mine.contains(s.homeworkId),
+              s.state == SubmissionState.submitted &&
+              mine.contains(s.homeworkId),
         )
         .toList()
       ..sort((a, b) => a.submittedAt!.compareTo(b.submittedAt!));
@@ -122,7 +123,13 @@ class HomeworkStore extends SchoolStore {
     return homework;
   }
 
-  void saveDraft(String homeworkId, String studentId, {String? text, String? photo, bool clearPhoto = false}) {
+  void saveDraft(
+    String homeworkId,
+    String studentId, {
+    String? text,
+    String? photo,
+    bool clearPhoto = false,
+  }) {
     final current = submission(homeworkId, studentId);
     if (current != null && current.state != SubmissionState.draft) return;
     final base =
@@ -133,11 +140,20 @@ class HomeworkStore extends SchoolStore {
           text: '',
           state: SubmissionState.draft,
         );
-    final next = base.copyWith(text: text, photo: photo, clearPhoto: clearPhoto);
+    final next = base.copyWith(
+      text: text,
+      photo: photo,
+      clearPhoto: clearPhoto,
+    );
     commit(() => _submissions = {..._submissions, next.id: next});
   }
 
-  void submit(String homeworkId, String studentId, {required String text, String? photo}) {
+  void submit(
+    String homeworkId,
+    String studentId, {
+    required String text,
+    String? photo,
+  }) {
     final homework = byId(homeworkId);
     final next = Submission(
       homeworkId: homeworkId,
@@ -200,7 +216,8 @@ class HomeworkStore extends SchoolStore {
     final homework = byId(homeworkId);
     final waiting = [
       for (final s in directory.studentsIn(homework.classId))
-        if (statusFor(homework, s.id) case HomeworkStatus.todo || HomeworkStatus.overdue)
+        if (statusFor(homework, s.id)
+            case HomeworkStatus.todo || HomeworkStatus.overdue)
           s.id,
     ];
     inbox.notify(

@@ -258,9 +258,7 @@ class FrontDeskStore extends SchoolStore {
 
   /// Unsolved first, then newest.
   List<Ticket> tickets({String? raisedBy}) =>
-      _tickets
-          .where((t) => raisedBy == null || t.raisedBy == raisedBy)
-          .toList()
+      _tickets.where((t) => raisedBy == null || t.raisedBy == raisedBy).toList()
         ..sort((a, b) {
           if (a.status != b.status) return a.status.index - b.status.index;
           return b.raisedAt.compareTo(a.raisedAt);
@@ -287,8 +285,7 @@ class FrontDeskStore extends SchoolStore {
     );
     commit(() => _tickets = [t, ..._tickets]);
     inbox.notify(
-      [directory.firstWithRole(Role.admin).id, _desk]
-        ..remove(raisedBy),
+      [directory.firstWithRole(Role.admin).id, _desk]..remove(raisedBy),
       kind: AlertKind.help,
       title: 'New request: $title',
       body: 'From ${directory.nameOf(raisedBy)}. $details',
@@ -312,10 +309,8 @@ class FrontDeskStore extends SchoolStore {
         ),
       ),
     );
-    final others = {
-      t.raisedBy,
-      for (final r in t.replies) r.authorId,
-    }..remove(authorId);
+    final others = {t.raisedBy, for (final r in t.replies) r.authorId}
+      ..remove(authorId);
     inbox.notify(
       others,
       kind: AlertKind.help,

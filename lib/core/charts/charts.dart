@@ -73,7 +73,9 @@ class _ChartFrameState extends State<ChartFrame> {
               child: SizedBox.square(
                 dimension: 44,
                 child: Icon(
-                  _table ? Symbols.show_chart_rounded : Symbols.table_rows_rounded,
+                  _table
+                      ? Symbols.show_chart_rounded
+                      : Symbols.table_rows_rounded,
                   size: 20,
                   color: p.inkFaint,
                 ),
@@ -108,18 +110,19 @@ class _ChartFrameState extends State<ChartFrame> {
   Widget _table_(BuildContext context) {
     final type = context.type;
     final p = context.colors;
-    Widget cell(String text, {bool head = false, bool first = false}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Text(
-        text,
-        textAlign: first ? TextAlign.start : TextAlign.end,
-        style: head
-            ? type.caption
-            : first
-            ? type.small
-            : type.number.copyWith(fontSize: 15),
-      ),
-    );
+    Widget cell(String text, {bool head = false, bool first = false}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            text,
+            textAlign: first ? TextAlign.start : TextAlign.end,
+            style: head
+                ? type.caption
+                : first
+                ? type.small
+                : type.number.copyWith(fontSize: 15),
+          ),
+        );
     return Table(
       key: const ValueKey('table'),
       border: TableBorder(horizontalInside: BorderSide(color: p.line)),
@@ -196,7 +199,8 @@ class ChartLegend extends StatelessWidget {
   final rough = (high - low) / ticks;
   final power = math.pow(10, (math.log(rough) / math.ln10).floor()).toDouble();
   final unit = rough / power;
-  final step = (unit <= 1
+  final step =
+      (unit <= 1
           ? 1
           : unit <= 2
           ? 2
@@ -268,9 +272,7 @@ class _PlotState extends State<_Plot> {
         for (final v in s.values) ?v,
     ];
     final top = values.fold<double>(0, math.max);
-    final bottom = values.isEmpty
-        ? 0.0
-        : values.reduce(math.min);
+    final bottom = values.isEmpty ? 0.0 : values.reduce(math.min);
     final axis = niceAxis(
       widget.low ?? (widget.kind == _Kind.bars ? math.min(0, bottom) : bottom),
       widget.high ?? top,
@@ -293,13 +295,8 @@ class _PlotState extends State<_Plot> {
     ];
     final summary = [
       for (final (i, label) in widget.labels.indexed)
-        '$label: ${[
-          for (final s in widget.series)
-            if (s.values[i] case final double v)
-              widget.series.length > 1
-                  ? '${s.name} ${widget.format(v)}'
-                  : widget.format(v),
-        ].join(', ')}',
+        '$label: ${[for (final s in widget.series)
+          if (s.values[i] case final double v) widget.series.length > 1 ? '${s.name} ${widget.format(v)}' : widget.format(v)].join(', ')}',
     ].join('. ');
 
     return Semantics(
@@ -353,7 +350,14 @@ class _PlotState extends State<_Plot> {
                           ),
                         ),
                         if (_picked != null)
-                          _tooltip(context, _picked!, colors, gutter, plot, width),
+                          _tooltip(
+                            context,
+                            _picked!,
+                            colors,
+                            gutter,
+                            plot,
+                            width,
+                          ),
                       ],
                     ),
                   ),
@@ -494,7 +498,12 @@ class _PlotPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final labelHeight = scaler.scale(12) * 1.2 + 10;
-    final area = Rect.fromLTRB(gutter, 8, size.width, size.height - labelHeight);
+    final area = Rect.fromLTRB(
+      gutter,
+      8,
+      size.width,
+      size.height - labelHeight,
+    );
     double y(double v) =>
         area.bottom - (v - axis.low) / (axis.high - axis.low) * area.height;
 
@@ -555,7 +564,8 @@ class _PlotPainter extends CustomPainter {
     for (var i = 0; i < n; i++) {
       final start = i / n * .45;
       final t = Motion.enter.transform(((grow - start) / .55).clamp(0, 1));
-      final dim = picked != null && picked != i ||
+      final dim =
+          picked != null && picked != i ||
           (picked == null && highlight != null && highlight != i);
       for (var s = 0; s < k; s++) {
         final v = series[s].values[i];
@@ -620,7 +630,12 @@ class _PlotPainter extends CustomPainter {
         canvas
           ..save()
           ..clipRect(
-            Rect.fromLTRB(area.left, 0, area.left + area.width * t, area.bottom),
+            Rect.fromLTRB(
+              area.left,
+              0,
+              area.left + area.width * t,
+              area.bottom,
+            ),
           )
           ..drawPath(fill, Paint()..color = colors[s].withValues(alpha: .1))
           ..restore();
@@ -637,7 +652,8 @@ class _PlotPainter extends CustomPainter {
       for (var i = 0; i < n; i++) {
         final v = line.values[i];
         if (v == null) continue;
-        final end = i == n - 1 || line.values.skip(i + 1).every((v) => v == null);
+        final end =
+            i == n - 1 || line.values.skip(i + 1).every((v) => v == null);
         if (picked != i && !(end && picked == null) && n > 8) continue;
         final arrive = n == 1 ? 0.0 : i / (n - 1);
         if (t < arrive) continue;
@@ -813,9 +829,10 @@ class RankedBars extends StatelessWidget {
                           height: 10,
                           decoration: BoxDecoration(
                             color: color ?? p.series.first,
-                            borderRadius: const BorderRadiusDirectional.horizontal(
-                              end: Radius.circular(4),
-                            ),
+                            borderRadius:
+                                const BorderRadiusDirectional.horizontal(
+                                  end: Radius.circular(4),
+                                ),
                           ),
                         ),
                       ),
@@ -863,10 +880,9 @@ class ShareBar extends StatelessWidget {
             curve: Motion.enter,
             builder: (context, t, _) => CustomPaint(
               size: Size(double.infinity, height),
-              painter: _SharePainter(
-                [for (final x in shown) (x.value / total, x.color)],
-                t,
-              ),
+              painter: _SharePainter([
+                for (final x in shown) (x.value / total, x.color),
+              ], t),
             ),
           ),
         ),
@@ -890,7 +906,10 @@ class ShareBar extends StatelessWidget {
                     ),
                   const SizedBox(width: 9),
                   Expanded(
-                    child: Text(x.name, style: type.small.copyWith(color: p.ink)),
+                    child: Text(
+                      x.name,
+                      style: type.small.copyWith(color: p.ink),
+                    ),
                   ),
                   Text(
                     format(x.value),
@@ -949,7 +968,13 @@ class _SharePainter extends CustomPainter {
 
 /// A line with no axes, for a trend beside a number.
 class Sparkline extends StatelessWidget {
-  const Sparkline(this.values, {super.key, this.color, this.width = 72, this.height = 28});
+  const Sparkline(
+    this.values, {
+    super.key,
+    this.color,
+    this.width = 72,
+    this.height = 28,
+  });
 
   final List<double> values;
   final Color? color;

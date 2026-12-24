@@ -101,12 +101,12 @@ class TransportStore extends SchoolStore {
     int planned(BusStop s) =>
         trip.run == TripRun.morning ? s.morning : s.afternoon;
     if (trip.state == TripState.waiting) {
-      final wait = planned(stops[index]) + trip.delayMinutes - clock.minuteOfDay;
+      final wait =
+          planned(stops[index]) + trip.delayMinutes - clock.minuteOfDay;
       return wait < 0 ? null : wait;
     }
     if (index == trip.stopIndex && !trip.moving) return 0;
-    final fromHere =
-        planned(stops[index]) - planned(stops[trip.stopIndex]);
+    final fromHere = planned(stops[index]) - planned(stops[trip.stopIndex]);
     final leg = trip.stopIndex == 0
         ? 0
         : planned(stops[trip.stopIndex]) - planned(stops[trip.stopIndex - 1]);
@@ -141,7 +141,10 @@ class TransportStore extends SchoolStore {
     _save(next);
     final stop = currentStop(next);
     _tellGuardians(
-      riders(t.routeId, stopId: stop.id).where((s) => !t.skipped.contains(s.id)),
+      riders(
+        t.routeId,
+        stopId: stop.id,
+      ).where((s) => !t.skipped.contains(s.id)),
       title: 'Bus is one stop away',
       body: 'Heading to ${stop.name} now.',
       routeId: t.routeId,

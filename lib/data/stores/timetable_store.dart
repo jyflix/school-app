@@ -178,13 +178,11 @@ class TimetableStore extends SchoolStore {
   }
 
   /// The lesson a class is in right now, if any.
-  DayLesson? currentForClass(String classId) => _current(
-    classDay(classId, clock.today),
-  );
+  DayLesson? currentForClass(String classId) =>
+      _current(classDay(classId, clock.today));
 
-  DayLesson? currentForTeacher(String teacherId) => _current(
-    teacherDay(teacherId, clock.today),
-  );
+  DayLesson? currentForTeacher(String teacherId) =>
+      _current(teacherDay(teacherId, clock.today));
 
   DayLesson? nextForClass(String classId) =>
       _next(classDay(classId, clock.today));
@@ -192,9 +190,8 @@ class TimetableStore extends SchoolStore {
   DayLesson? nextForTeacher(String teacherId) =>
       _next(teacherDay(teacherId, clock.today));
 
-  DayLesson? _current(List<DayLesson> day) => day
-      .where((l) => l.period.contains(clock.minuteOfDay))
-      .firstOrNull;
+  DayLesson? _current(List<DayLesson> day) =>
+      day.where((l) => l.period.contains(clock.minuteOfDay)).firstOrNull;
 
   DayLesson? _next(List<DayLesson> day) =>
       day.where((l) => l.period.start > clock.minuteOfDay).firstOrNull;
@@ -202,13 +199,15 @@ class TimetableStore extends SchoolStore {
   /// The class ids and subjects a teacher takes each week, without repeats.
   List<({String classId, String subjectId})> teachingLoad(String teacherId) => {
     for (final l in _lessons.values)
-      if (l.teacherId == teacherId) (classId: l.classId, subjectId: l.subjectId),
+      if (l.teacherId == teacherId)
+        (classId: l.classId, subjectId: l.subjectId),
   }.toList()..sort((a, b) => a.classId.compareTo(b.classId));
 
   /// Distinct teachers of a class, each with their subject.
   List<({String teacherId, String subjectId})> teachersOf(String classId) => {
     for (final l in _lessons.values)
-      if (l.classId == classId) (teacherId: l.teacherId, subjectId: l.subjectId),
+      if (l.classId == classId)
+        (teacherId: l.teacherId, subjectId: l.subjectId),
   }.toList()..sort((a, b) => a.subjectId.compareTo(b.subjectId));
 
   String? teacherFor(String classId, String subjectId) => _lessons.values
@@ -218,7 +217,10 @@ class TimetableStore extends SchoolStore {
 
   /// Teachers with nothing in a slot on a date, so they could cover it.
   List<Staff> freeTeachers(DateTime date, int slot) {
-    final away = {for (final c in _covers) if (sameDay(c.date, date)) c.absentTeacherId};
+    final away = {
+      for (final c in _covers)
+        if (sameDay(c.date, date)) c.absentTeacherId,
+    };
     return directory.teachers
         .where((t) => !away.contains(t.id))
         .where(
@@ -264,9 +266,7 @@ class TimetableStore extends SchoolStore {
       teacherId: b.teacherId,
       room: b.room,
     );
-    commit(
-      () => _lessons = {..._lessons, newA.key: newA, newB.key: newB},
-    );
+    commit(() => _lessons = {..._lessons, newA.key: newA, newB.key: newB});
     _tellClass(
       a.classId,
       'Timetable changed',

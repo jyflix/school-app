@@ -125,7 +125,8 @@ class PageFrame extends StatelessWidget {
                               padding: EdgeInsets.symmetric(horizontal: side),
                               sliver: SliverToBoxAdapter(
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     for (final (i, c) in children.indexed)
                                       Reveal(order: i, child: c),

@@ -179,8 +179,11 @@ class Palette extends ThemeExtension<Palette> {
   bool get isDark => brightness == Brightness.dark;
 
   /// [color] mixed into the page, for quiet fills behind icons and tags.
-  Color tint(Color color, [double amount = .14]) =>
-      Color.lerp(isDark ? surface : canvas, color, isDark ? amount + .06 : amount)!;
+  Color tint(Color color, [double amount = .14]) => Color.lerp(
+    isDark ? surface : canvas,
+    color,
+    isDark ? amount + .06 : amount,
+  )!;
 
   @override
   Palette copyWith() => this;
@@ -226,7 +229,8 @@ Color roleAccent(Role role, Brightness brightness) {
     Role.parent => light ? const Color(0xFFC4432E) : const Color(0xFFFF9C87),
     Role.teacher => light ? const Color(0xFF0A7B57) : const Color(0xFF5FD6A8),
     Role.admin => light ? const Color(0xFF5A3FC0) : const Color(0xFFB9A5FF),
-    Role.accountant => light ? const Color(0xFF00707E) : const Color(0xFF5FD0DC),
+    Role.accountant =>
+      light ? const Color(0xFF00707E) : const Color(0xFF5FD0DC),
     Role.librarian => light ? const Color(0xFF9C2C63) : const Color(0xFFF48BBE),
     Role.driver => light ? const Color(0xFF9A5B00) : const Color(0xFFFFC14D),
     Role.frontDesk => light ? const Color(0xFF3F5873) : const Color(0xFFA9C1DB),

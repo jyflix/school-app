@@ -11,7 +11,13 @@ import 'buttons.dart';
 // Toasts ----------------------------------------------------------------------
 
 class _ToastData {
-  const _ToastData(this.message, this.icon, this.action, this.onAction, this.tone);
+  const _ToastData(
+    this.message,
+    this.icon,
+    this.action,
+    this.onAction,
+    this.tone,
+  );
 
   final String message;
   final IconData? icon;
@@ -28,14 +34,14 @@ abstract final class Toast {
     IconData icon = Symbols.check_circle_rounded,
     String? action,
     VoidCallback? onAction,
-  }) => _host(context)?._show(_ToastData(message, icon, action, onAction, true));
+  }) =>
+      _host(context)?._show(_ToastData(message, icon, action, onAction, true));
 
   /// Something went wrong, in words that say what to do next.
   static void problem(BuildContext context, String message) {
     Haptic.warn(context);
-    _host(context)?._show(
-      _ToastData(message, Symbols.error_rounded, null, null, false),
-    );
+    _host(context)
+        ?._show(_ToastData(message, Symbols.error_rounded, null, null, false));
   }
 
   static _ToastHostState? _host(BuildContext context) =>
@@ -190,7 +196,9 @@ class _ToastHostState extends State<ToastHost>
                         style: context.type.label.copyWith(
                           color: p.isDark ? paper : p.sun,
                           fontSize: 15,
-                          decoration: p.isDark ? TextDecoration.underline : null,
+                          decoration: p.isDark
+                              ? TextDecoration.underline
+                              : null,
                         ),
                       ),
                     ),
@@ -430,7 +438,9 @@ class EmptyState extends StatelessWidget {
                   dimension: size,
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: -.05, end: moment),
-                    duration: context.motion(const Duration(milliseconds: 1400)),
+                    duration: context.motion(
+                      const Duration(milliseconds: 1400),
+                    ),
                     curve: Motion.enter,
                     builder: (context, t, _) => CustomPaint(
                       painter: SkyPainter(
@@ -454,7 +464,11 @@ class EmptyState extends StatelessWidget {
               ),
             ),
             SizedBox(height: compact ? 14 : 22),
-            Text(title, style: context.type.heading, textAlign: TextAlign.center),
+            Text(
+              title,
+              style: context.type.heading,
+              textAlign: TextAlign.center,
+            ),
             if (message != null) ...[
               const SizedBox(height: 6),
               ConstrainedBox(

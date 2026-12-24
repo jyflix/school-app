@@ -103,7 +103,13 @@ class SunMeter extends StatelessWidget {
           duration: context.motion(const Duration(milliseconds: 1200)),
           curve: Motion.enter,
           builder: (context, v, child) => CustomPaint(
-            painter: _MeterPainter(v, color ?? p.accent, p.wash, p.sun, p.canvas),
+            painter: _MeterPainter(
+              v,
+              color ?? p.accent,
+              p.wash,
+              p.sun,
+              p.canvas,
+            ),
             child: child,
           ),
           child: Align(alignment: Alignment.bottomCenter, child: child),
@@ -145,5 +151,8 @@ class _MeterPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MeterPainter old) =>
-      old.v != v || old.color != color || old.track != track || old.paper != paper;
+      old.v != v ||
+      old.color != color ||
+      old.track != track ||
+      old.paper != paper;
 }

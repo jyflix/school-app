@@ -23,12 +23,13 @@ abstract final class SchoolPdf {
     return pw.PageTheme(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(48),
-      theme: pw.ThemeData.withFont(
-        base: await font('AtkinsonHyperlegibleNext-Regular'),
-        bold: await font('AtkinsonHyperlegibleNext-Bold'),
-      ).copyWith(
-        defaultTextStyle: const pw.TextStyle(color: ink, fontSize: 11),
-      ),
+      theme:
+          pw.ThemeData.withFont(
+            base: await font('AtkinsonHyperlegibleNext-Regular'),
+            bold: await font('AtkinsonHyperlegibleNext-Bold'),
+          ).copyWith(
+            defaultTextStyle: const pw.TextStyle(color: ink, fontSize: 11),
+          ),
     );
   }
 

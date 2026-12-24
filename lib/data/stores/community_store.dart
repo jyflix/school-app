@@ -48,9 +48,10 @@ class CommunityStore extends SchoolStore {
       });
   }
 
-  int unreadNotices(String personId) => noticesFor(personId)
-      .where((n) => n.authorId != personId && !n.readBy.contains(personId))
-      .length;
+  int unreadNotices(String personId) =>
+      noticesFor(personId)
+          .where((n) => n.authorId != personId && !n.readBy.contains(personId))
+          .length;
 
   Notice post({
     required String title,
@@ -104,9 +105,8 @@ class CommunityStore extends SchoolStore {
     ),
   );
 
-  void removeNotice(String noticeId) => commit(
-    () => _notices = _notices.where((n) => n.id != noticeId).toList(),
-  );
+  void removeNotice(String noticeId) =>
+      commit(() => _notices = _notices.where((n) => n.id != noticeId).toList());
 
   // Events -------------------------------------------------------------------
 
@@ -263,11 +263,11 @@ class CommunityStore extends SchoolStore {
   // Lost and found -----------------------------------------------------------
 
   /// Unclaimed first, then newest.
-  List<LostItem> get lostItems =>
-      [..._lost]..sort((a, b) {
-        if (a.status != b.status) return a.status.index - b.status.index;
-        return b.foundOn.compareTo(a.foundOn);
-      });
+  List<LostItem> get lostItems => [..._lost]
+    ..sort((a, b) {
+      if (a.status != b.status) return a.status.index - b.status.index;
+      return b.foundOn.compareTo(a.foundOn);
+    });
 
   void reportFound({
     required String name,

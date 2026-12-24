@@ -250,7 +250,12 @@ class Tag extends StatelessWidget {
         borderRadius: BorderRadius.circular(99),
       ),
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(icon == null ? 10 : 8, 4, 10, 4),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          icon == null ? 10 : 8,
+          4,
+          10,
+          4,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

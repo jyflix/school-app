@@ -70,9 +70,7 @@ Future<Student?> pickStudent(
   final person = await pickPerson(
     context,
     title: title,
-    from: classId == null
-        ? directory.students
-        : directory.studentsIn(classId),
+    from: classId == null ? directory.students : directory.studentsIn(classId),
   );
   return person as Student?;
 }

@@ -90,5 +90,4 @@ void main() {
     expect(find.text('Good morning, Maya'), findsOneWidget);
     await shot(tester, 'student-today');
   });
-
 }

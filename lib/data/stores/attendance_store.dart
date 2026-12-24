@@ -64,7 +64,8 @@ class AttendanceStore extends SchoolStore {
       classId: classId,
       date: dayOf(date),
       marks: {
-        for (final s in directory.studentsIn(classId)) s.id: _backStory(s, date),
+        for (final s in directory.studentsIn(classId))
+          s.id: _backStory(s, date),
       },
       takenBy: directory.classById(classId).homeroomTeacherId,
       takenAt: DateTime(date.year, date.month, date.day, 8, 14),
@@ -78,7 +79,9 @@ class AttendanceStore extends SchoolStore {
     final late = habit < 0.1 ? 0.1 : 0.015 + habit * 0.03;
     final roll = stableUnit('${s.id}/${dayKey(date)}');
     if (roll < absent) {
-      return roll < absent * 0.4 ? AttendanceMark.excused : AttendanceMark.absent;
+      return roll < absent * 0.4
+          ? AttendanceMark.excused
+          : AttendanceMark.absent;
     }
     return roll < absent + late ? AttendanceMark.late : AttendanceMark.present;
   }
@@ -181,9 +184,7 @@ class AttendanceStore extends SchoolStore {
       takenBy: by,
       takenAt: now,
     );
-    commit(
-      () => _registers = {..._registers, _key(classId, date): register},
-    );
+    commit(() => _registers = {..._registers, _key(classId, date): register});
     for (final entry in marks.entries) {
       final changed = before?.marks[entry.key] != entry.value;
       if (!changed) continue;

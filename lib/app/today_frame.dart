@@ -32,9 +32,7 @@ class TodayFrame extends StatelessWidget {
   static final dial = DayDial(
     start: TimetableStore.dayStart,
     end: TimetableStore.dayEnd,
-    stops: [
-      for (final b in TimetableStore.bells) (start: b.start, end: b.end),
-    ],
+    stops: [for (final b in TimetableStore.bells) (start: b.start, end: b.end)],
   );
 
   @override
@@ -82,7 +80,9 @@ class TodayFrame extends StatelessWidget {
             ],
           ),
           SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: PageFrame.margin(context)),
+            padding: EdgeInsets.symmetric(
+              horizontal: PageFrame.margin(context),
+            ),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -56,7 +56,8 @@ class SessionStore extends SchoolStore {
   ({Person? person, String? problem}) check(String email, String password) {
     final match = directory.people
         .where(
-          (p) => p.active && p.email.toLowerCase() == email.trim().toLowerCase(),
+          (p) =>
+              p.active && p.email.toLowerCase() == email.trim().toLowerCase(),
         )
         .firstOrNull;
     if (match == null) {

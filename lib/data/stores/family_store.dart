@@ -52,7 +52,8 @@ class FamilyStore extends SchoolStore {
       [slot.teacherId],
       kind: AlertKind.event,
       title: '${directory.nameOf(guardianId)} booked a meeting',
-      body: 'About ${directory.nameOf(studentId)}.'
+      body:
+          'About ${directory.nameOf(studentId)}.'
           '${topic.isEmpty ? '' : ' $topic'}',
       link: 'meetings',
     );
@@ -63,11 +64,8 @@ class FamilyStore extends SchoolStore {
     final slot = _slots.where((s) => s.id == slotId).firstOrNull;
     if (slot == null || !slot.isBooked) return;
     commit(
-      () => _slots = replaceWhere(
-        _slots,
-        (s) => s.id == slotId,
-        (s) => s.free(),
-      ),
+      () =>
+          _slots = replaceWhere(_slots, (s) => s.id == slotId, (s) => s.free()),
     );
     final other = by == slot.teacherId ? slot.guardianId! : slot.teacherId;
     inbox.notify(
@@ -80,7 +78,12 @@ class FamilyStore extends SchoolStore {
   }
 
   /// Adds back-to-back slots for a teacher. Skips any that already exist.
-  int openSlots(String teacherId, DateTime from, DateTime to, {int minutes = 10}) {
+  int openSlots(
+    String teacherId,
+    DateTime from,
+    DateTime to, {
+    int minutes = 10,
+  }) {
     final fresh = <MeetingSlot>[];
     for (
       var t = from;
@@ -123,7 +126,9 @@ class FamilyStore extends SchoolStore {
 
   /// Forms still waiting for an answer about one student.
   List<ConsentForm> unsigned(String studentId) => formsFor(studentId)
-      .where((f) => f.answerFor(studentId) == null && !f.dueOn.isBefore(clock.today))
+      .where(
+        (f) => f.answerFor(studentId) == null && !f.dueOn.isBefore(clock.today),
+      )
       .toList();
 
   void sign(

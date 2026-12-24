@@ -8,7 +8,11 @@ import '../../data/stores/directory_store.dart';
 
 /// Turns dates, times and amounts into words. Read it with `context.fmt`.
 final class Fmt {
-  const Fmt({required this.now, required this.use24Hour, required this.currency});
+  const Fmt({
+    required this.now,
+    required this.use24Hour,
+    required this.currency,
+  });
 
   final DateTime now;
   final bool use24Hour;
@@ -87,7 +91,8 @@ final class Fmt {
   /// Cents as money: `$1,350` or `$4.20`.
   String money(num cents) {
     final whole = cents.round() % 100 == 0;
-    final text = NumberFormat(whole ? '#,##0' : '#,##0.00').format(cents.abs() / 100);
+    final text = NumberFormat(whole ? '#,##0' : '#,##0.00')
+        .format(cents.abs() / 100);
     return '${cents < 0 ? '\u2212' : ''}$currency$text';
   }
 

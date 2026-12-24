@@ -90,8 +90,7 @@ class _RoleShellState extends State<RoleShell> {
                     active: tab == current,
                     from: _previous == null
                         ? 0
-                        : (_tabs.indexOf(tab) - _tabs.indexOf(_previous!))
-                              .sign
+                        : (_tabs.indexOf(tab) - _tabs.indexOf(_previous!)).sign
                               .toDouble(),
                     child: PrimaryScrollController(
                       controller: open.scroll,

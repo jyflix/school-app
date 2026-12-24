@@ -39,7 +39,9 @@ class CanteenStore extends SchoolStore {
   List<String> conflicts(Dish dish, String studentId) => directory
       .student(studentId)
       .allergies
-      .where((a) => dish.contains.any((c) => c.toLowerCase() == a.toLowerCase()))
+      .where(
+        (a) => dish.contains.any((c) => c.toLowerCase() == a.toLowerCase()),
+      )
       .toList();
 
   int balance(String studentId) => _wallet

@@ -37,14 +37,22 @@ void main() {
         Cast.maya,
         score: 19,
         comment: 'Neat labels',
-        strokes: const [PenStroke([.1, .1, .2, .2])],
+        strokes: const [
+          PenStroke([.1, .1, .2, .2]),
+        ],
       );
       expect(s.homework.statusFor(h, Cast.maya), HomeworkStatus.returned);
       expect(titles(s, Cast.maya).first, 'Draw a leaf is marked');
-      expect(s.inbox.forPerson(Cast.anita).first.body, 'Draw a leaf: 19 out of 20.');
+      expect(
+        s.inbox.forPerson(Cast.anita).first.body,
+        'Draw a leaf: 19 out of 20.',
+      );
       // Marked work cannot be edited afterwards.
       s.homework.saveDraft(h.id, Cast.maya, text: 'Changed');
-      expect(s.homework.submission(h.id, Cast.maya)!.text, contains('Stem, vein'));
+      expect(
+        s.homework.submission(h.id, Cast.maya)!.text,
+        contains('Stem, vein'),
+      );
     });
 
     test('becomes overdue on its own', () {
@@ -94,7 +102,10 @@ void main() {
           .firstWhere((r) => r.personId == Cast.maya);
       expect(titles(s, Cast.okafor).first, contains('Leave request'));
       s.leave.decide(request.id, approve: true, reply: 'Get well soon');
-      expect(s.attendance.markFor(Cast.maya, s.clock.today), AttendanceMark.excused);
+      expect(
+        s.attendance.markFor(Cast.maya, s.clock.today),
+        AttendanceMark.excused,
+      );
       expect(
         s.attendance.suggested('8B', addDays(s.clock.today, 1))[Cast.maya],
         AttendanceMark.excused,
@@ -106,11 +117,19 @@ void main() {
       final student = s.directory
           .studentsIn('7A')
           .firstWhere(
-            (x) => s.attendance.markFor(x.id, s.clock.today) == AttendanceMark.present,
+            (x) =>
+                s.attendance.markFor(x.id, s.clock.today) ==
+                AttendanceMark.present,
           );
       s.frontDesk.logLate(student.id, 'Traffic');
-      expect(s.attendance.markFor(student.id, s.clock.today), AttendanceMark.late);
-      expect(titles(s, student.guardianIds.first), contains('${student.firstName} arrived late'));
+      expect(
+        s.attendance.markFor(student.id, s.clock.today),
+        AttendanceMark.late,
+      );
+      expect(
+        titles(s, student.guardianIds.first),
+        contains('${student.firstName} arrived late'),
+      );
     });
   });
 
@@ -198,7 +217,9 @@ void main() {
 
   group('library', () {
     test('a returned book goes to the next reader in the queue', () {
-      final loan = s.library.openLoans.firstWhere((l) => l.bookId == 'bk-hound');
+      final loan = s.library.openLoans.firstWhere(
+        (l) => l.bookId == 'bk-hound',
+      );
       expect(s.library.available('bk-hound'), 0);
       s.library.returnBook(loan.id);
       expect(s.library.reservationOf('bk-hound', Cast.maya)!.ready, isTrue);
@@ -217,7 +238,9 @@ void main() {
         expect(s.library.renew(candle.id), isNull);
       }
       expect(s.library.renew(candle.id), isNotNull);
-      final hound = s.library.openLoans.firstWhere((l) => l.bookId == 'bk-hound');
+      final hound = s.library.openLoans.firstWhere(
+        (l) => l.bookId == 'bk-hound',
+      );
       expect(s.library.renew(hound.id), isNotNull);
     });
 
@@ -314,9 +337,18 @@ void main() {
       authorId: Cast.okafor,
       audience: const Audience(classIds: {'8B'}, roles: {Role.student}),
     );
-    expect(s.community.noticesFor(Cast.maya).map((n) => n.id), contains(notice.id));
-    expect(s.community.noticesFor(Cast.leo).map((n) => n.id), isNot(contains(notice.id)));
-    expect(s.community.noticesFor(Cast.bell).map((n) => n.id), isNot(contains(notice.id)));
+    expect(
+      s.community.noticesFor(Cast.maya).map((n) => n.id),
+      contains(notice.id),
+    );
+    expect(
+      s.community.noticesFor(Cast.leo).map((n) => n.id),
+      isNot(contains(notice.id)),
+    );
+    expect(
+      s.community.noticesFor(Cast.bell).map((n) => n.id),
+      isNot(contains(notice.id)),
+    );
 
     final thread = s.chat.openWith(Cast.anita, Cast.cho);
     s.chat.send(thread.id, Cast.anita, 'Thank you for the assembly');
@@ -327,18 +359,31 @@ void main() {
     final poll = s.community.pollsFor(Cast.maya).firstWhere(s.community.isOpen);
     s.community.vote(poll.id, Cast.maya, 1);
     s.community.vote(poll.id, Cast.maya, 2);
-    final after = s.community.pollsFor(Cast.maya).firstWhere((p) => p.id == poll.id);
+    final after = s.community
+        .pollsFor(Cast.maya)
+        .firstWhere((p) => p.id == poll.id);
     expect(after.votes[Cast.maya], 2);
   });
 
   test('meetings, consent, clubs, merits and lunch', () {
-    final slot = s.family.slots(teacherId: Cast.okafor).firstWhere((x) => !x.isBooked);
+    final slot = s.family
+        .slots(teacherId: Cast.okafor)
+        .firstWhere((x) => !x.isBooked);
     expect(
-      s.family.book(slot.id, guardianId: Cast.anita, studentId: Cast.maya, topic: 'Science fair'),
+      s.family.book(
+        slot.id,
+        guardianId: Cast.anita,
+        studentId: Cast.maya,
+        topic: 'Science fair',
+      ),
       isTrue,
     );
     expect(
-      s.family.book(slot.id, guardianId: s.directory.guardians.last.id, studentId: Cast.leo),
+      s.family.book(
+        slot.id,
+        guardianId: s.directory.guardians.last.id,
+        studentId: Cast.leo,
+      ),
       isFalse,
     );
     expect(titles(s, Cast.okafor).first.toLowerCase(), contains('meeting'));
@@ -349,9 +394,14 @@ void main() {
       studentId: Cast.maya,
       signedBy: Cast.anita,
       agreed: true,
-      signature: const [[.1, .1, .2, .2]],
+      signature: const [
+        [.1, .1, .2, .2],
+      ],
     );
-    expect(s.family.unsigned(Cast.maya).map((f) => f.id), isNot(contains(form.id)));
+    expect(
+      s.family.unsigned(Cast.maya).map((f) => f.id),
+      isNot(contains(form.id)),
+    );
 
     final full = s.community.clubs.firstWhere((c) => c.isFull);
     expect(s.community.toggleClub(full.id, Cast.maya), isFalse);
@@ -363,7 +413,12 @@ void main() {
     final house = s.directory.student(Cast.maya).house;
     final points = s.recognition.pointsOf(Cast.maya);
     final racing = s.recognition.housePoints(house);
-    s.recognition.award(studentId: Cast.maya, givenBy: Cast.okafor, points: 5, reason: 'Kindness');
+    s.recognition.award(
+      studentId: Cast.maya,
+      givenBy: Cast.okafor,
+      points: 5,
+      reason: 'Kindness',
+    );
     expect(s.recognition.pointsOf(Cast.maya), points + 5);
     expect(s.recognition.housePoints(house), racing + 5);
 
@@ -374,7 +429,9 @@ void main() {
     s.canteen.cancelOrder(s.canteen.orderFor(Cast.maya, s.clock.today)!.id);
     expect(s.canteen.balance(Cast.maya), balance);
     // Tuesday is satay day, and Leo cannot have peanuts.
-    expect(s.canteen.conflicts(s.canteen.dish('d-satay'), Cast.leo), ['Peanuts']);
+    expect(s.canteen.conflicts(s.canteen.dish('d-satay'), Cast.leo), [
+      'Peanuts',
+    ]);
     expect(
       s.canteen.order(Cast.leo, s.clock.today, ['d-satay']),
       'Satay noodles contains peanuts, which Leo is allergic to',

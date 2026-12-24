@@ -73,7 +73,9 @@ class FinanceStore extends SchoolStore {
       .fold(0, (sum, p) => sum + p.amount);
 
   int collectedIn(DateTime month) => _payments
-      .where((p) => p.paidAt.year == month.year && p.paidAt.month == month.month)
+      .where(
+        (p) => p.paidAt.year == month.year && p.paidAt.month == month.month,
+      )
       .fold(0, (sum, p) => sum + p.amount);
 
   int spentIn(DateTime month) => _expenses
@@ -176,9 +178,7 @@ class FinanceStore extends SchoolStore {
             dueOn: dueOn,
           ),
     ];
-    commit(
-      () => _invoices = {..._invoices, for (final i in fresh) i.id: i},
-    );
+    commit(() => _invoices = {..._invoices, for (final i in fresh) i.id: i});
     for (final i in fresh) {
       final student = directory.student(i.studentId);
       inbox.notify(
@@ -200,7 +200,8 @@ class FinanceStore extends SchoolStore {
           .where(
             (e) =>
                 month == null ||
-                (e.spentOn.year == month.year && e.spentOn.month == month.month),
+                (e.spentOn.year == month.year &&
+                    e.spentOn.month == month.month),
           )
           .toList()
         ..sort((a, b) => b.spentOn.compareTo(a.spentOn));
@@ -211,9 +212,8 @@ class FinanceStore extends SchoolStore {
     for (final e in expenses(month: month)) {
       totals[e.category] = (totals[e.category] ?? 0) + e.amount;
     }
-    return [
-      for (final t in totals.entries) (category: t.key, amount: t.value),
-    ]..sort((a, b) => b.amount.compareTo(a.amount));
+    return [for (final t in totals.entries) (category: t.key, amount: t.value)]
+      ..sort((a, b) => b.amount.compareTo(a.amount));
   }
 
   void addExpense({
@@ -258,9 +258,8 @@ class FinanceStore extends SchoolStore {
   );
 
   /// Staff still to be paid for a month.
-  List<Staff> unpaidStaff(DateTime month) => directory.staffMembers
-      .where((s) => !isPaid(s.id, month))
-      .toList();
+  List<Staff> unpaidStaff(DateTime month) =>
+      directory.staffMembers.where((s) => !isPaid(s.id, month)).toList();
 
   Payslip preview(Staff s, DateTime month) => Payslip(
     staffId: s.id,

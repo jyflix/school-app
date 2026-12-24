@@ -25,7 +25,8 @@ class ChatStore extends SchoolStore {
           return bt.compareTo(at);
         });
 
-  ChatThread? thread(String id) => _threads.where((t) => t.id == id).firstOrNull;
+  ChatThread? thread(String id) =>
+      _threads.where((t) => t.id == id).firstOrNull;
 
   int unread(String personId) =>
       threadsFor(personId).fold(0, (sum, t) => sum + t.unreadFor(personId));
@@ -50,7 +51,11 @@ class ChatStore extends SchoolStore {
         )
         .firstOrNull;
     if (existing != null) return existing;
-    final t = ChatThread(id: newId('chat'), memberIds: [me, other], messages: const []);
+    final t = ChatThread(
+      id: newId('chat'),
+      memberIds: [me, other],
+      messages: const [],
+    );
     commit(() => _threads = [..._threads, t]);
     return t;
   }

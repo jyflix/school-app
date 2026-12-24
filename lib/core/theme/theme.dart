@@ -35,30 +35,31 @@ ThemeData buildTheme(Role role, Brightness brightness) =>
 
 ThemeData themeFrom(Palette p) {
   final type = AppType.of(p);
-  final scheme = ColorScheme.fromSeed(
-    seedColor: p.accent,
-    brightness: p.brightness,
-  ).copyWith(
-    primary: p.accent,
-    onPrimary: p.onAccent,
-    primaryContainer: p.wash,
-    onPrimaryContainer: p.ink,
-    secondary: p.accent,
-    onSecondary: p.onAccent,
-    surface: p.canvas,
-    onSurface: p.ink,
-    onSurfaceVariant: p.inkSoft,
-    surfaceContainerLowest: p.canvas,
-    surfaceContainerLow: p.raised,
-    surfaceContainer: p.raised,
-    surfaceContainerHigh: p.raised,
-    surfaceContainerHighest: p.surface,
-    surfaceTint: Colors.transparent,
-    outline: p.inkFaint,
-    outlineVariant: p.line,
-    error: p.badText,
-    onError: p.canvas,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: p.accent,
+        brightness: p.brightness,
+      ).copyWith(
+        primary: p.accent,
+        onPrimary: p.onAccent,
+        primaryContainer: p.wash,
+        onPrimaryContainer: p.ink,
+        secondary: p.accent,
+        onSecondary: p.onAccent,
+        surface: p.canvas,
+        onSurface: p.ink,
+        onSurfaceVariant: p.inkSoft,
+        surfaceContainerLowest: p.canvas,
+        surfaceContainerLow: p.raised,
+        surfaceContainer: p.raised,
+        surfaceContainerHigh: p.raised,
+        surfaceContainerHighest: p.surface,
+        surfaceTint: Colors.transparent,
+        outline: p.inkFaint,
+        outlineVariant: p.line,
+        error: p.badText,
+        onError: p.canvas,
+      );
   OutlineInputBorder border(Color color, [double width = 1]) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.circular(Corners.control),
@@ -77,7 +78,12 @@ ThemeData themeFrom(Palette p) {
     hoverColor: p.ink.withValues(alpha: .04),
     focusColor: p.accent.withValues(alpha: .12),
     dividerTheme: DividerThemeData(color: p.line, thickness: 1, space: 1),
-    iconTheme: IconThemeData(color: p.ink, size: 24, weight: 500, opticalSize: 24),
+    iconTheme: IconThemeData(
+      color: p.ink,
+      size: 24,
+      weight: 500,
+      opticalSize: 24,
+    ),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: p.accent,
       selectionColor: p.accent.withValues(alpha: .24),
@@ -102,7 +108,9 @@ ThemeData themeFrom(Palette p) {
       modalBarrierColor: Colors.black.withValues(alpha: p.isDark ? .6 : .42),
       elevation: 0,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Corners.sheet)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(Corners.sheet),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
     ),
@@ -180,7 +188,9 @@ ThemeData themeFrom(Palette p) {
 
 /// Status bar and navigation bar icons that stay readable over [background].
 SystemUiOverlayStyle overlayFor(Brightness background) {
-  final icons = background == Brightness.dark ? Brightness.light : Brightness.dark;
+  final icons = background == Brightness.dark
+      ? Brightness.light
+      : Brightness.dark;
   return SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarBrightness: background,

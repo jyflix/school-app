@@ -79,3 +79,10 @@ Future<void> settle(WidgetTester tester, [int ms = 2200]) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+/// Finds a [RoundButton] by its label. (`find.byTooltip` looks for the tooltip
+/// that used to live in the Flutter SDK, not the one in `material_ui`.)
+Finder roundButton(String label) => find.byWidgetPredicate(
+  (w) => w is RoundButton && w.label == label,
+  description: 'round button "$label"',
+);

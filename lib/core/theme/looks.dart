@@ -60,16 +60,34 @@ final class SubjectLook {
 
   static SubjectLook of(String subjectId) => switch (subjectId) {
     'math' => const SubjectLook(Color(0xFF257DE0), Symbols.calculate_rounded),
-    'english' => const SubjectLook(Color(0xFFD9487D), Symbols.edit_note_rounded),
+    'english' => const SubjectLook(
+      Color(0xFFD9487D),
+      Symbols.edit_note_rounded,
+    ),
     'science' => const SubjectLook(Color(0xFF1B9E4B), Symbols.science_rounded),
-    'history' => const SubjectLook(Color(0xFFE0662B), Symbols.history_edu_rounded),
+    'history' => const SubjectLook(
+      Color(0xFFE0662B),
+      Symbols.history_edu_rounded,
+    ),
     'geography' => const SubjectLook(Color(0xFF0E8FA6), Symbols.public_rounded),
-    'spanish' => const SubjectLook(Color(0xFFE0A100), Symbols.translate_rounded),
-    'computing' => const SubjectLook(Color(0xFF6A4CE2), Symbols.terminal_rounded),
+    'spanish' => const SubjectLook(
+      Color(0xFFE0A100),
+      Symbols.translate_rounded,
+    ),
+    'computing' => const SubjectLook(
+      Color(0xFF6A4CE2),
+      Symbols.terminal_rounded,
+    ),
     'art' => const SubjectLook(Color(0xFFE0484A), Symbols.palette_rounded),
     'music' => const SubjectLook(Color(0xFF00A58A), Symbols.music_note_rounded),
-    'pe' => const SubjectLook(Color(0xFF6E9B1C), Symbols.directions_run_rounded),
-    'reading' => const SubjectLook(Color(0xFF6B7A99), Symbols.auto_stories_rounded),
+    'pe' => const SubjectLook(
+      Color(0xFF6E9B1C),
+      Symbols.directions_run_rounded,
+    ),
+    'reading' => const SubjectLook(
+      Color(0xFF6B7A99),
+      Symbols.auto_stories_rounded,
+    ),
     _ => const SubjectLook(Color(0xFF6B7A99), Symbols.school_rounded),
   };
 }

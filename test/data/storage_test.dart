@@ -39,28 +39,43 @@ void main() {
         SchoolStorage.load(SchoolClock.fixed(at), SchoolStorage(prefs));
 
     test('remembers who signed in and what they changed', () async {
-      final first = await SchoolStorage.load(SchoolClock.fixed(tuesday), storage);
+      final first = await SchoolStorage.load(
+        SchoolClock.fixed(tuesday),
+        storage,
+      );
       first.session.signInAs(Cast.maya);
       first.homework.submit('hw-8b-lab', Cast.maya, text: 'All done');
       await storage.flush();
 
       final again = await open(tuesday.add(const Duration(minutes: 5)));
       expect(again.session.me.id, Cast.maya);
-      expect(again.homework.submission('hw-8b-lab', Cast.maya)!.text, 'All done');
+      expect(
+        again.homework.submission('hw-8b-lab', Cast.maya)!.text,
+        'All done',
+      );
       expect(again.inbox.forPerson(Cast.okafor).first.title, contains('Maya'));
     });
 
     test('keeps changes on later days', () async {
-      final first = await SchoolStorage.load(SchoolClock.fixed(tuesday), storage);
+      final first = await SchoolStorage.load(
+        SchoolClock.fixed(tuesday),
+        storage,
+      );
       first.homework.submit('hw-8b-lab', Cast.maya, text: 'All done');
       await storage.flush();
       final later = await open(tuesday.add(const Duration(days: 9)));
-      expect(later.homework.submission('hw-8b-lab', Cast.maya)!.text, 'All done');
+      expect(
+        later.homework.submission('hw-8b-lab', Cast.maya)!.text,
+        'All done',
+      );
       expect(later.homework.byId('hw-8b-lab').setOn.isBefore(tuesday), isTrue);
     });
 
     test('refreshes untouched demo data, but stays signed in', () async {
-      final first = await SchoolStorage.load(SchoolClock.fixed(tuesday), storage);
+      final first = await SchoolStorage.load(
+        SchoolClock.fixed(tuesday),
+        storage,
+      );
       first.session.signInAs(Cast.bell);
       await storage.flush();
       final later = await open(tuesday.add(const Duration(days: 30)));
@@ -76,7 +91,10 @@ void main() {
     });
 
     test('clearing forgets everything', () async {
-      final first = await SchoolStorage.load(SchoolClock.fixed(tuesday), storage);
+      final first = await SchoolStorage.load(
+        SchoolClock.fixed(tuesday),
+        storage,
+      );
       first.session.signInAs(Cast.maya);
       await storage.flush();
       await storage.clear();

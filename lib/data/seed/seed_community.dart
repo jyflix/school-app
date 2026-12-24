@@ -29,20 +29,31 @@ List<Notice> demoNotices(DateTime now, List<Person> people) {
 
   /// A stable share of readers for a notice, so counts look lived-in. The demo
   /// accounts still find something new to read.
-  Set<String> readers(String id, double share, {Set<String> except = const {}}) => {
+  Set<String> readers(
+    String id,
+    double share, {
+    Set<String> except = const {},
+  }) => {
     for (final p in everyone)
       if (stableUnit('read/$id/$p') < share && !except.contains(p)) p,
   };
   const demo = {
-    Cast.maya, Cast.anita, Cast.okafor, Cast.cho,
-    Cast.bell, Cast.duarte, Cast.nowak, Cast.mbeki,
+    Cast.maya,
+    Cast.anita,
+    Cast.okafor,
+    Cast.cho,
+    Cast.bell,
+    Cast.duarte,
+    Cast.nowak,
+    Cast.mbeki,
   };
   final yesterday = _school(now, -1);
   return [
     Notice(
       id: 'nt-fair',
       title: 'Science fair sign-ups close this week',
-      body: 'Pairs or solo, any topic, any grade. Give your project title to '
+      body:
+          'Pairs or solo, any topic, any grade. Give your project title to '
           'your science teacher. Tables, power sockets and one volcano per '
           'person are provided.',
       authorId: Cast.cho,
@@ -54,7 +65,8 @@ List<Notice> demoNotices(DateTime now, List<Person> people) {
     Notice(
       id: 'nt-goggles',
       title: 'Bring your goggles',
-      body: 'We are heating things tomorrow. No goggles, no Bunsen burner. Long '
+      body:
+          'We are heating things tomorrow. No goggles, no Bunsen burner. Long '
           'hair tied back, please.',
       authorId: Cast.okafor,
       postedAt: _at(dayOf(now), 8, 5),
@@ -68,7 +80,8 @@ List<Notice> demoNotices(DateTime now, List<Person> people) {
     Notice(
       id: 'nt-ptm',
       title: 'Parent-teacher meetings: booking is open',
-      body: 'Ten-minute slots with every teacher. Book from the Meetings page, '
+      body:
+          'Ten-minute slots with every teacher. Book from the Meetings page, '
           'and add a line about what you want to cover so we can prepare.',
       authorId: Cast.cho,
       postedAt: _at(_school(now, -2), 9),
@@ -78,7 +91,8 @@ List<Notice> demoNotices(DateTime now, List<Person> people) {
     Notice(
       id: 'nt-library',
       title: 'The library stays open until 4:30',
-      body: 'Come and read, revise or just be somewhere quiet. Tuesdays and '
+      body:
+          'Come and read, revise or just be somewhere quiet. Tuesdays and '
           'Thursdays, all term. Snacks stay outside.',
       authorId: Cast.duarte,
       postedAt: _at(_school(now, -3), 12, 20),
@@ -87,7 +101,8 @@ List<Notice> demoNotices(DateTime now, List<Person> people) {
     Notice(
       id: 'nt-staff',
       title: 'Staff meeting moves to 3:00',
-      body: 'We will be in the library this time. Agenda: exam timetable, '
+      body:
+          'We will be in the library this time. Agenda: exam timetable, '
           'science fair duties and the car park.',
       authorId: Cast.cho,
       postedAt: _at(yesterday, 11),
@@ -97,7 +112,8 @@ List<Notice> demoNotices(DateTime now, List<Person> people) {
     Notice(
       id: 'nt-cross',
       title: 'Cross-country: three medals',
-      body: 'Well run, everyone. Special mention to the Grade 6 team, who '
+      body:
+          'Well run, everyone. Special mention to the Grade 6 team, who '
           'finished holding hands and still came second.',
       authorId: Cast.brown,
       postedAt: _at(_school(now, -4), 15, 40),
@@ -107,7 +123,8 @@ List<Notice> demoNotices(DateTime now, List<Person> people) {
     Notice(
       id: 'nt-bus',
       title: 'North loop: Mill Lane stop has moved',
-      body: 'Roadworks until the end of the month. The bus now stops outside the '
+      body:
+          'Roadworks until the end of the month. The bus now stops outside the '
           'bakery, 50 metres up the hill.',
       authorId: Cast.mbeki,
       postedAt: _at(_school(now, -5), 13),
@@ -161,7 +178,8 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
     SchoolEvent(
       id: 'ev-photo',
       title: 'Class photo day',
-      about: 'Full uniform and your best ordinary face. Siblings can ask for a '
+      about:
+          'Full uniform and your best ordinary face. Siblings can ask for a '
           'photo together at break.',
       kind: EventKind.academic,
       startsAt: _at(photo, 9),
@@ -171,7 +189,8 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
     SchoolEvent(
       id: 'ev-football',
       title: 'House football final',
-      about: 'Aurora play Comet for the cup. Bring something in your house '
+      about:
+          'Aurora play Comet for the cup. Bring something in your house '
           'colour and something to shout with.',
       kind: EventKind.sports,
       startsAt: _at(football, 15),
@@ -182,13 +201,16 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
     SchoolEvent(
       id: 'ev-meetings',
       title: 'Parent-teacher meetings',
-      about: 'Ten minutes with each teacher. Book your slots ahead so nobody '
+      about:
+          'Ten minutes with each teacher. Book your slots ahead so nobody '
           'waits in a corridor.',
       kind: EventKind.meeting,
       startsAt: _at(meetings, 16),
       endsAt: _at(meetings, 18),
       place: 'Classrooms',
-      audience: const Audience(roles: {Role.parent, Role.teacher, Role.admin, Role.frontDesk}),
+      audience: const Audience(
+        roles: {Role.parent, Role.teacher, Role.admin, Role.frontDesk},
+      ),
       rsvps: replies('meetings', .45, roles: {Role.parent}),
     ),
     SchoolEvent(
@@ -204,7 +226,8 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
     SchoolEvent(
       id: 'ev-fair',
       title: 'Science fair',
-      about: 'Forty tables of home-made experiments. Families are welcome from '
+      about:
+          'Forty tables of home-made experiments. Families are welcome from '
           '2:30, and voting for the people\u2019s choice closes at 4:00.',
       kind: EventKind.academic,
       startsAt: _at(fair, 13),
@@ -215,7 +238,8 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
     SchoolEvent(
       id: 'ev-trip',
       title: 'Grade 8 museum trip',
-      about: 'A day at the science museum, with a planetarium show after lunch. '
+      about:
+          'A day at the science museum, with a planetarium show after lunch. '
           'Packed lunch and a signed consent form needed.',
       kind: EventKind.trip,
       startsAt: _at(trip, 8, 30),
@@ -226,7 +250,8 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
     SchoolEvent(
       id: 'ev-concert',
       title: 'School concert',
-      about: 'Choir, band and one very ambitious violin solo. Tickets are free, '
+      about:
+          'Choir, band and one very ambitious violin solo. Tickets are free, '
           'but let us know you are coming so we put out enough chairs.',
       kind: EventKind.arts,
       startsAt: _at(concert, 18),
@@ -248,7 +273,12 @@ List<SchoolEvent> demoEvents(DateTime now, List<Person> people) {
 }
 
 List<Poll> demoPolls(DateTime now, List<Person> people) {
-  Map<String, int> votes(String id, int options, bool Function(Person) who, double share) => {
+  Map<String, int> votes(
+    String id,
+    int options,
+    bool Function(Person) who,
+    double share,
+  ) => {
     for (final p in people)
       if (who(p) && stableUnit('vote/$id/${p.id}') < share)
         p.id: stableHash('$id=${p.id}') % (options + 1) % options,
@@ -270,16 +300,30 @@ List<Poll> demoPolls(DateTime now, List<Person> people) {
       authorId: Cast.cho,
       closesAt: _at(_school(now, 6), 18),
       audience: const Audience(roles: {Role.parent}),
-      votes: votes('evening', 3, (p) => p is Guardian && p.id != Cast.anita, .4),
+      votes: votes(
+        'evening',
+        3,
+        (p) => p is Guardian && p.id != Cast.anita,
+        .4,
+      ),
     ),
     Poll(
       id: 'pl-staff',
       question: 'What should the staff room get first?',
-      options: const ['A better coffee machine', 'New chairs', 'A quiet corner'],
+      options: const [
+        'A better coffee machine',
+        'New chairs',
+        'A quiet corner',
+      ],
       authorId: Cast.mbeki,
       closesAt: _at(_school(now, 2), 16),
       audience: const Audience(roles: _staffRoles),
-      votes: votes('staff', 3, (p) => p is Staff && p.id != Cast.okafor && p.id != Cast.cho, .7),
+      votes: votes(
+        'staff',
+        3,
+        (p) => p is Staff && p.id != Cast.okafor && p.id != Cast.cho,
+        .7,
+      ),
     ),
     Poll(
       id: 'pl-colour',
@@ -294,8 +338,10 @@ List<Poll> demoPolls(DateTime now, List<Person> people) {
 
 List<Club> demoClubs(List<Student> students) {
   Set<String> members(String id, int count, {Set<String> plus = const {}}) {
-    final pool = [for (final s in students) if (s.id != Cast.maya && s.id != Cast.leo) s.id]
-      ..sort((a, b) => stableHash('$id/$a').compareTo(stableHash('$id/$b')));
+    final pool = [
+      for (final s in students)
+        if (s.id != Cast.maya && s.id != Cast.leo) s.id,
+    ]..sort((a, b) => stableHash('$id/$a').compareTo(stableHash('$id/$b')));
     return {...plus, ...pool.take(count)};
   }
 
@@ -303,7 +349,8 @@ List<Club> demoClubs(List<Student> students) {
     Club(
       id: 'cl-garden',
       name: 'Eco garden',
-      about: 'Grow food, build bug hotels and work out what the slugs are up to.',
+      about:
+          'Grow food, build bug hotels and work out what the slugs are up to.',
       leadId: Cast.okafor,
       weekday: DateTime.wednesday,
       time: 14 * 60 + 50,
@@ -451,13 +498,20 @@ List<ChatThread> demoChats(DateTime now, List<Student> students) {
   final longAgo = addDays(today, -1);
 
   /// Everyone has read up to yesterday, plus whoever is listed up to now.
-  Map<String, DateTime> read(List<String> members, {List<String> all = const []}) => {
-    for (final id in members) id: all.contains(id) ? now : longAgo,
-  };
+  Map<String, DateTime> read(
+    List<String> members, {
+    List<String> all = const [],
+  }) => {for (final id in members) id: all.contains(id) ? now : longAgo};
 
   final science = [Cast.okafor, Cast.maya, for (var i = 0; i < 8; i++) mate(i)];
   final study = [Cast.maya, mate(1), mate(4)];
-  const grade8 = [Cast.okafor, Cast.whitlock, Cast.petrov, Cast.solberg, Cast.moreno];
+  const grade8 = [
+    Cast.okafor,
+    Cast.whitlock,
+    Cast.petrov,
+    Cast.solberg,
+    Cast.moreno,
+  ];
   const office = [Cast.cho, Cast.bell, Cast.mbeki, Cast.duarte];
 
   return [
@@ -465,11 +519,35 @@ List<ChatThread> demoChats(DateTime now, List<Student> students) {
       id: 'ch-anita-okafor',
       memberIds: const [Cast.anita, Cast.okafor],
       messages: [
-        m(Cast.anita, -3, 18, 20, 'Hello Mr Okafor, how is Maya getting on since the mid-terms?'),
-        m(Cast.okafor, -3, 19, 2, 'Really well. Her food web was one of the best in the class.'),
-        m(Cast.okafor, -3, 19, 3, 'She could speak up more. Her ideas are better than she thinks.'),
+        m(
+          Cast.anita,
+          -3,
+          18,
+          20,
+          'Hello Mr Okafor, how is Maya getting on since the mid-terms?',
+        ),
+        m(
+          Cast.okafor,
+          -3,
+          19,
+          2,
+          'Really well. Her food web was one of the best in the class.',
+        ),
+        m(
+          Cast.okafor,
+          -3,
+          19,
+          3,
+          'She could speak up more. Her ideas are better than she thinks.',
+        ),
         m(Cast.anita, -3, 19, 15, 'That is lovely to hear. I will nudge her.'),
-        m(Cast.anita, 0, 7, 48, 'Is she allowed to bring plants from home for the science fair?'),
+        m(
+          Cast.anita,
+          0,
+          7,
+          48,
+          'Is she allowed to bring plants from home for the science fair?',
+        ),
       ],
       readAt: read(const [Cast.anita, Cast.okafor], all: const [Cast.anita]),
     ),
@@ -477,7 +555,13 @@ List<ChatThread> demoChats(DateTime now, List<Student> students) {
       id: 'ch-anita-diallo',
       memberIds: const [Cast.anita, Cast.diallo],
       messages: [
-        m(Cast.diallo, -1, 15, 5, 'Leo measured his bean three times today. It is now officially a class pet.'),
+        m(
+          Cast.diallo,
+          -1,
+          15,
+          5,
+          'Leo measured his bean three times today. It is now officially a class pet.',
+        ),
         m(Cast.anita, -1, 17, 30, 'He has named it Kevin.'),
         m(Cast.diallo, 0, 8, 2, 'Kevin has a name badge as of this morning.'),
       ],
@@ -488,12 +572,30 @@ List<ChatThread> demoChats(DateTime now, List<Student> students) {
       title: '8B Science',
       memberIds: science,
       messages: [
-        m(Cast.okafor, -1, 15, 30, 'Lab write-ups are due tomorrow at the first bell. Half a page is fine.'),
+        m(
+          Cast.okafor,
+          -1,
+          15,
+          30,
+          'Lab write-ups are due tomorrow at the first bell. Half a page is fine.',
+        ),
         m(mate(2), -1, 16, 12, 'Do we have to draw the beaker?'),
-        m(Cast.okafor, -1, 16, 20, 'A sketch helps. It does not have to be good.'),
+        m(
+          Cast.okafor,
+          -1,
+          16,
+          20,
+          'A sketch helps. It does not have to be good.',
+        ),
         m(mate(5), -1, 16, 21, 'Mine looks like a hat'),
         m(Cast.maya, -1, 16, 25, 'A scientific hat'),
-        m(Cast.okafor, 0, 8, 6, 'Goggles tomorrow, please. We are heating copper sulfate.'),
+        m(
+          Cast.okafor,
+          0,
+          8,
+          6,
+          'Goggles tomorrow, please. We are heating copper sulfate.',
+        ),
       ],
       readAt: read(science, all: const [Cast.okafor]),
     ),
@@ -512,18 +614,51 @@ List<ChatThread> demoChats(DateTime now, List<Student> students) {
       id: 'ch-maya-okafor',
       memberIds: const [Cast.maya, Cast.okafor],
       messages: [
-        m(Cast.maya, -2, 15, 12, 'Can I test two kinds of light for the science fair?'),
-        m(Cast.okafor, -2, 15, 40, 'Great idea. Change one thing at a time and keep the distance the same.'),
+        m(
+          Cast.maya,
+          -2,
+          15,
+          12,
+          'Can I test two kinds of light for the science fair?',
+        ),
+        m(
+          Cast.okafor,
+          -2,
+          15,
+          40,
+          'Great idea. Change one thing at a time and keep the distance the same.',
+        ),
       ],
-      readAt: read(const [Cast.maya, Cast.okafor], all: const [Cast.maya, Cast.okafor]),
+      readAt: read(
+        const [Cast.maya, Cast.okafor],
+        all: const [Cast.maya, Cast.okafor],
+      ),
     ),
     ChatThread(
       id: 'ch-cho-okafor',
       memberIds: const [Cast.cho, Cast.okafor],
       messages: [
-        m(Cast.cho, -1, 14, 10, 'How many tables do you need for the science fair?'),
-        m(Cast.okafor, -1, 14, 35, 'Forty, and as many extension leads as we own.'),
-        m(Cast.cho, 0, 9, 55, 'Done. Could you also cover the opening speech? Two minutes.'),
+        m(
+          Cast.cho,
+          -1,
+          14,
+          10,
+          'How many tables do you need for the science fair?',
+        ),
+        m(
+          Cast.okafor,
+          -1,
+          14,
+          35,
+          'Forty, and as many extension leads as we own.',
+        ),
+        m(
+          Cast.cho,
+          0,
+          9,
+          55,
+          'Done. Could you also cover the opening speech? Two minutes.',
+        ),
       ],
       readAt: read(const [Cast.cho, Cast.okafor], all: const [Cast.cho]),
     ),
@@ -532,7 +667,13 @@ List<ChatThread> demoChats(DateTime now, List<Student> students) {
       title: 'Grade 8 teachers',
       memberIds: grade8,
       messages: [
-        m(Cast.whitlock, -1, 12, 5, 'Can we stagger homework next week? Three due on the same day again.'),
+        m(
+          Cast.whitlock,
+          -1,
+          12,
+          5,
+          'Can we stagger homework next week? Three due on the same day again.',
+        ),
         m(Cast.solberg, -1, 12, 9, 'I can move mine to Friday.'),
         m(Cast.petrov, -1, 12, 30, 'Maths will be light. I promise.'),
       ],
@@ -554,15 +695,30 @@ List<ChatThread> demoChats(DateTime now, List<Student> students) {
       memberIds: const [Cast.cho, Cast.bell],
       messages: [
         m(Cast.cho, -1, 16, 0, 'Where are we with instalment 4?'),
-        m(Cast.bell, -1, 16, 18, 'A little over half are in. I will send reminders before the due date.'),
+        m(
+          Cast.bell,
+          -1,
+          16,
+          18,
+          'A little over half are in. I will send reminders before the due date.',
+        ),
       ],
-      readAt: read(const [Cast.cho, Cast.bell], all: const [Cast.cho, Cast.bell]),
+      readAt: read(
+        const [Cast.cho, Cast.bell],
+        all: const [Cast.cho, Cast.bell],
+      ),
     ),
     ChatThread(
       id: 'ch-nowak-mbeki',
       memberIds: const [Cast.nowak, Cast.mbeki],
       messages: [
-        m(Cast.nowak, -1, 14, 20, 'The side gate sticks. Can someone look at it before the afternoon run?'),
+        m(
+          Cast.nowak,
+          -1,
+          14,
+          20,
+          'The side gate sticks. Can someone look at it before the afternoon run?',
+        ),
         m(Cast.mbeki, -1, 14, 26, 'On it. I have logged a request.'),
         m(Cast.mbeki, 0, 9, 40, 'Fixed! Give it a push and it glides.'),
       ],
@@ -575,22 +731,44 @@ List<ChatThread> demoChats(DateTime now, List<Student> students) {
         m(Cast.anita, -4, 7, 10, 'Leo left a red glove on the bus, I think.'),
         m(Cast.nowak, -4, 8, 15, 'Found it. It is at the front desk now.'),
       ],
-      readAt: read(const [Cast.anita, Cast.nowak], all: const [Cast.anita, Cast.nowak]),
+      readAt: read(
+        const [Cast.anita, Cast.nowak],
+        all: const [Cast.anita, Cast.nowak],
+      ),
     ),
     ChatThread(
       id: 'ch-duarte-whitlock',
       memberIds: const [Cast.duarte, Cast.whitlock],
       messages: [
-        m(Cast.whitlock, -2, 11, 50, 'Do we have a class set of A Christmas Carol?'),
-        m(Cast.duarte, -2, 12, 15, 'Twelve copies, and four are out. I can chase them.'),
+        m(
+          Cast.whitlock,
+          -2,
+          11,
+          50,
+          'Do we have a class set of A Christmas Carol?',
+        ),
+        m(
+          Cast.duarte,
+          -2,
+          12,
+          15,
+          'Twelve copies, and four are out. I can chase them.',
+        ),
         m(Cast.whitlock, 0, 8, 30, 'That would be wonderful, thank you.'),
       ],
-      readAt: read(const [Cast.duarte, Cast.whitlock], all: const [Cast.whitlock]),
+      readAt: read(
+        const [Cast.duarte, Cast.whitlock],
+        all: const [Cast.whitlock],
+      ),
     ),
   ];
 }
 
-List<Merit> demoMerits(DateTime now, List<Student> students, List<Staff> staff) {
+List<Merit> demoMerits(
+  DateTime now,
+  List<Student> students,
+  List<Staff> staff,
+) {
   const reasons = [
     ('Helped a classmate', 5),
     ('Great question', 3),

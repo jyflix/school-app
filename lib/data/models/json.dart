@@ -23,8 +23,8 @@ extension JsonRead on Json {
       read((item! as Map).cast<String, Object?>()),
   ];
 
-  Json object(String key) =>
-      ((this[key] as Map?) ?? const <String, Object?>{}).cast<String, Object?>();
+  Json object(String key) => ((this[key] as Map?) ?? const <String, Object?>{})
+      .cast<String, Object?>();
 }
 
 /// Midnight on the same calendar day.
@@ -45,6 +45,15 @@ int daysBetween(DateTime from, DateTime to) => DateTime.utc(
 ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 
 bool isSchoolDay(DateTime t) => t.weekday <= DateTime.friday;
+
+/// Monday to Friday of the week [t] falls in. At a weekend, of the week ahead.
+List<DateTime> schoolWeek(DateTime t) {
+  final day = dayOf(t);
+  final monday = day.weekday > DateTime.friday
+      ? addDays(day, 8 - day.weekday)
+      : addDays(day, 1 - day.weekday);
+  return [for (var i = 0; i < 5; i++) addDays(monday, i)];
+}
 
 /// The next Monday-to-Friday date after [t].
 DateTime nextSchoolDay(DateTime t) {

@@ -57,7 +57,11 @@ void main() {
   test('subject and house marks show a white icon clearly', () {
     for (final s in DirectoryStore.subjects) {
       final look = SubjectLook.of(s.id);
-      expect(contrast(Colors.white, look.color), greaterThan(2.0), reason: s.id);
+      expect(
+        contrast(Colors.white, look.color),
+        greaterThan(2.0),
+        reason: s.id,
+      );
     }
   });
 
@@ -65,13 +69,19 @@ void main() {
     final problems = <String>[];
     var worst = (99.0, '');
     for (final dark in [false, true]) {
-      for (final size in const [Size(320, 347), Size(390, 399), Size(430, 412)]) {
-        final arc = SunArc(width: size.width, top: 145, horizon: size.height - 112);
+      for (final size in const [
+        Size(320, 347),
+        Size(390, 399),
+        Size(430, 412),
+      ]) {
+        final arc = SunArc(
+          width: size.width,
+          top: 145,
+          horizon: size.height - 112,
+        );
         for (var t = -.25; t <= 1.25; t += .002) {
           final c = SkyColors.at(t, dark: dark);
-          final light = arc.at(
-            t > -.06 && t < 1.05 ? t : SkyPainter.moonAt(t),
-          );
+          final light = arc.at(t > -.06 && t < 1.05 ? t : SkyPainter.moonAt(t));
           final scale = SkyPainter.scaleOf(size);
           Color under(Offset o) {
             final d = (o - light).distance / scale;
@@ -91,7 +101,10 @@ void main() {
             for (var x = 20.0; x <= right; x += 10) {
               final k = contrast(c.ink, under(Offset(x, y)));
               if (k < worst.$1) {
-                worst = (k, '$what t=${t.toStringAsFixed(3)} x=$x dark=$dark ${size.width}');
+                worst = (
+                  k,
+                  '$what t=${t.toStringAsFixed(3)} x=$x dark=$dark ${size.width}',
+                );
               }
               if (k < least) {
                 problems.add(

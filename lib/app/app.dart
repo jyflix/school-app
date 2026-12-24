@@ -109,7 +109,8 @@ class _Themed extends StatelessWidget {
           final media = MediaQuery.of(context);
           return MediaQuery(
             data: media.copyWith(
-              disableAnimations: media.disableAnimations || session.reduceMotion,
+              disableAnimations:
+                  media.disableAnimations || session.reduceMotion,
             ),
             child: ToastHost(child: child!),
           );

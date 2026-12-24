@@ -20,7 +20,11 @@ import 'sky_painter.dart';
 /// Where the school day sits on the clock, in minutes after midnight.
 @immutable
 class DayDial {
-  const DayDial({required this.start, required this.end, this.stops = const []});
+  const DayDial({
+    required this.start,
+    required this.end,
+    this.stops = const [],
+  });
 
   final int start;
   final int end;
@@ -273,7 +277,9 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
   void _step(int direction) {
     // Screen readers move the sun one stop at a time.
     final minute = _dial.minuteAt(_sun.value);
-    final at = _dial.stops.indexWhere((s) => minute >= s.start && minute < s.end);
+    final at = _dial.stops.indexWhere(
+      (s) => minute >= s.start && minute < s.end,
+    );
     final next = (at + direction).clamp(0, _dial.stops.length - 1);
     setState(() => _dragging = true);
     _sun.value = _dial.positionOf(_dial.stops[next].start + 1);
@@ -304,7 +310,9 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final clock = context.watch<SchoolClock>();
     if (!_dragging && !_sun.isAnimating && _rose) {
-      final target = _dial.positionOf(clock.minuteOfDay + clock.now.second / 60);
+      final target = _dial.positionOf(
+        clock.minuteOfDay + clock.now.second / 60,
+      );
       if ((_sun.value - target).abs() > .00005) _sun.value = target;
     }
     final p = context.colors;
@@ -337,20 +345,21 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                 widget.hero.hint != null && !_dragging && !_sun.isAnimating;
             // Two quick tugs at the start of each loop, then rest.
             final n = (_nudge.value / .3).clamp(0.0, 1.0);
-            final tug = hinting ? math.sin(n * math.pi * 4) * .016 * (1 - n) : 0;
+            final tug = hinting
+                ? math.sin(n * math.pi * 4) * .016 * (1 - n)
+                : 0;
             final t = _sun.value + tug;
             final sky = SkyColors.at(t, dark: p.isDark);
             final top = s > .4 ? Colors.white : sky.ink;
             final minute = _dragging ? _dial.minuteAt(t) : clock.minuteOfDay;
             final moment = widget.hero.momentAt(minute);
             return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: overlayFor(
-                s > .4 ? Brightness.dark : sky.brightness,
-              ).copyWith(
-                systemNavigationBarIconBrightness: p.isDark
-                    ? Brightness.light
-                    : Brightness.dark,
-              ),
+              value: overlayFor(s > .4 ? Brightness.dark : sky.brightness)
+                  .copyWith(
+                    systemNavigationBarIconBrightness: p.isDark
+                        ? Brightness.light
+                        : Brightness.dark,
+                  ),
               child: Stack(
                 clipBehavior: Clip.hardEdge,
                 children: [
@@ -460,8 +469,7 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
   Widget _dragArea(SunArc arc, int minute, DayMoment moment) => Semantics(
     slider: true,
     label: 'Sundial. Swipe up or down to look through the day',
-    value:
-        '${context.fmt.minute(minute)}. ${moment.title}. ${moment.detail}',
+    value: '${context.fmt.minute(minute)}. ${moment.title}. ${moment.detail}',
     increasedValue: 'Later',
     decreasedValue: 'Earlier',
     onIncrease: () => _step(1),
@@ -498,7 +506,10 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 5,
+                ),
                 child: Text(
                   text,
                   maxLines: 1,
@@ -552,7 +563,9 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
         Text(
           moment.badge!,
           maxLines: 1,
-          style: type.small.copyWith(color: Colors.white.withValues(alpha: .86)),
+          style: type.small.copyWith(
+            color: Colors.white.withValues(alpha: .86),
+          ),
         ),
       ],
     ],
@@ -596,7 +609,10 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                   m.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: type.display.copyWith(color: Colors.white, fontSize: 28),
+                  style: type.display.copyWith(
+                    color: Colors.white,
+                    fontSize: 28,
+                  ),
                 ),
                 if (m.detail.isNotEmpty)
                   Text(
@@ -620,7 +636,10 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               child: Text(
                 m.badge!,
-                style: type.number.copyWith(color: Colors.white, fontSize: 14.5),
+                style: type.number.copyWith(
+                  color: Colors.white,
+                  fontSize: 14.5,
+                ),
               ),
             ),
           ),

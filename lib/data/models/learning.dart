@@ -119,7 +119,8 @@ final class FlashCard {
   final String back;
 
   Json toJson() => {'front': front, 'back': back};
-  factory FlashCard.fromJson(Json j) => FlashCard(j.str('front'), j.str('back'));
+  factory FlashCard.fromJson(Json j) =>
+      FlashCard(j.str('front'), j.str('back'));
 }
 
 final class FlashDeck {

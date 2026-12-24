@@ -100,13 +100,15 @@ class RecognitionStore extends SchoolStore {
         ..sort((a, b) => b.points.compareTo(a.points));
 
   /// Students with the most merit points, best first.
-  List<({Student student, int points})> leaders({String? classId, int take = 10}) {
+  List<({Student student, int points})> leaders({
+    String? classId,
+    int take = 10,
+  }) {
     final pool = classId == null
         ? directory.students
         : directory.studentsIn(classId);
-    final all = [
-      for (final s in pool) (student: s, points: pointsOf(s.id)),
-    ]..sort((a, b) => b.points.compareTo(a.points));
+    final all = [for (final s in pool) (student: s, points: pointsOf(s.id))]
+      ..sort((a, b) => b.points.compareTo(a.points));
     return all.where((e) => e.points > 0).take(take).toList();
   }
 
@@ -162,7 +164,9 @@ class RecognitionStore extends SchoolStore {
         .expand((e) => exams.report(studentId, e.id))
         .fold(0.0, (top, l) => l.percent > top ? l.percent : top);
     final kind = meritsFor(studentId)
-        .where((m) => m.reason == 'Kindness' || m.reason == 'Helped a classmate')
+        .where(
+          (m) => m.reason == 'Kindness' || m.reason == 'Helped a classmate',
+        )
         .length;
     final badges = [
       Award(

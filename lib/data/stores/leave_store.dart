@@ -34,16 +34,16 @@ class LeaveStore extends SchoolStore {
 
   /// Requests waiting on, or decided by, an approver. Pending first.
   List<LeaveRequest> forApprover(String personId) =>
-      _requests.where((r) => r.approverId == personId).toList()
-        ..sort((a, b) {
-          final ap = a.status == LeaveStatus.pending ? 0 : 1;
-          final bp = b.status == LeaveStatus.pending ? 0 : 1;
-          return ap != bp ? ap - bp : b.requestedAt.compareTo(a.requestedAt);
-        });
+      _requests.where((r) => r.approverId == personId).toList()..sort((a, b) {
+        final ap = a.status == LeaveStatus.pending ? 0 : 1;
+        final bp = b.status == LeaveStatus.pending ? 0 : 1;
+        return ap != bp ? ap - bp : b.requestedAt.compareTo(a.requestedAt);
+      });
 
-  List<LeaveRequest> pendingFor(String approverId) => forApprover(
-    approverId,
-  ).where((r) => r.status == LeaveStatus.pending).toList();
+  List<LeaveRequest> pendingFor(String approverId) =>
+      forApprover(approverId)
+          .where((r) => r.status == LeaveStatus.pending)
+          .toList();
 
   /// Staff with approved leave on a date.
   List<Staff> staffAway(DateTime date) => [
@@ -81,7 +81,8 @@ class LeaveStore extends SchoolStore {
       [approver.id],
       kind: AlertKind.leave,
       title: 'Leave request for ${person.displayName}',
-      body: '${r.schoolDays} school ${r.schoolDays == 1 ? 'day' : 'days'}. '
+      body:
+          '${r.schoolDays} school ${r.schoolDays == 1 ? 'day' : 'days'}. '
           '$reason',
       link: 'leave:${r.id}',
     );

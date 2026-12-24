@@ -13,9 +13,7 @@ void main() {
   final dial = DayDial(
     start: TimetableStore.dayStart,
     end: TimetableStore.dayEnd,
-    stops: [
-      for (final b in TimetableStore.bells) (start: b.start, end: b.end),
-    ],
+    stops: [for (final b in TimetableStore.bells) (start: b.start, end: b.end)],
   );
 
   Widget heroPage(School s) => Scaffold(
@@ -128,9 +126,18 @@ void main() {
           title: 'Homework',
           subtitle: 'Four things to hand in',
           actions: [
-            RoundButton(icon: Symbols.search_rounded, label: 'Search', onTap: () {}),
+            RoundButton(
+              icon: Symbols.search_rounded,
+              label: 'Search',
+              onTap: () {},
+            ),
           ],
-          bottom: AppButton('Hand it in', wide: true, icon: Symbols.send_rounded, onPressed: () {}),
+          bottom: AppButton(
+            'Hand it in',
+            wide: true,
+            icon: Symbols.send_rounded,
+            onPressed: () {},
+          ),
           children: [
             Segments(
               options: const [(0, 'To do'), (1, 'Handed in'), (2, 'Marked')],
@@ -148,7 +155,10 @@ void main() {
                     leading: const SubjectMark('math'),
                     title: 'Ratio word problems',
                     subtitle: 'Due today, 5:00 pm',
-                    trailing: const Tag('25 min', icon: Symbols.schedule_rounded),
+                    trailing: const Tag(
+                      '25 min',
+                      icon: Symbols.schedule_rounded,
+                    ),
                     onTap: () {},
                   ),
                   RowTile(
@@ -175,8 +185,16 @@ void main() {
                 Tag('Plain'),
                 Tag('Accent', tone: Tone.accent),
                 Tag('Now', tone: Tone.live),
-                Tag('Paid', tone: Tone.good, icon: Symbols.check_circle_rounded),
-                Tag('Due soon', tone: Tone.warn, icon: Symbols.schedule_rounded),
+                Tag(
+                  'Paid',
+                  tone: Tone.good,
+                  icon: Symbols.check_circle_rounded,
+                ),
+                Tag(
+                  'Due soon',
+                  tone: Tone.warn,
+                  icon: Symbols.schedule_rounded,
+                ),
                 Tag('Late', tone: Tone.bad, icon: Symbols.error_rounded),
               ],
             ),
@@ -195,25 +213,49 @@ void main() {
             Panel(
               child: StatRow(
                 children: [
-                  const Stat(label: 'Attendance', value: '96%', detail: 'Up 2% this month', tone: Tone.good),
-                  Stat(label: 'Collected', value: s.finance.collectedOn(s.clock.today) > 0 ? r'$12.4k' : '0', detail: 'Today'),
+                  const Stat(
+                    label: 'Attendance',
+                    value: '96%',
+                    detail: 'Up 2% this month',
+                    tone: Tone.good,
+                  ),
+                  Stat(
+                    label: 'Collected',
+                    value: s.finance.collectedOn(s.clock.today) > 0
+                        ? r'$12.4k'
+                        : '0',
+                    detail: 'Today',
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            const Note('Registers close at 9:15. After that, ask the front desk.'),
+            const Note(
+              'Registers close at 9:15. After that, ask the front desk.',
+            ),
             const SizedBox(height: 16),
             const AppField(label: 'Title', hint: 'What is it about?'),
             const SizedBox(height: 14),
             const AppField(label: 'Email', error: 'No account uses that email'),
             const SizedBox(height: 14),
             Choices(
-              options: const [(0, 'All'), (1, 'Maths'), (2, 'Science'), (3, 'History'), (4, 'Art')],
+              options: const [
+                (0, 'All'),
+                (1, 'Maths'),
+                (2, 'Science'),
+                (3, 'History'),
+                (4, 'Art'),
+              ],
               value: 1,
               onChanged: (_) {},
             ),
             const SizedBox(height: 14),
-            SwitchRow(title: 'Reduce motion', subtitle: 'Skip travel and loops', value: true, onChanged: (_) {}),
+            SwitchRow(
+              title: 'Reduce motion',
+              subtitle: 'Skip travel and loops',
+              value: true,
+              onChanged: (_) {},
+            ),
             CountField(label: 'Points', value: 20, step: 5, onChanged: (_) {}),
             const SizedBox(height: 14),
             const ProgressLine(.64),
@@ -221,22 +263,44 @@ void main() {
             Center(
               child: SunMeter(
                 .96,
-                child: Text('96%', style: AppType.of(Palette.of(role, brightness)).figure),
+                child: Text(
+                  '96%',
+                  style: AppType.of(Palette.of(role, brightness)).figure,
+                ),
               ),
             ),
             const SizedBox(height: 14),
             Row(
               children: [
-                AppButton('Soft', small: true, kind: ButtonKind.soft, onPressed: () {}),
+                AppButton(
+                  'Soft',
+                  small: true,
+                  kind: ButtonKind.soft,
+                  onPressed: () {},
+                ),
                 const SizedBox(width: 8),
-                AppButton('Delete', small: true, kind: ButtonKind.danger, onPressed: () {}),
+                AppButton(
+                  'Delete',
+                  small: true,
+                  kind: ButtonKind.danger,
+                  onPressed: () {},
+                ),
                 const SizedBox(width: 8),
-                AppButton('Plain', small: true, kind: ButtonKind.plain, onPressed: () {}),
+                AppButton(
+                  'Plain',
+                  small: true,
+                  kind: ButtonKind.plain,
+                  onPressed: () {},
+                ),
                 const SizedBox(width: 8),
                 const AppButton('Off', small: true, onPressed: null),
               ],
             ),
-            const EmptyState(title: 'Nothing due', message: 'Enjoy the evening. New homework will show up here.', compact: true),
+            const EmptyState(
+              title: 'Nothing due',
+              message: 'Enjoy the evening. New homework will show up here.',
+              compact: true,
+            ),
             const DateField(label: 'Due', value: null, onChanged: print),
           ],
         ),
@@ -252,7 +316,14 @@ void main() {
       final p = Palette.of(Role.admin, brightness);
       const months = ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
       const money = [
-        ChartSeries('Collected', [128000, 154000, 98000, 171000, 143000, 88000]),
+        ChartSeries('Collected', [
+          128000,
+          154000,
+          98000,
+          171000,
+          143000,
+          88000,
+        ]),
         ChartSeries('Spent', [91000, 88000, 102000, 94000, 99000, 61000]),
       ];
       const marks = [
@@ -283,20 +354,46 @@ void main() {
               labels: const ['Baseline', 'Unit 1', 'Mid-term', 'Unit 2'],
               series: marks,
               format: pct,
-              child: LineChart(labels: const ['Baseline', 'Unit 1', 'Mid-term', 'Unit 2'], series: marks, format: pct, low: 50, high: 100),
+              child: LineChart(
+                labels: const ['Baseline', 'Unit 1', 'Mid-term', 'Unit 2'],
+                series: marks,
+                format: pct,
+                low: 50,
+                high: 100,
+              ),
             ),
             const SizedBox(height: 30),
             RankedBars(
-              items: const [('Utilities', 2210), ('Canteen', 1980), ('Transport', 1500), ('Repairs', 140)],
+              items: const [
+                ('Utilities', 2210),
+                ('Canteen', 1980),
+                ('Transport', 1500),
+                ('Repairs', 140),
+              ],
               format: (v) => '\$${v.round()}',
             ),
             const SizedBox(height: 30),
             ShareBar(
               format: (v) => '${v.round()}',
               parts: [
-                (name: 'Present', value: 148, color: p.good, icon: Symbols.check_circle_rounded),
-                (name: 'Late', value: 5, color: p.warn, icon: Symbols.schedule_rounded),
-                (name: 'Absent', value: 3, color: p.bad, icon: Symbols.cancel_rounded),
+                (
+                  name: 'Present',
+                  value: 148,
+                  color: p.good,
+                  icon: Symbols.check_circle_rounded,
+                ),
+                (
+                  name: 'Late',
+                  value: 5,
+                  color: p.warn,
+                  icon: Symbols.schedule_rounded,
+                ),
+                (
+                  name: 'Absent',
+                  value: 3,
+                  color: p.bad,
+                  icon: Symbols.cancel_rounded,
+                ),
               ],
             ),
             const SizedBox(height: 20),

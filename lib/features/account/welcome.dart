@@ -98,8 +98,11 @@ class _WelcomePageState extends State<WelcomePage>
     return hours.length - 1;
   }
 
-  double _phase(double from, double to, [Curve curve = Curves.easeInOutCubic]) =>
-      curve.transform(((_intro.value - from) / (to - from)).clamp(0.0, 1.0));
+  double _phase(
+    double from,
+    double to, [
+    Curve curve = Curves.easeInOutCubic,
+  ]) => curve.transform(((_intro.value - from) / (to - from)).clamp(0.0, 1.0));
 
   void _dragSun(double x, SunArc arc, double width) =>
       _pages.jumpTo(_pageFor(arc.positionFor(x)) * width);
@@ -123,7 +126,8 @@ class _WelcomePageState extends State<WelcomePage>
         final size = box.biggest;
         final top = media.padding.top;
         // The hill needs a fixed amount of room for its words and button.
-        final need = 306 * media.textScaler.scale(16) / 16 + media.padding.bottom;
+        final need =
+            306 * media.textScaler.scale(16) / 16 + media.padding.bottom;
         final double horizon = (size.height - need).clamp(
           math.min<double>(size.height * .3, 230),
           size.height * .56,
@@ -175,9 +179,9 @@ class _WelcomePageState extends State<WelcomePage>
             );
 
             return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: overlayFor(sky.brightness).copyWith(
-                systemNavigationBarIconBrightness: Brightness.light,
-              ),
+              value: overlayFor(
+                sky.brightness,
+              ).copyWith(systemNavigationBarIconBrightness: Brightness.light),
               child: Material(
                 color: hill,
                 child: Stack(
@@ -237,10 +241,7 @@ class _WelcomePageState extends State<WelcomePage>
       text: TextSpan(text: word, style: style),
       textDirection: TextDirection.ltr,
     )..layout();
-    final from = Offset(
-      (size.width - painter.width) / 2,
-      horizon - big * 1.75,
-    );
+    final from = Offset((size.width - painter.width) / 2, horizon - big * 1.75);
     final to = Offset(PageFrame.margin(context) + 4, top + 16);
     painter.dispose();
     final at = Offset.lerp(from, to, aside)!;
@@ -260,7 +261,8 @@ class _WelcomePageState extends State<WelcomePage>
                     0,
                     big *
                         2.6 *
-                        (1 - _phase(.03 + i * .022, .24 + i * .022, Motion.pop)),
+                        (1 -
+                            _phase(.03 + i * .022, .24 + i * .022, Motion.pop)),
                   ),
                   child: Text(letter, style: style),
                 ),
@@ -282,7 +284,8 @@ class _WelcomePageState extends State<WelcomePage>
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       dragStartBehavior: DragStartBehavior.down,
-      onTapUp: (d) => _go(_pageFor(arc.positionFor(d.localPosition.dx)).round()),
+      onTapUp: (d) =>
+          _go(_pageFor(arc.positionFor(d.localPosition.dx)).round()),
       onHorizontalDragStart: (d) {
         setState(() => _dragging = true);
         _dragSun(d.localPosition.dx, arc, width);
@@ -390,10 +393,8 @@ class _RolePanel extends StatelessWidget {
     final type = context.type;
     final person = context.read<DirectoryStore>().person(Cast.demoFor[role]!);
     final away = context.calm ? 0.0 : index - page();
-    Widget drift(double by, Widget child) => Transform.translate(
-      offset: Offset(away * by, 0),
-      child: child,
-    );
+    Widget drift(double by, Widget child) =>
+        Transform.translate(offset: Offset(away * by, 0), child: child);
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: PageFrame.margin(context) + 4),
       child: Column(
@@ -479,7 +480,10 @@ class _StopsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StopsPainter old) =>
-      old.page != page || old.opacity != opacity || old.ink != ink || old.arc != arc;
+      old.page != page ||
+      old.opacity != opacity ||
+      old.ink != ink ||
+      old.arc != arc;
 }
 
 class _SignInForm extends StatefulWidget {
@@ -493,7 +497,10 @@ class _SignInForm extends StatefulWidget {
 
 class _SignInFormState extends State<_SignInForm> {
   late final _email = TextEditingController(
-    text: context.read<DirectoryStore>().person(Cast.demoFor[widget.role]!).email,
+    text: context
+        .read<DirectoryStore>()
+        .person(Cast.demoFor[widget.role]!)
+        .email,
   );
   final _password = TextEditingController(text: SessionStore.demoPassword);
   bool _hidden = true;

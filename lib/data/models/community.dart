@@ -196,8 +196,7 @@ final class Poll {
   final Map<String, int> votes;
 
   int count(int option) => votes.values.where((v) => v == option).length;
-  double share(int option) =>
-      votes.isEmpty ? 0 : count(option) / votes.length;
+  double share(int option) => votes.isEmpty ? 0 : count(option) / votes.length;
 
   Poll copyWith({Map<String, int>? votes, DateTime? closesAt}) => Poll(
     id: id,
@@ -288,7 +287,8 @@ final class ChatThread {
     return messages
         .where(
           (m) =>
-              m.senderId != personId && (seen == null || m.sentAt.isAfter(seen)),
+              m.senderId != personId &&
+              (seen == null || m.sentAt.isAfter(seen)),
         )
         .length;
   }

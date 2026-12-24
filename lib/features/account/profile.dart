@@ -192,7 +192,10 @@ class _Portrait extends StatelessWidget {
             bottom: 0,
             child: Container(
               padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(color: p.canvas, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: p.canvas,
+                shape: BoxShape.circle,
+              ),
               child: Avatar(person, size: 78),
             ),
           ),

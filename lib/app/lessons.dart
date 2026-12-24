@@ -166,7 +166,9 @@ class _LessonRow extends StatelessWidget {
                   style: type.row.copyWith(color: quiet ? p.inkSoft : p.ink),
                 ),
                 Text(
-                  who == null ? lesson.lesson.room : '${lesson.lesson.room}, $who',
+                  who == null
+                      ? lesson.lesson.room
+                      : '${lesson.lesson.room}, $who',
                   style: type.small.copyWith(
                     fontSize: 14,
                     color: quiet ? p.inkFaint : p.inkSoft,
@@ -180,7 +182,11 @@ class _LessonRow extends StatelessWidget {
           if (isNow)
             const Tag('Now', tone: Tone.live)
           else if (lesson.cover != null && !isPast)
-            const Tag('Cover', tone: Tone.warn, icon: Symbols.swap_horiz_rounded),
+            const Tag(
+              'Cover',
+              tone: Tone.warn,
+              icon: Symbols.swap_horiz_rounded,
+            ),
         ],
       ),
     );

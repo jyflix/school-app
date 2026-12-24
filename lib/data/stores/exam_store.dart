@@ -33,7 +33,11 @@ class ExamStore extends SchoolStore {
   ExamPaper paper(String id) => _papers.firstWhere((p) => p.id == id);
 
   /// Papers in sitting order, optionally for one exam, class or subject.
-  List<ExamPaper> papers({String? examId, String? classId, String? subjectId}) =>
+  List<ExamPaper> papers({
+    String? examId,
+    String? classId,
+    String? subjectId,
+  }) =>
       _papers
           .where(
             (p) =>
@@ -45,9 +49,8 @@ class ExamStore extends SchoolStore {
         ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
   /// Papers a class has not sat yet, soonest first.
-  List<ExamPaper> upcoming(String classId) => papers(classId: classId)
-      .where((p) => p.startsAt.isAfter(now))
-      .toList();
+  List<ExamPaper> upcoming(String classId) =>
+      papers(classId: classId).where((p) => p.startsAt.isAfter(now)).toList();
 
   double? mark(String paperId, String studentId) => _marks[paperId]?[studentId];
   Map<String, double> marksFor(String paperId) =>
@@ -84,9 +87,10 @@ class ExamStore extends SchoolStore {
 
   /// Average overall percentage for a class.
   double classOverall(String classId, String examId) {
-    final ps = papers(examId: examId, classId: classId)
-        .where((p) => (_marks[p.id] ?? const {}).isNotEmpty)
-        .toList();
+    final ps = papers(
+      examId: examId,
+      classId: classId,
+    ).where((p) => (_marks[p.id] ?? const {}).isNotEmpty).toList();
     if (ps.isEmpty) return 0;
     return ps.fold(0.0, (sum, p) => sum + average(p.id) / p.maxMarks * 100) /
         ps.length;
@@ -114,7 +118,9 @@ class ExamStore extends SchoolStore {
   }) {
     final id = newId('exam');
     final papers = <ExamPaper>[];
-    var date = isSchoolDay(startsOn) ? dayOf(startsOn) : nextSchoolDay(startsOn);
+    var date = isSchoolDay(startsOn)
+        ? dayOf(startsOn)
+        : nextSchoolDay(startsOn);
     var last = date;
     for (final subject in subjectIds) {
       for (final classId in classIds) {

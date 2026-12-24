@@ -36,7 +36,9 @@ class _MorePageState extends State<MorePage> {
       children: [
         if (q.isEmpty) ...[
           for (final group in FeatureGroup.values)
-            if (mine.where((f) => f.group == group && !tabs.contains(f)).toList()
+            if (mine
+                    .where((f) => f.group == group && !tabs.contains(f))
+                    .toList()
                 case final list when list.isNotEmpty)
               Section(
                 title: group.title,
@@ -68,7 +70,10 @@ class _MorePageState extends State<MorePage> {
           title: f.title,
           padding: const EdgeInsets.symmetric(vertical: 8),
           trailing: switch (_waiting(context, f)) {
-            (:final count, :final word) => Tag('$count $word', tone: Tone.accent),
+            (:final count, :final word) => Tag(
+              '$count $word',
+              tone: Tone.accent,
+            ),
             null => null,
           },
           onTap: () => context.open(f),
@@ -140,11 +145,7 @@ class _FeatureGrid extends StatelessWidget {
           for (final (i, f) in features.indexed)
             SizedBox(
               width: width,
-              child: Reveal(
-                order: i,
-                scale: .7,
-                child: _FeatureButton(f),
-              ),
+              child: Reveal(order: i, scale: .7, child: _FeatureButton(f)),
             ),
         ],
       );

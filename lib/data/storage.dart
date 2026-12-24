@@ -39,7 +39,8 @@ class SchoolStorage {
       }
       final seeded = await _prefs.getString(_seededOn);
       final fresh =
-          seeded == dayKey(clock.today) || (session?.flag('changedDemo') ?? false);
+          seeded == dayKey(clock.today) ||
+          (session?.flag('changedDemo') ?? false);
       final school = School.demo(clock);
       for (final store in school.stores) {
         // Untouched demo data from another day is rebuilt around today.

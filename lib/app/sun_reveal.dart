@@ -18,11 +18,7 @@ class SunReveal extends StatefulWidget {
 
   /// Makes a [change] and reveals the result from [origin], or from the middle
   /// of the widget that [context] belongs to.
-  static void run(
-    BuildContext context,
-    VoidCallback change, {
-    Offset? origin,
-  }) {
+  static void run(BuildContext context, VoidCallback change, {Offset? origin}) {
     final state = context.findAncestorStateOfType<_SunRevealState>();
     if (state == null || context.calm) return change();
     var from = origin;
@@ -164,5 +160,6 @@ class _RevealPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RevealPainter old) => old.t != t || old.picture != picture;
+  bool shouldRepaint(_RevealPainter old) =>
+      old.t != t || old.picture != picture;
 }

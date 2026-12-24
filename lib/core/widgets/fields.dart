@@ -314,7 +314,12 @@ class ChoicePill extends StatelessWidget {
         duration: context.motion(Motion.base),
         curve: Motion.enter,
         constraints: const BoxConstraints(minHeight: 42),
-        padding: EdgeInsetsDirectional.fromSTEB(icon == null ? 16 : 12, 9, 16, 9),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          icon == null ? 16 : 12,
+          9,
+          16,
+          9,
+        ),
         decoration: BoxDecoration(
           color: selected ? p.accent : p.surface,
           borderRadius: BorderRadius.circular(99),

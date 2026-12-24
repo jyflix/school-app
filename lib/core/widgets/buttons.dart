@@ -63,12 +63,11 @@ class _AppButtonState extends State<AppButton>
   /// so it dies with the widget.
   late final _hold =
       AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 1100),
-        )
-        ..addStatusListener((s) {
-          if (s.isCompleted && mounted) setState(() => _phase = _Phase.idle);
-        });
+        vsync: this,
+        duration: const Duration(milliseconds: 1100),
+      )..addStatusListener((s) {
+        if (s.isCompleted && mounted) setState(() => _phase = _Phase.idle);
+      });
 
   @override
   void dispose() {
@@ -281,7 +280,10 @@ class RoundButton extends StatelessWidget {
         child: SizedBox.square(
           dimension: size,
           child: DecoratedBox(
-            decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: background,
+              shape: BoxShape.circle,
+            ),
             child: Stack(
               alignment: Alignment.center,
               clipBehavior: Clip.none,

@@ -51,7 +51,9 @@ class LibraryStore extends SchoolStore {
   /// Copies on the shelf that nobody has a claim on.
   int available(String bookId) {
     final out = _loans.where((l) => l.bookId == bookId && l.isOut).length;
-    final held = _reservations.where((r) => r.bookId == bookId && r.ready).length;
+    final held = _reservations
+        .where((r) => r.bookId == bookId && r.ready)
+        .length;
     final free = book(bookId).copies - out - held;
     return free < 0 ? 0 : free;
   }
@@ -98,13 +100,12 @@ class LibraryStore extends SchoolStore {
 
   /// Everything someone has borrowed: books still out first, then history.
   List<Loan> loansOf(String personId) =>
-      _loans.where((l) => l.personId == personId).toList()
-        ..sort((a, b) {
-          if (a.isOut != b.isOut) return a.isOut ? -1 : 1;
-          return a.isOut
-              ? a.dueOn.compareTo(b.dueOn)
-              : b.returnedOn!.compareTo(a.returnedOn!);
-        });
+      _loans.where((l) => l.personId == personId).toList()..sort((a, b) {
+        if (a.isOut != b.isOut) return a.isOut ? -1 : 1;
+        return a.isOut
+            ? a.dueOn.compareTo(b.dueOn)
+            : b.returnedOn!.compareTo(a.returnedOn!);
+      });
 
   /// Books currently out, soonest due first.
   List<Loan> get openLoans =>

@@ -18,14 +18,19 @@ void main() {
         final person = people[Cast.demoFor[role]];
         expect(person, isNotNull, reason: role.name);
         expect(person!.role, role);
-        expect(s.session.signIn(person.email, SessionStore.demoPassword), isNull);
+        expect(
+          s.session.signIn(person.email, SessionStore.demoPassword),
+          isNull,
+        );
         expect(s.session.me.id, person.id);
       }
     });
 
     test('names, emails and ids are unique', () {
       expect({for (final p in people.values) p.name}, hasLength(people.length));
-      expect({for (final p in people.values) p.email}, hasLength(people.length));
+      expect({
+        for (final p in people.values) p.email,
+      }, hasLength(people.length));
     });
 
     test('families link both ways', () {
@@ -57,7 +62,11 @@ void main() {
         for (final h in s.homework.forClass(c.id)) {
           known(h.teacherId, h.id);
           expect(subjects, contains(h.subjectId));
-          expect(s.timetable.teacherFor(h.classId, h.subjectId), h.teacherId, reason: h.id);
+          expect(
+            s.timetable.teacherFor(h.classId, h.subjectId),
+            h.teacherId,
+            reason: h.id,
+          );
           for (final x in s.homework.submissionsFor(h.id)) {
             known(x.studentId, h.id);
             expect(s.directory.student(x.studentId).classId, h.classId);
@@ -75,8 +84,14 @@ void main() {
         for (final q in s.learning.quizzesFor(classId: c.id)) {
           known(q.teacherId, q.id);
           for (final question in q.questions) {
-            expect(question.answer, inInclusiveRange(0, question.options.length - 1));
-            expect(question.options.toSet(), hasLength(question.options.length));
+            expect(
+              question.answer,
+              inInclusiveRange(0, question.options.length - 1),
+            );
+            expect(
+              question.options.toSet(),
+              hasLength(question.options.length),
+            );
           }
           for (final a in s.learning.attemptsFor(q.id)) {
             expect(a.answers, hasLength(q.questions.length));
@@ -91,7 +106,11 @@ void main() {
             known(m, t.id);
           }
           for (final m in t.messages) {
-            expect(t.memberIds, contains(m.senderId), reason: '${t.id}: ${m.text}');
+            expect(
+              t.memberIds,
+              contains(m.senderId),
+              reason: '${t.id}: ${m.text}',
+            );
             expect(m.sentAt.isAfter(s.clock.now), isFalse, reason: m.text);
           }
         }
@@ -152,7 +171,11 @@ void main() {
 
     test('the library never lends more than it owns', () {
       for (final b in s.library.books) {
-        expect(s.library.available(b.id), inInclusiveRange(0, b.copies), reason: b.title);
+        expect(
+          s.library.available(b.id),
+          inInclusiveRange(0, b.copies),
+          reason: b.title,
+        );
       }
       for (final l in s.library.openLoans) {
         known(l.personId, l.id);
@@ -163,7 +186,11 @@ void main() {
     test('buses have room for everyone', () {
       for (final r in s.transport.routes) {
         known(r.driverId, r.name);
-        expect(s.transport.riders(r.id).length, lessThanOrEqualTo(r.capacity), reason: r.name);
+        expect(
+          s.transport.riders(r.id).length,
+          lessThanOrEqualTo(r.capacity),
+          reason: r.name,
+        );
         expect(s.transport.riders(r.id), isNotEmpty);
       }
     });
@@ -180,11 +207,22 @@ void main() {
       expect(s.family.unsigned(Cast.leo), isNotEmpty);
       expect(s.library.overdue, isNotEmpty);
       expect(s.frontDesk.inside, isNotEmpty);
-      expect(s.learning.doubts(teacherId: Cast.okafor).where((d) => !d.isAnswered), isNotEmpty);
+      expect(
+        s.learning.doubts(teacherId: Cast.okafor).where((d) => !d.isAnswered),
+        isNotEmpty,
+      );
       expect(s.timetable.covers.where((c) => !c.isAssigned), isNotEmpty);
       for (final role in Role.values) {
-        expect(s.inbox.unread(Cast.demoFor[role]!), greaterThan(0), reason: role.name);
-        expect(s.chat.threadsFor(Cast.demoFor[role]!), isNotEmpty, reason: role.name);
+        expect(
+          s.inbox.unread(Cast.demoFor[role]!),
+          greaterThan(0),
+          reason: role.name,
+        );
+        expect(
+          s.chat.threadsFor(Cast.demoFor[role]!),
+          isNotEmpty,
+          reason: role.name,
+        );
       }
     });
   });
@@ -201,7 +239,9 @@ void main() {
     };
     final watch = Stopwatch()..start();
     for (final (i, day) in days.indexed) {
-      final moment = day.add(Duration(hours: hours[i % hours.length], minutes: 17));
+      final moment = day.add(
+        Duration(hours: hours[i % hours.length], minutes: 17),
+      );
       final s = demoSchool(moment);
       for (final role in Role.values) {
         s.session.signInAs(Cast.demoFor[role]!);
@@ -214,9 +254,17 @@ void main() {
         expect(p.paidAt.isAfter(moment), isFalse, reason: '$moment ${p.id}');
       }
       for (final v in s.frontDesk.visitors) {
-        expect(v.arrivedAt.isAfter(moment), isFalse, reason: '$moment ${v.name}');
+        expect(
+          v.arrivedAt.isAfter(moment),
+          isFalse,
+          reason: '$moment ${v.name}',
+        );
         if (v.leftAt != null) {
-          expect(v.leftAt!.isBefore(v.arrivedAt), isFalse, reason: '$moment ${v.name}');
+          expect(
+            v.leftAt!.isBefore(v.arrivedAt),
+            isFalse,
+            reason: '$moment ${v.name}',
+          );
         }
       }
     }

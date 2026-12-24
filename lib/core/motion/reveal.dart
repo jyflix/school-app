@@ -109,10 +109,8 @@ class Swap extends StatelessWidget {
     duration: context.motion(Motion.base),
     switchInCurve: Motion.enter,
     switchOutCurve: Motion.exit,
-    layoutBuilder: (current, previous) => Stack(
-      alignment: alignment,
-      children: [...previous, ?current],
-    ),
+    layoutBuilder: (current, previous) =>
+        Stack(alignment: alignment, children: [...previous, ?current]),
     transitionBuilder: (child, animation) {
       final entering = child.key == ValueKey(value);
       final dy = (entering == up) ? .55 : -.55;

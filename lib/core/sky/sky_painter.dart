@@ -195,7 +195,8 @@ class SkyPainter extends CustomPainter {
       // Fixed, evenly scattered positions.
       final x = (i * .618034 + .13) % 1 * size.width;
       final y = (i * .754877 + .07) % 1 * arc.horizon * .96;
-      final twinkle = .55 + .45 * math.sin((breath * 2 + i * .21) * math.pi * 2);
+      final twinkle =
+          .55 + .45 * math.sin((breath * 2 + i * .21) * math.pi * 2);
       paint.color = Colors.white.withValues(alpha: c.night * twinkle * .85);
       canvas.drawCircle(Offset(x, y), i % 5 == 0 ? 1.7 : 1.05, paint);
     }
@@ -203,7 +204,8 @@ class SkyPainter extends CustomPainter {
 
   void _moon(Canvas canvas, Offset at, SkyColors c) {
     final r = sunRadius * .92;
-    final paint = Paint()..color = const Color(0xFFF6F1DC).withValues(alpha: c.night);
+    final paint = Paint()
+      ..color = const Color(0xFFF6F1DC).withValues(alpha: c.night);
     canvas.drawCircle(at, r, paint);
     paint.color = const Color(0xFFDCD5B8).withValues(alpha: c.night);
     canvas
@@ -236,8 +238,12 @@ class SkyPainter extends CustomPainter {
           Radius.circular(9 * s),
         ),
       )
-      ..addOval(Rect.fromCircle(center: Offset(-9 * s, -10 * s), radius: 13 * s))
-      ..addOval(Rect.fromCircle(center: Offset(12 * s, -8 * s), radius: 10 * s));
+      ..addOval(
+        Rect.fromCircle(center: Offset(-9 * s, -10 * s), radius: 13 * s),
+      )
+      ..addOval(
+        Rect.fromCircle(center: Offset(12 * s, -8 * s), radius: 10 * s),
+      );
     canvas.drawPath(path.shift(o), paint);
   }
 
@@ -266,7 +272,10 @@ class SkyPainter extends CustomPainter {
     // The sundial: a fin whose shadow falls away from the light.
     final foot = Offset(w / 2, top + 3);
     final lean = ((light.dx - foot.dx) / (w / 2)).clamp(-1.0, 1.0);
-    final height = ((arc.horizon - light.dy) / (arc.horizon - arc.top)).clamp(0.0, 1.0);
+    final height = ((arc.horizon - light.dy) / (arc.horizon - arc.top)).clamp(
+      0.0,
+      1.0,
+    );
     final tip = Offset(
       foot.dx - lean * w * .66,
       foot.dy + 20 + height * 34 + (size.height - foot.dy) * .12,

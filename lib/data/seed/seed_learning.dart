@@ -10,12 +10,18 @@ import 'seed_people.dart';
 /// Coordinates are fractions of the page width.
 abstract final class RedPen {
   static PenStroke tick(double x, double y, [double size = .06]) => PenStroke([
-    x, y,
-    x + size * .18, y + size * .22,
-    x + size * .34, y + size * .46,
-    x + size * .52, y + size * .12,
-    x + size * .76, y - size * .3,
-    x + size, y - size * .66,
+    x,
+    y,
+    x + size * .18,
+    y + size * .22,
+    x + size * .34,
+    y + size * .46,
+    x + size * .52,
+    y + size * .12,
+    x + size * .76,
+    y - size * .3,
+    x + size,
+    y - size * .66,
   ]);
 
   static PenStroke underline(double x, double y, double width) => PenStroke([
@@ -63,7 +69,8 @@ abstract final class RedPen {
       subjectId: 'math',
       teacherId: Cast.petrov,
       title: 'Ratio word problems',
-      brief: 'Questions 1 to 8 on page 64. Show each step, and write the final '
+      brief:
+          'Questions 1 to 8 on page 64. Show each step, and write the final '
           'answer as a full sentence.',
       setOn: school(-2, 12),
       dueOn: at(0, 17),
@@ -75,7 +82,8 @@ abstract final class RedPen {
       subjectId: 'science',
       teacherId: Cast.okafor,
       title: 'Photosynthesis lab write-up',
-      brief: 'Write up the pondweed experiment: your question, method, results '
+      brief:
+          'Write up the pondweed experiment: your question, method, results '
           'and one thing you would change. Half a page is plenty.',
       setOn: school(-2, 10, 50),
       dueOn: school(1, 8, 20),
@@ -87,7 +95,8 @@ abstract final class RedPen {
       subjectId: 'english',
       teacherId: Cast.whitlock,
       title: 'A scene that turns on one line',
-      brief: 'Write a short scene where a single line of dialogue changes '
+      brief:
+          'Write a short scene where a single line of dialogue changes '
           'everything. 200 to 300 words.',
       setOn: school(-1, 13),
       dueOn: school(3, 8, 20),
@@ -99,7 +108,8 @@ abstract final class RedPen {
       subjectId: 'history',
       teacherId: Cast.solberg,
       title: 'Why Britain, why then?',
-      brief: 'Pick the two causes of the Industrial Revolution you find most '
+      brief:
+          'Pick the two causes of the Industrial Revolution you find most '
           'convincing and defend them in a paragraph each.',
       setOn: school(-1, 14),
       dueOn: school(5, 8, 20),
@@ -111,7 +121,8 @@ abstract final class RedPen {
       subjectId: 'spanish',
       teacherId: Cast.moreno,
       title: 'Mi fin de semana',
-      brief: 'Write about last weekend in the past tense. Aim for 100 words and '
+      brief:
+          'Write about last weekend in the past tense. Aim for 100 words and '
           'use at least five different verbs.',
       setOn: school(-4, 9),
       dueOn: school(-1, 15),
@@ -123,7 +134,8 @@ abstract final class RedPen {
       subjectId: 'science',
       teacherId: Cast.okafor,
       title: 'Food web of a rock pool',
-      brief: 'Describe a rock pool food web with at least six living things, and '
+      brief:
+          'Describe a rock pool food web with at least six living things, and '
           'explain what happens if one of them disappears.',
       setOn: school(-8, 10, 50),
       dueOn: school(-5, 8, 20),
@@ -135,7 +147,8 @@ abstract final class RedPen {
       subjectId: 'geography',
       teacherId: Cast.costa,
       title: 'Read a contour map',
-      brief: 'Use the map sheet to answer all ten questions about height, slope '
+      brief:
+          'Use the map sheet to answer all ten questions about height, slope '
           'and direction.',
       setOn: school(-7, 11),
       dueOn: school(-4, 15),
@@ -148,7 +161,8 @@ abstract final class RedPen {
       subjectId: 'computing',
       teacherId: Cast.zhang,
       title: 'Loop the loop',
-      brief: 'Write a loop that prints the 7 times table, then change it so the '
+      brief:
+          'Write a loop that prints the 7 times table, then change it so the '
           'user picks the number.',
       setOn: school(-9, 9),
       dueOn: school(-6, 15),
@@ -162,7 +176,8 @@ abstract final class RedPen {
       subjectId: 'science',
       teacherId: Cast.okafor,
       title: 'States of matter in your kitchen',
-      brief: 'Find one change of state at home. Explain what the particles are '
+      brief:
+          'Find one change of state at home. Explain what the particles are '
           'doing before and after.',
       setOn: school(-4, 9),
       dueOn: school(-1, 15),
@@ -174,7 +189,8 @@ abstract final class RedPen {
       subjectId: 'science',
       teacherId: Cast.okafor,
       title: 'Break a circuit on purpose',
-      brief: 'List three ways to stop a bulb lighting, and say which is easiest '
+      brief:
+          'List three ways to stop a bulb lighting, and say which is easiest '
           'to find and why.',
       setOn: school(-3, 11),
       dueOn: at(0, 18),
@@ -187,7 +203,8 @@ abstract final class RedPen {
       subjectId: 'science',
       teacherId: Cast.okafor,
       title: 'Onion cells under the microscope',
-      brief: 'Describe what you saw at each magnification and label the parts '
+      brief:
+          'Describe what you saw at each magnification and label the parts '
           'you could make out.',
       setOn: school(-1, 9),
       dueOn: school(2, 8, 20),
@@ -200,7 +217,8 @@ abstract final class RedPen {
       subjectId: 'math',
       teacherId: Cast.alvarez,
       title: 'Fractions on a number line',
-      brief: 'Place all twelve fractions on the number line, then circle the '
+      brief:
+          'Place all twelve fractions on the number line, then circle the '
           'pairs that are equal.',
       setOn: school(-1, 11),
       dueOn: school(1, 8, 20),
@@ -213,7 +231,8 @@ abstract final class RedPen {
       subjectId: 'english',
       teacherId: Cast.haddad,
       title: 'Describe your street',
-      brief: 'Use your senses. What would someone hear, smell and see if they '
+      brief:
+          'Use your senses. What would someone hear, smell and see if they '
           'walked down your street at breakfast time?',
       setOn: school(-2, 14),
       dueOn: school(2, 8, 20),
@@ -225,7 +244,8 @@ abstract final class RedPen {
       subjectId: 'science',
       teacherId: Cast.diallo,
       title: 'Bean diary, week two',
-      brief: 'Measure your bean each day and write one sentence about what '
+      brief:
+          'Measure your bean each day and write one sentence about what '
           'changed.',
       setOn: school(-6, 9),
       dueOn: school(-1, 15),
@@ -251,7 +271,8 @@ abstract final class RedPen {
       subjectId: 'math',
       teacherId: Cast.alvarez,
       title: 'Fractions on a number line',
-      brief: 'Place all twelve fractions on the number line, then circle the '
+      brief:
+          'Place all twelve fractions on the number line, then circle the '
           'pairs that are equal.',
       setOn: school(-1, 11),
       dueOn: school(1, 8, 20),
@@ -287,7 +308,8 @@ abstract final class RedPen {
       homeworkId: 'hw-8b-lab',
       studentId: Cast.maya,
       state: SubmissionState.draft,
-      text: 'Question: does pondweed make more bubbles when the lamp is closer?\n'
+      text:
+          'Question: does pondweed make more bubbles when the lamp is closer?\n'
           'Method: we put pondweed in a beaker of water, moved the lamp to 10, '
           '20 and 30 cm, and counted bubbles for one minute each time.',
     ),
@@ -296,7 +318,8 @@ abstract final class RedPen {
       studentId: Cast.maya,
       state: SubmissionState.submitted,
       submittedAt: school(-1, 14, 52),
-      text: 'El sábado fui al mercado con mi madre y mi hermano. Compramos fruta '
+      text:
+          'El sábado fui al mercado con mi madre y mi hermano. Compramos fruta '
           'y pan. Por la tarde jugué al baloncesto con mis amigos y después '
           'vimos una película. El domingo mi abuela preparó una paella enorme. '
           'Comimos mucho y hablamos hasta la noche.',
@@ -308,9 +331,11 @@ abstract final class RedPen {
       submittedAt: school(-6, 18, 10),
       returnedAt: school(-1, 16, 5),
       score: 18,
-      comment: 'Lovely chain of reasoning about the limpets. Next time name the '
+      comment:
+          'Lovely chain of reasoning about the limpets. Next time name the '
           'producer first, then build up.',
-      text: 'In a rock pool the seaweed and tiny algae make their own food from '
+      text:
+          'In a rock pool the seaweed and tiny algae make their own food from '
           'sunlight. Limpets and winkles graze on the algae. Crabs eat the '
           'winkles, and blennies eat small crabs. A gull can take the crabs and '
           'the blennies. If the limpets disappeared, the algae would spread over '
@@ -331,7 +356,8 @@ abstract final class RedPen {
       returnedAt: school(-3, 15, 30),
       score: 8,
       comment: 'Check question 7: close lines mean steep, not high.',
-      text: '1. 240 m   2. North-east   3. The west side   4. 1.5 km\n'
+      text:
+          '1. 240 m   2. North-east   3. The west side   4. 1.5 km\n'
           '5. A valley   6. 120 m   7. High ground   8. The church\n'
           '9. Downhill   10. About 25 minutes',
       strokes: [
@@ -349,7 +375,8 @@ abstract final class RedPen {
       returnedAt: school(-5, 12),
       score: 10,
       comment: 'Runs first time, and tidy too.',
-      text: 'number = int(input("Which table? "))\n'
+      text:
+          'number = int(input("Which table? "))\n'
           'for i in range(1, 13):\n'
           '    print(i, "x", number, "=", i * number)',
       strokes: [RedPen.tick(.8, .22, .1), RedPen.underline(.08, .3, .5)],
@@ -359,7 +386,8 @@ abstract final class RedPen {
       studentId: Cast.leo,
       state: SubmissionState.submitted,
       submittedAt: school(-1, 8, 5),
-      text: 'Monday 4 cm. It has two leaves.\nTuesday 5 cm. It leans to the '
+      text:
+          'Monday 4 cm. It has two leaves.\nTuesday 5 cm. It leans to the '
           'window.\nWednesday 7 cm!! It grew the most.\nThursday 8 cm. I turned '
           'the pot round.\nFriday 8 and a half cm. It is leaning back again.',
     ),
@@ -371,7 +399,8 @@ abstract final class RedPen {
       returnedAt: school(-4, 15),
       score: 9,
       comment: 'So close! Remember: necessary has one collar and two sleeves.',
-      text: 'It is neccessary to feed the cat.\nMy knee has a bruise.\n'
+      text:
+          'It is neccessary to feed the cat.\nMy knee has a bruise.\n'
           'The library is quiet.\nWe had a picnic on the island.\n'
           'I will definitely be there.',
       strokes: [
@@ -491,13 +520,29 @@ abstract final class RedPen {
 // Exams -----------------------------------------------------------------------
 
 const _examSubjects = [
-  'math', 'english', 'science', 'history', 'geography', 'spanish', 'computing',
+  'math',
+  'english',
+  'science',
+  'history',
+  'geography',
+  'spanish',
+  'computing',
 ];
 
 const _topics = <String, List<String>>{
-  'math': ['Ratio and proportion', 'Percentages', 'Linear equations', 'Area and volume'],
+  'math': [
+    'Ratio and proportion',
+    'Percentages',
+    'Linear equations',
+    'Area and volume',
+  ],
   'english': ['Reading a new text', 'Writing to persuade', 'Punctuation'],
-  'science': ['Cells and energy', 'Particles', 'Forces', 'Working scientifically'],
+  'science': [
+    'Cells and energy',
+    'Particles',
+    'Forces',
+    'Working scientifically',
+  ],
   'history': ['The Industrial Revolution', 'Using sources'],
   'geography': ['Rivers', 'Map skills', 'Weather and climate'],
   'spanish': ['Past tense', 'Food and shopping', 'Listening'],
@@ -527,7 +572,11 @@ const _story = <String, Map<String, List<double>>>{
   },
 };
 
-({List<Exam> exams, List<ExamPaper> papers, Map<String, Map<String, double>> marks})
+({
+  List<Exam> exams,
+  List<ExamPaper> papers,
+  Map<String, Map<String, double>> marks,
+})
 demoExams(DateTime now, List<Student> students) {
   final today = dayOf(now);
   DateTime monday(int weeks) {
@@ -536,11 +585,39 @@ demoExams(DateTime now, List<Student> students) {
   }
 
   final exams = <Exam>[
-    Exam(id: 'ex-base', name: 'Baseline test', startsOn: monday(-13), endsOn: addDays(monday(-13), 4), published: true),
-    Exam(id: 'ex-unit1', name: 'Unit test 1', startsOn: monday(-9), endsOn: addDays(monday(-9), 4), published: true),
-    Exam(id: 'ex-mid', name: 'Mid-term exams', startsOn: monday(-5), endsOn: addDays(monday(-5), 8), published: true),
-    Exam(id: 'ex-unit2', name: 'Unit test 2', startsOn: monday(-1), endsOn: addDays(monday(-1), 4)),
-    Exam(id: 'ex-final', name: 'Final exams', startsOn: monday(2), endsOn: addDays(monday(2), 8)),
+    Exam(
+      id: 'ex-base',
+      name: 'Baseline test',
+      startsOn: monday(-13),
+      endsOn: addDays(monday(-13), 4),
+      published: true,
+    ),
+    Exam(
+      id: 'ex-unit1',
+      name: 'Unit test 1',
+      startsOn: monday(-9),
+      endsOn: addDays(monday(-9), 4),
+      published: true,
+    ),
+    Exam(
+      id: 'ex-mid',
+      name: 'Mid-term exams',
+      startsOn: monday(-5),
+      endsOn: addDays(monday(-5), 8),
+      published: true,
+    ),
+    Exam(
+      id: 'ex-unit2',
+      name: 'Unit test 2',
+      startsOn: monday(-1),
+      endsOn: addDays(monday(-1), 4),
+    ),
+    Exam(
+      id: 'ex-final',
+      name: 'Final exams',
+      startsOn: monday(2),
+      endsOn: addDays(monday(2), 8),
+    ),
   ];
 
   final papers = <ExamPaper>[];
@@ -597,7 +674,8 @@ double _mark(String studentId, String subject, int exam) {
 // Quizzes ---------------------------------------------------------------------
 
 List<Quiz> demoQuizzes(DateTime now) {
-  DateTime ago(int days) => addDays(dayOf(now), -days).add(const Duration(hours: 9));
+  DateTime ago(int days) =>
+      addDays(dayOf(now), -days).add(const Duration(hours: 9));
   return [
     Quiz(
       id: 'qz-cells',
@@ -640,7 +718,8 @@ List<Quiz> demoQuizzes(DateTime now) {
           prompt: 'Which of these do plant cells have but animal cells do not?',
           options: ['Cell wall', 'Nucleus', 'Cell membrane', 'Mitochondria'],
           answer: 0,
-          why: 'The cell wall is made of cellulose and keeps the plant upright.',
+          why:
+              'The cell wall is made of cellulose and keeps the plant upright.',
         ),
         QuizQuestion(
           prompt: 'Photosynthesis makes glucose and which gas?',
@@ -713,7 +792,12 @@ List<Quiz> demoQuizzes(DateTime now) {
         ),
         QuizQuestion(
           prompt: 'What is a meander?',
-          options: ['A bend in a river', 'A waterfall', 'A flood wall', 'A small boat'],
+          options: [
+            'A bend in a river',
+            'A waterfall',
+            'A flood wall',
+            'A small boat',
+          ],
           answer: 0,
           why: 'Meanders grow as water wears away the outside of the bend.',
         ),
@@ -871,7 +955,11 @@ List<Quiz> demoQuizzes(DateTime now) {
   ];
 }
 
-List<QuizAttempt> demoAttempts(DateTime now, List<Quiz> quizzes, List<Student> students) {
+List<QuizAttempt> demoAttempts(
+  DateTime now,
+  List<Quiz> quizzes,
+  List<Student> students,
+) {
   final out = <QuizAttempt>[
     QuizAttempt(
       quizId: 'qz-rivers',
@@ -918,7 +1006,9 @@ List<QuizAttempt> demoAttempts(DateTime now, List<Quiz> quizzes, List<Student> s
           answers: answers,
           correct: correct,
           finishedAt: q.openedOn.add(
-            Duration(minutes: 40 + (stableUnit('when/${s.id}${q.id}') * 500).floor()),
+            Duration(
+              minutes: 40 + (stableUnit('when/${s.id}${q.id}') * 500).floor(),
+            ),
           ),
         ),
       );
@@ -937,7 +1027,10 @@ const demoDecks = <FlashDeck>[
     grade: 8,
     cards: [
       FlashCard('Nucleus', 'Holds the DNA and controls the cell'),
-      FlashCard('Cell membrane', 'Lets some things in and out, and keeps others out'),
+      FlashCard(
+        'Cell membrane',
+        'Lets some things in and out, and keeps others out',
+      ),
       FlashCard('Cytoplasm', 'The jelly where most reactions happen'),
       FlashCard('Mitochondria', 'Release energy from glucose'),
       FlashCard('Chloroplast', 'Captures light to make food'),
@@ -1031,7 +1124,10 @@ const demoDecks = <FlashDeck>[
     subjectId: 'english',
     grade: 5,
     cards: [
-      FlashCard('their / there / they\u2019re', 'belongs to them / in that place / they are'),
+      FlashCard(
+        'their / there / they\u2019re',
+        'belongs to them / in that place / they are',
+      ),
       FlashCard('its / it\u2019s', 'belongs to it / it is'),
       FlashCard('your / you\u2019re', 'belongs to you / you are'),
       FlashCard('break / brake', 'to snap / to slow down'),
@@ -1329,7 +1425,8 @@ List<SyllabusUnit> demoUnits() {
       final units = [for (final u in entry.value) u.split('|')];
       final total = units.fold(0, (n, u) => n + u[1].split(';').length);
       // Between a third and two thirds of the year has been taught.
-      var taught = (total * (.36 + stableUnit('${c.id}${entry.key}') * .3)).round();
+      var taught = (total * (.36 + stableUnit('${c.id}${entry.key}') * .3))
+          .round();
       for (final (i, unit) in units.indexed) {
         final topics = unit[1].split(';');
         final done = math.min(taught, topics.length);
@@ -1357,15 +1454,18 @@ List<Doubt> demoDoubts(DateTime now, List<Student> students) {
   final today = dayOf(now);
   DateTime at(int days, int hour, int minute) =>
       addDays(today, days).add(Duration(hours: hour, minutes: minute));
-  String someone(String classId, int index) =>
-      students.where((s) => s.classId == classId && s.id != Cast.maya).elementAt(index).id;
+  String someone(String classId, int index) => students
+      .where((s) => s.classId == classId && s.id != Cast.maya)
+      .elementAt(index)
+      .id;
   return [
     Doubt(
       id: 'ask-1',
       studentId: Cast.maya,
       teacherId: Cast.okafor,
       subjectId: 'science',
-      question: 'In the lab write-up, should I include the trial that went wrong?',
+      question:
+          'In the lab write-up, should I include the trial that went wrong?',
       askedAt: at(0, 9, 53),
     ),
     Doubt(
@@ -1373,9 +1473,11 @@ List<Doubt> demoDoubts(DateTime now, List<Student> students) {
       studentId: Cast.maya,
       teacherId: Cast.okafor,
       subjectId: 'science',
-      question: 'Why do plants need respiration if they already have photosynthesis?',
+      question:
+          'Why do plants need respiration if they already have photosynthesis?',
       askedAt: at(-3, 16, 40),
-      answer: 'Photosynthesis makes the sugar. Respiration releases the energy '
+      answer:
+          'Photosynthesis makes the sugar. Respiration releases the energy '
           'inside it. Think of cooking dinner, then eating it.',
       answeredAt: at(-3, 18, 5),
       helped: true,
@@ -1385,7 +1487,8 @@ List<Doubt> demoDoubts(DateTime now, List<Student> students) {
       studentId: someone('8A', 4),
       teacherId: Cast.okafor,
       subjectId: 'science',
-      question: 'Is steam a gas or tiny drops? The book and the internet disagree.',
+      question:
+          'Is steam a gas or tiny drops? The book and the internet disagree.',
       askedAt: at(-1, 19, 12),
     ),
     Doubt(
@@ -1403,7 +1506,8 @@ List<Doubt> demoDoubts(DateTime now, List<Student> students) {
       subjectId: 'spanish',
       question: 'When do I use "fui" for "ir" and when is it from "ser"?',
       askedAt: at(-6, 17, 5),
-      answer: 'They look identical in the past. The rest of the sentence tells '
+      answer:
+          'They look identical in the past. The rest of the sentence tells '
           'you: "fui al cine" can only be going.',
       answeredAt: at(-5, 8, 10),
     ),
@@ -1413,11 +1517,37 @@ List<Doubt> demoDoubts(DateTime now, List<Student> students) {
 List<PlannerTask> demoTasks(DateTime now) {
   final today = dayOf(now);
   return [
-    PlannerTask(id: 'task-1', ownerId: Cast.maya, title: 'Practise clarinet for 20 minutes', due: today),
-    PlannerTask(id: 'task-2', ownerId: Cast.maya, title: 'Return library book', due: nextSchoolDay(today)),
-    PlannerTask(id: 'task-3', ownerId: Cast.maya, title: 'Ask Ivy about the science fair', due: addDays(today, 2)),
-    PlannerTask(id: 'task-4', ownerId: Cast.maya, title: 'Pack PE kit', due: today, done: true),
-    PlannerTask(id: 'task-5', ownerId: Cast.leo, title: 'Water the bean', due: today),
+    PlannerTask(
+      id: 'task-1',
+      ownerId: Cast.maya,
+      title: 'Practise clarinet for 20 minutes',
+      due: today,
+    ),
+    PlannerTask(
+      id: 'task-2',
+      ownerId: Cast.maya,
+      title: 'Return library book',
+      due: nextSchoolDay(today),
+    ),
+    PlannerTask(
+      id: 'task-3',
+      ownerId: Cast.maya,
+      title: 'Ask Ivy about the science fair',
+      due: addDays(today, 2),
+    ),
+    PlannerTask(
+      id: 'task-4',
+      ownerId: Cast.maya,
+      title: 'Pack PE kit',
+      due: today,
+      done: true,
+    ),
+    PlannerTask(
+      id: 'task-5',
+      ownerId: Cast.leo,
+      title: 'Water the bean',
+      due: today,
+    ),
   ];
 }
 

@@ -105,10 +105,7 @@ class _Weather extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          MoodPicker(
-            level: level,
-            onPick: (l) => learning.logMood(me.id, l),
-          ),
+          MoodPicker(level: level, onPick: (l) => learning.logMood(me.id, l)),
           Unfold(
             open: level != null,
             child: Padding(

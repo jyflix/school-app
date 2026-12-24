@@ -20,5 +20,6 @@ final teachingPages = <Feature, PageBuilder>{
   Feature.register: (arg) => PageFrame(title: Feature.register.title),
   Feature.gradebook: (arg) => PageFrame(title: Feature.gradebook.title),
   Feature.merits: (arg) => PageFrame(title: Feature.merits.title),
-  Feature.studentProfile: (arg) => PageFrame(title: Feature.studentProfile.title),
+  Feature.studentProfile: (arg) =>
+      PageFrame(title: Feature.studentProfile.title),
 };

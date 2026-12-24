@@ -107,9 +107,7 @@ class DirectoryStore extends SchoolStore {
     if (a.classIds.isEmpty) return true;
     return switch (p) {
       Student s => a.classIds.contains(s.classId),
-      Guardian g => childrenOf(
-        g.id,
-      ).any((c) => a.classIds.contains(c.classId)),
+      Guardian g => childrenOf(g.id).any((c) => a.classIds.contains(c.classId)),
       // Staff see class notices they were addressed by role in.
       Staff _ => a.roles.contains(p.role) || a.roles.isEmpty,
     };
@@ -143,13 +141,12 @@ class DirectoryStore extends SchoolStore {
   void updatePerson(Person person) =>
       commit(() => _people = {..._people, person.id: person});
 
-  void setActive(String personId, {required bool active}) => updatePerson(
-    switch (person(personId)) {
-      Student s => s.copyWith(active: active),
-      Guardian g => g.copyWith(active: active),
-      Staff s => s.copyWith(active: active),
-    },
-  );
+  void setActive(String personId, {required bool active}) =>
+      updatePerson(switch (person(personId)) {
+        Student s => s.copyWith(active: active),
+        Guardian g => g.copyWith(active: active),
+        Staff s => s.copyWith(active: active),
+      });
 
   /// Enrols a new student, creating or linking the guardian.
   Student enrol({
@@ -160,8 +157,7 @@ class DirectoryStore extends SchoolStore {
     House? house,
   }) {
     final roster = studentsIn(classId);
-    final roll =
-        roster.fold(0, (top, s) => s.roll > top ? s.roll : top) + 1;
+    final roll = roster.fold(0, (top, s) => s.roll > top ? s.roll : top) + 1;
     final studentId = newId('stu');
     final existing = guardians
         .where((g) => g.phone == guardianPhone && g.name == guardianName)
@@ -188,11 +184,7 @@ class DirectoryStore extends SchoolStore {
       bloodGroup: 'Not recorded',
     );
     commit(
-      () => _people = {
-        ..._people,
-        guardian.id: guardian,
-        student.id: student,
-      },
+      () => _people = {..._people, guardian.id: guardian, student.id: student},
     );
     return student;
   }

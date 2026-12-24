@@ -66,7 +66,8 @@ class InboxStore extends SchoolStore {
       commit(() => _alerts = _alerts.where((a) => a.id != alertId).toList());
 
   /// Puts back something the user just swiped away.
-  void undoDismiss(AppAlert alert) => commit(() => _alerts = [alert, ..._alerts]);
+  void undoDismiss(AppAlert alert) =>
+      commit(() => _alerts = [alert, ..._alerts]);
 
   @override
   String get key => 'inbox';
