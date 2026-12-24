@@ -2,6 +2,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/app.dart';
+import 'package:school_app/app/nav.dart';
+import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/account/id_card.dart';
@@ -263,5 +265,26 @@ void main() {
     await settle(tester, 400);
     final entry = s.learning.moodOn(Cast.maya, s.clock.today)!;
     expect((entry.level, entry.note), (5, 'Long day'));
+  });
+
+  testWidgets('More counts the slips of all their children', (tester) async {
+    useScreen(tester, const Size(390, 2400));
+    final s = demoSchool();
+    await pumpPage(
+      tester,
+      s,
+      appPages.build(Feature.more, null),
+      role: Role.parent,
+    );
+    await settle(tester);
+    final all = [
+      for (final c in s.directory.childrenOf(Cast.anita))
+        ...s.family.unsigned(c.id),
+    ].length;
+    expect(all, greaterThan(s.family.unsigned(Cast.maya).length));
+    expect(
+      find.bySemanticsLabel('${Feature.consents.title}, $all to sign'),
+      findsOneWidget,
+    );
   });
 }

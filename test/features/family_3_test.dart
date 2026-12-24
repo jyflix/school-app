@@ -139,7 +139,7 @@ void main() {
       );
       await settle(tester, 700);
       expect(
-        find.text('Someone just took $time. Pick another time.'),
+        find.text('$time has just gone. Pick another time.'),
         findsOneWidget,
       );
       expect(find.text('Book $time'), findsNothing);
@@ -148,7 +148,7 @@ void main() {
 
       // Another time still works.
       await _tap(tester, find.text(_time(spare)).last);
-      expect(find.textContaining('Someone just took'), findsNothing);
+      expect(find.textContaining('has just gone'), findsNothing);
       await _tap(tester, find.text('Book ${_time(spare)}'), wait: 1800);
       expect(school.family.slots(guardianId: Cast.anita), hasLength(2));
     });
@@ -280,7 +280,7 @@ void main() {
           .slots(teacherId: Cast.okafor)
           .firstWhere((s) => s.isBooked);
       final parent = slot.guardianId!;
-      final after = _tally(school, Cast.okafor, moreBooked: -1);
+      final after = _tally(school, Cast.okafor, moreBooked: -1, off: 1);
       await _tap(tester, find.text(school.directory.nameOf(parent)).first);
       await shot(tester, 'meeting-sheet');
       await _tap(tester, find.text('Cancel this meeting'));
@@ -288,12 +288,10 @@ void main() {
       await shot(tester, 'meeting-cancel');
       await _tap(tester, find.text('Cancel the meeting'), wait: 1200);
 
+      // They cannot make it, so nobody else is offered the time.
       expect(
-        school.family
-            .slots(teacherId: Cast.okafor)
-            .firstWhere((s) => s.id == slot.id)
-            .isBooked,
-        isFalse,
+        school.family.slots(teacherId: Cast.okafor).map((s) => s.id),
+        isNot(contains(slot.id)),
       );
       final thread = school.chat.openWith(Cast.okafor, parent);
       expect(thread.messages.last.text, contains('I am away that day.'));

@@ -60,12 +60,15 @@ class InboxStore extends SchoolStore {
     ];
   }
 
-  /// Takes back everything that was sent about a record. Returns who had
-  /// already read some of it, and may need to hear that it no longer holds.
-  Set<String> withdraw(String about) {
-    final sent = _alerts.where((a) => a.about == about).toList();
+  /// Takes back everything that was sent about a record, or only what some
+  /// people were sent. Returns who had already read some of it, and may need to
+  /// hear that it no longer holds.
+  Set<String> withdraw(String about, {Set<String>? from}) {
+    bool matches(AppAlert a) =>
+        a.about == about && (from?.contains(a.personId) ?? true);
+    final sent = _alerts.where(matches).toList();
     if (sent.isEmpty) return const {};
-    commit(() => _alerts = _alerts.where((a) => a.about != about).toList());
+    commit(() => _alerts = _alerts.where((a) => !matches(a)).toList());
     return {
       for (final a in sent)
         if (a.read) a.personId,

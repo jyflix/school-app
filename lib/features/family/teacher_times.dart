@@ -47,10 +47,15 @@ class _TeacherTimesState extends State<TeacherTimes> {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    final TeacherTimes(:teacher, :child, :open) = widget;
+    final TeacherTimes(:teacher, :child) = widget;
     final me = context.watch<SessionStore>().me;
     final slots = context.watch<FamilyStore>().slots(teacherId: teacher.id);
-    final free = slots.where((s) => !s.isBooked).length;
+    final now = context.fmt.now;
+    final open = [
+      for (final s in slots)
+        if (!s.isBooked && s.startsAt.isAfter(now)) s,
+    ];
+    final free = open.length;
     final mine = slots
         .where((s) => s.guardianId == me.id && s.studentId == child.id)
         .firstOrNull;
@@ -77,7 +82,7 @@ class _TeacherTimesState extends State<TeacherTimes> {
       children: [
         Pressable(
           onTap: widget.onToggle,
-          selected: open,
+          selected: widget.open,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 11),
             child: Row(
@@ -97,7 +102,7 @@ class _TeacherTimesState extends State<TeacherTimes> {
                 const SizedBox(width: 8),
                 if (!stacked) state,
                 AnimatedRotation(
-                  turns: open ? .5 : 0,
+                  turns: widget.open ? .5 : 0,
                   duration: context.motion(Motion.base),
                   curve: Motion.enter,
                   child: Icon(Symbols.expand_more_rounded, color: p.inkFaint),
@@ -107,7 +112,7 @@ class _TeacherTimesState extends State<TeacherTimes> {
           ),
         ),
         Unfold(
-          open: open,
+          open: widget.open,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 18),
             child: !_asked
@@ -123,10 +128,7 @@ class _TeacherTimesState extends State<TeacherTimes> {
                 : _Times(
                     teacher: teacher,
                     child: child,
-                    free: [
-                      for (final s in slots)
-                        if (!s.isBooked) s,
-                    ],
+                    free: open,
                     offered: slots.isNotEmpty,
                     onBooked: widget.onBooked,
                   ),
@@ -280,7 +282,7 @@ class _TimesState extends State<_Times> {
         ProblemLine(
           lost == null
               ? null
-              : 'Someone just took ${fmt.time(lost)}. Pick another time.',
+              : '${fmt.time(lost)} has just gone. Pick another time.',
         ),
         Unfold(
           open: picked != null,

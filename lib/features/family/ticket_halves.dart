@@ -80,11 +80,15 @@ class TicketBody extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(fmt.day(pass.pickupAt), style: strong),
-                      Text(
-                        fmt.time(pass.pickupAt),
-                        style: type.figure.copyWith(
-                          color: Colors.white,
-                          height: 1.1,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          fmt.time(pass.pickupAt),
+                          maxLines: 1,
+                          style: type.figure.copyWith(
+                            color: Colors.white,
+                            height: 1.1,
+                          ),
                         ),
                       ),
                     ],

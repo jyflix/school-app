@@ -221,7 +221,12 @@ class _FeatureButton extends StatelessWidget {
     ),
     Feature.inbox => (context.watch<InboxStore>().unread(me.id), 'new'),
     Feature.consents when me.role == Role.parent => (
-      context.watch<FamilyStore>().unsigned(student!).length,
+      // The page behind it is about all of their children.
+      context
+          .watch<DirectoryStore>()
+          .childrenOf(me.id)
+          .expand((c) => context.watch<FamilyStore>().unsigned(c.id))
+          .length,
       'to sign',
     ),
     Feature.approvals => (
