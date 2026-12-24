@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/feature.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/learning/card_stack.dart';
+import 'package:school_app/features/learning/deck.dart';
 import 'package:school_app/features/learning/focus_timer.dart';
 import 'package:school_app/features/learning/learning.dart';
 import 'package:school_app/features/learning/quiz_builder.dart';
@@ -134,6 +136,35 @@ void main() {
       expect(axis.step, axis.step.roundToDouble());
       await shot(tester, 'quiz-report');
     });
+  });
+
+  testWidgets('a shuffle brings another card without changing a word', (
+    tester,
+  ) async {
+    useScreen(tester, Screens.phone);
+    final s = demoSchool();
+    await pumpPage(tester, s, const DeckPage('dk-cells'));
+    await settle(tester);
+    String top() =>
+        tester.widget<CardStack>(find.byType(CardStack)).cards.first.card.front;
+    final old = top();
+    final middle = tester.getCenter(find.text(old));
+    await tester.tap(roundButton('Shuffle'));
+    await tester.pump();
+    final fresh = top();
+    expect(fresh, isNot(old));
+    var last = middle.dx;
+    for (var ms = 50; ms < 450; ms += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      // The old card glides aside with its word, off the new one.
+      final at = tester.getCenter(find.text(old).last).dx;
+      expect(at, greaterThan(last));
+      last = at;
+      expect(tester.getCenter(find.text(fresh).first).dx, middle.dx);
+    }
+    await settle(tester, 700);
+    expect(find.text(fresh).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a half-written answer is still there on coming back', (
