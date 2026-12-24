@@ -4,6 +4,7 @@ library;
 export 'package:material_symbols_icons/symbols.dart';
 
 export 'charts/charts.dart';
+export 'motion/awake.dart';
 export 'motion/effects.dart';
 export 'motion/fly.dart';
 export 'motion/motion.dart';

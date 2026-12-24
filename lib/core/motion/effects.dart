@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
+import 'awake.dart';
 import 'motion.dart';
 
 /// Rolls a number up or down to its new value.
@@ -437,7 +438,8 @@ class _ConfettiPainter extends CustomPainter {
   bool shouldRepaint(_ConfettiPainter old) => old.t != t || old.seed != seed;
 }
 
-/// Runs forever from 0 to 1 while visible, and holds still when motion is off.
+/// Runs from 0 to 1 over and over while the phone is in use, and holds still
+/// when motion is off.
 class Loop extends StatefulWidget {
   const Loop({
     super.key,
@@ -459,6 +461,7 @@ class Loop extends StatefulWidget {
 }
 
 class _LoopState extends State<Loop> with SingleTickerProviderStateMixin {
+  bool _resting = false;
   late final _controller = AnimationController(
     vsync: this,
     duration: widget.period,
@@ -471,8 +474,13 @@ class _LoopState extends State<Loop> with SingleTickerProviderStateMixin {
       _controller
         ..stop()
         ..value = widget.rest;
-    } else if (!_controller.isAnimating) {
-      _controller.repeat();
+    } else if (Awake.of(context)) {
+      if (!_controller.isAnimating || _resting) _controller.repeat();
+      _resting = false;
+    } else {
+      // Finish the beat instead of freezing halfway through it.
+      _controller.forward();
+      _resting = true;
     }
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/app.dart';
 import 'package:school_app/app/nav.dart';
+import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 
 import '../support/harness.dart';
@@ -70,12 +71,26 @@ Future<void> crawl(WidgetTester tester, Role role, Reader reader) async {
   }
 
   check('opening the app');
+  if (!reader.calm) {
+    // Left alone, the app stops drawing so it does not drain the battery.
+    await tester.pump(Awake.rest);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+    if (tester.hasRunningAnimations) {
+      problems.add('today: still moving when nobody touches the phone');
+    }
+    await tester.tapAt(const Offset(4, 4));
+    await settle(tester, 300);
+  }
   for (final feature in featuresFor(role)) {
     final navigator = tester.state<NavigatorState>(find.byType(Navigator).last);
     final tab = Feature.tabsFor(role).contains(feature);
     navigator.context.open(feature);
     await settle(tester, 1000);
     check('${feature.name}, first view');
+    if (reader.calm && tester.hasRunningAnimations) {
+      problems.add('${feature.name}: still moving with motion turned off');
+    }
 
     final lists = find.descendant(
       of: topPage,

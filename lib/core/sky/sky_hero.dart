@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/clock.dart';
+import '../motion/awake.dart';
 import '../motion/effects.dart';
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
@@ -236,7 +237,7 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
         );
       }
     }
-    if (calm) {
+    if (calm || !Awake.of(context)) {
       _drift.stop();
       _nudge.stop();
     } else {

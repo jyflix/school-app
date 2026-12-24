@@ -62,10 +62,13 @@ class _WelcomePageState extends State<WelcomePage>
     super.didChangeDependencies();
     if (context.calm) {
       _intro.value = 1;
+    } else if (_intro.isDismissed) {
+      _intro.forward();
+    }
+    if (context.calm || !Awake.of(context)) {
       _drift.stop();
-    } else {
-      if (_intro.isDismissed) _intro.forward();
-      if (!_drift.isAnimating) _drift.repeat();
+    } else if (!_drift.isAnimating) {
+      _drift.repeat();
     }
     _seen = true;
   }
