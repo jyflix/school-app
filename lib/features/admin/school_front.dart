@@ -165,18 +165,27 @@ class _Pane extends StatelessWidget {
               ),
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: icon == null ? 0 : 5,
-            children: [
-              if (icon != null)
-                Swap(
-                  value: icon,
-                  alignment: Alignment.center,
-                  child: Icon(icon, color: color, size: 20, fill: 1),
+          Center(
+            // Shrinks a little on the narrowest phones.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: icon == null ? 0 : 5,
+                  children: [
+                    if (icon != null)
+                      Swap(
+                        value: icon,
+                        alignment: Alignment.center,
+                        child: Icon(icon, color: color, size: 20, fill: 1),
+                      ),
+                    _name(context, isOpen ? p.ink : Colors.white),
+                  ],
                 ),
-              _name(context, isOpen ? p.ink : Colors.white),
-            ],
+              ),
+            ),
           ),
         ],
       ),

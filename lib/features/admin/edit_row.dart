@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import 'resize.dart';
 
 /// Something written down that can be changed where it stands: tap the row and
 /// it turns into a field.
@@ -83,10 +84,7 @@ class _EditRowState extends State<EditRow> {
   Widget build(BuildContext context) {
     final p = context.colors;
     final text = _text.text.trim();
-    return AnimatedSize(
-      duration: context.motion(Motion.slow),
-      curve: Motion.enter,
-      alignment: Alignment.topCenter,
+    return Resize(
       child: !_open
           ? RowTile(
               key: const ValueKey('row'),

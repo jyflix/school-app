@@ -15,7 +15,13 @@ void main() {
     testWidgets('today ${b.name}', (tester) async {
       useScreen(tester, const Size(390, 1500));
       final school = demoSchool();
-      await pumpPage(tester, school, const AdminToday(), role: Role.admin, brightness: b);
+      await pumpPage(
+        tester,
+        school,
+        const AdminToday(),
+        role: Role.admin,
+        brightness: b,
+      );
       await tester.pump(const Duration(milliseconds: 250));
       await shot(tester, 'td_${b.name}_a');
       await tester.pump(const Duration(milliseconds: 250));
@@ -40,12 +46,23 @@ void main() {
     testWidgets('insights ${b.name}', (tester) async {
       useScreen(tester, Screens.phone);
       final school = demoSchool();
-      await pumpPage(tester, school, appPages.build(Feature.insights, null), role: Role.admin, brightness: b);
+      await pumpPage(
+        tester,
+        school,
+        appPages.build(Feature.insights, null),
+        role: Role.admin,
+        brightness: b,
+      );
       await tester.pump(const Duration(milliseconds: 300));
       await shot(tester, 'in_${b.name}_a');
       await settle(tester, 3000);
       await shot(tester, 'in_${b.name}_0');
-      final asks = ['Which classes are struggling?', 'Are results improving?', 'Are fees coming in?', 'How busy are teachers?'];
+      final asks = [
+        'Which classes are struggling?',
+        'Are results improving?',
+        'Are fees coming in?',
+        'How busy are teachers?',
+      ];
       for (final (i, ask) in asks.indexed) {
         await tester.ensureVisible(find.text(ask));
         await tester.pump();
@@ -63,7 +80,12 @@ void main() {
   testWidgets('class sheet', (tester) async {
     useScreen(tester, Screens.phone);
     final school = demoSchool();
-    await pumpPage(tester, school, appPages.build(Feature.insights, null), role: Role.admin);
+    await pumpPage(
+      tester,
+      school,
+      appPages.build(Feature.insights, null),
+      role: Role.admin,
+    );
     await settle(tester);
     await tester.tap(find.text('Which classes are struggling?'));
     await settle(tester);

@@ -298,6 +298,28 @@ class TimetableStore extends SchoolStore {
     return opened.length;
   }
 
+  /// Brings cover back in line after lessons have moved: it follows the teacher
+  /// who is away. Lessons they no longer have are dropped, and any that moved
+  /// need someone again.
+  void realignCovers() {
+    bool ahead(Cover c) => !c.date.isBefore(clock.today);
+    final away = {
+      for (final c in _covers)
+        if (ahead(c)) (c.absentTeacherId, c.date, c.note),
+    };
+    final kept = [
+      for (final c in _covers)
+        if (!ahead(c) ||
+            lesson(c.classId, c.date.weekday, c.slot)?.teacherId ==
+                c.absentTeacherId)
+          c,
+    ];
+    if (kept.length != _covers.length) commit(() => _covers = kept);
+    for (final (teacher, date, note) in away) {
+      openCovers(teacher, date, date, note);
+    }
+  }
+
   void assignCover(String coverId, String? teacherId) {
     final cover = _covers.firstWhere((c) => c.id == coverId);
     commit(

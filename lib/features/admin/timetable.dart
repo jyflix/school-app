@@ -113,6 +113,7 @@ class _TimetablePageState extends State<TimetablePage> {
       _say(EditNote.refused('$busy is already teaching then.'));
       return false;
     }
+    timetable.realignCovers();
     setState(() {
       _picked = null;
       _swapped = (a, b);
@@ -129,7 +130,9 @@ class _TimetablePageState extends State<TimetablePage> {
     final timetable = context.read<TimetableStore>();
     final nowA = timetable.lesson(a.classId, a.weekday, a.slot)!;
     final nowB = timetable.lesson(b.classId, b.weekday, b.slot)!;
-    timetable.swap(nowA, nowB);
+    timetable
+      ..swap(nowA, nowB)
+      ..realignCovers();
     _say(const EditNote.done('Put back as it was.'));
   }
 

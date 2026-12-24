@@ -7,6 +7,7 @@ import '../../data/data.dart';
 import 'bell_line.dart';
 import 'edit_row.dart';
 import 'enquiry_form.dart';
+import 'resize.dart';
 import 'school_sign.dart';
 
 enum _View { details, classes, subjects, bells }
@@ -126,10 +127,7 @@ class _DetailsState extends State<_Details> {
           nudge: _nudge,
           onTap: _open ? null : () => _edit(info),
         ),
-        AnimatedSize(
-          duration: context.motion(Motion.slow),
-          curve: Motion.enter,
-          alignment: Alignment.topCenter,
+        Resize(
           child: _open
               ? Padding(
                   padding: const EdgeInsets.only(top: 18, bottom: 6),

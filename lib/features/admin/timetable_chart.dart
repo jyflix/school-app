@@ -6,6 +6,7 @@ import '../../app/lessons.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'chart_plan.dart';
+import 'resize.dart';
 import 'week_board.dart';
 
 enum ChartView { day, week }
@@ -247,11 +248,9 @@ class _TimetableChartState extends State<TimetableChart>
 
   Widget _both(BuildContext context, ChartPlan plan, Widget list) {
     final open = _open.value;
-    return AnimatedSize(
-      duration: context.motion(Motion.base),
-      curve: Motion.enter,
-      alignment: Alignment.topCenter,
-      clipBehavior: Clip.none,
+    return Resize(
+      duration: Motion.base,
+      clip: Clip.none,
       child: Stack(
         key: _stack,
         clipBehavior: Clip.none,

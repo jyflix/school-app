@@ -199,7 +199,9 @@ class _LessonEditorState extends State<_LessonEditor> {
           onPressed: changed
               ? () {
                   Haptic.success(context);
-                  timetable.setLesson(next);
+                  timetable
+                    ..setLesson(next)
+                    ..realignCovers();
                   Navigator.pop(context, LessonSaved(next));
                 }
               : null,
