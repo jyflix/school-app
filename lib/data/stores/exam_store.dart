@@ -62,28 +62,77 @@ class ExamStore extends SchoolStore {
     return scores.reduce((a, b) => a + b) / scores.length;
   }
 
-  /// A student's report card for one exam. Subjects without a mark are left out.
-  List<ReportLine> report(String studentId, String examId) {
-    final classId = directory.student(studentId).classId;
+  /// Who a paper is for: everyone with a mark on it, and everyone in the class
+  /// who should have one. That leaves out students who sat the subject with
+  /// another class, or joined the school after it.
+  List<Student> sitting(ExamPaper paper) {
+    final marked = marksFor(paper.id).keys.toSet();
+    final elsewhere = {
+      for (final p in papers(examId: paper.examId, subjectId: paper.subjectId))
+        if (p.id != paper.id) ...marksFor(p.id).keys,
+    };
+    bool expected(Student s) =>
+        !elsewhere.contains(s.id) &&
+        !(s.joinedOn?.isAfter(paper.startsAt) ?? false);
     return [
-      for (final p in papers(examId: examId, classId: classId))
-        if (mark(p.id, studentId) case final double score)
-          ReportLine(
-            paper: p,
-            score: score,
-            classAverage: average(p.id),
-            rank: 1 + _marks[p.id]!.values.where((v) => v > score).length,
-            outOf: _marks[p.id]!.length,
-          ),
+      for (final s in directory.studentsIn(paper.classId))
+        if (marked.contains(s.id) || expected(s)) s,
+      for (final s in directory.students)
+        if (s.classId != paper.classId && marked.contains(s.id)) s,
     ];
   }
 
-  /// Overall percentage for one exam, or null when nothing is marked.
-  double? overall(String studentId, String examId) {
-    final lines = report(studentId, examId);
-    if (lines.isEmpty) return null;
-    return lines.fold(0.0, (sum, l) => sum + l.percent) / lines.length;
+  /// The papers of one exam that a student has a mark for. The marks are
+  /// theirs, so this does not ask which class they are in now.
+  List<ExamPaper> _sat(String studentId, String examId) => [
+    for (final p in papers(examId: examId))
+      if (mark(p.id, studentId) != null) p,
+  ];
+
+  /// The class a student sat an exam with, or the one they are in now while
+  /// they have no marks.
+  String classFor(String studentId, String examId) =>
+      _sat(studentId, examId).firstOrNull?.classId ??
+      directory.student(studentId).classId;
+
+  /// Papers of one exam that a student still has no mark for.
+  List<ExamPaper> unmarked(String studentId, String examId) {
+    final done = {for (final p in _sat(studentId, examId)) p.subjectId};
+    return [
+      for (final p in papers(
+        examId: examId,
+        classId: classFor(studentId, examId),
+      ))
+        if (!done.contains(p.subjectId)) p,
+    ];
   }
+
+  /// A student's report card for one exam. Subjects without a mark are left
+  /// out; [unmarked] has those.
+  List<ReportLine> report(String studentId, String examId) => [
+    for (final p in _sat(studentId, examId))
+      if (mark(p.id, studentId) case final double score)
+        ReportLine(
+          paper: p,
+          score: score,
+          classAverage: average(p.id),
+          rank: 1 + _marks[p.id]!.values.where((v) => v > score).length,
+          outOf: _marks[p.id]!.length,
+        ),
+  ];
+
+  /// Overall percentage for one exam, or null when nothing is marked.
+  double? overall(String studentId, String examId) =>
+      _mean([for (final l in report(studentId, examId)) l.percent]);
+
+  /// What the class got, on average, in the papers [overall] counts.
+  double? averageBeside(String studentId, String examId) => _mean([
+    for (final l in report(studentId, examId))
+      l.classAverage / l.paper.maxMarks * 100,
+  ]);
+
+  static double? _mean(List<double> values) =>
+      values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length;
 
   /// Average overall percentage for a class.
   double classOverall(String classId, String examId) {

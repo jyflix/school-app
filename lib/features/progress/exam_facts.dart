@@ -18,11 +18,11 @@ extension MarkingFacts on ExamStore {
   /// Marks in for a paper, out of the students who should have one.
   Marking marking(ExamPaper paper) {
     final marks = marksFor(paper.id);
-    final class_ = directory.studentsIn(paper.classId);
+    final students = sitting(paper);
     return (
       paper: paper,
-      done: class_.where((s) => marks.containsKey(s.id)).length,
-      of: class_.length,
+      done: students.where((s) => marks.containsKey(s.id)).length,
+      of: students.length,
     );
   }
 }

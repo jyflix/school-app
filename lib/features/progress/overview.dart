@@ -18,10 +18,29 @@ class ProgressPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final student = context.watch<SessionStore>().focusStudent;
     final store = context.watch<ExamStore>();
-    final results = [
+    final reports = [
       for (final e in store.published)
-        if (store.overall(student.id, e.id) case final mine?)
-          (exam: e, mine: mine, all: store.classOverall(student.classId, e.id)),
+        if (store.report(student.id, e.id) case final lines
+            when lines.isNotEmpty)
+          (exam: e, lines: lines),
+    ];
+    final results = [
+      for (final r in reports)
+        if (_overBoth(r.lines, reports.last.lines) case final lines
+            when lines.isNotEmpty)
+          (
+            exam: r.exam,
+            mine: _mean([for (final l in lines) l.percent]),
+            all: _mean([
+              for (final l in lines) l.classAverage / l.paper.maxMarks * 100,
+            ]),
+            lines: r.lines,
+          ),
+    ];
+    final unmarked = [
+      if (results.isNotEmpty)
+        for (final p in store.unmarked(student.id, results.last.exam.id))
+          DirectoryStore.subject(p.subjectId).name,
     ];
     return PageFrame(
       title: Feature.progress.title,
@@ -35,9 +54,9 @@ class ProgressPage extends StatelessWidget {
             compact: true,
           )
         else ...[
-          _Latest(results),
-          if (results.length > 1) _Exams(results),
-          _Subjects(student: student, results: results),
+          _Latest(results, unmarked: unmarked),
+          if (results.length > 1) _Exams(results, missing: unmarked),
+          _Subjects(results),
         ],
         OverviewFacts(student),
       ]),
@@ -45,7 +64,27 @@ class ProgressPage extends StatelessWidget {
   }
 }
 
-typedef _Result = ({Exam exam, double mine, double all});
+/// One exam. The two overall figures count only subjects the latest exam has a
+/// mark for: with one still to come, the result would seem to jump when nothing
+/// has changed.
+typedef _Result = ({
+  Exam exam,
+  double mine,
+  double all,
+  List<ReportLine> lines,
+});
+
+/// The lines of [of] in subjects that are in [other] as well.
+List<ReportLine> _overBoth(List<ReportLine> of, List<ReportLine> other) {
+  final subjects = {for (final l in other) l.paper.subjectId};
+  return [
+    for (final l in of)
+      if (subjects.contains(l.paper.subjectId)) l,
+  ];
+}
+
+double _mean(List<double> values) =>
+    values.reduce((a, b) => a + b) / values.length;
 
 /// `Up 3 points`, `Down 1 point` or `No change`, with what it means in colour
 /// and shape.
@@ -69,20 +108,31 @@ typedef _Result = ({Exam exam, double mine, double all});
     };
 
 class _Latest extends StatelessWidget {
-  const _Latest(this.results);
+  const _Latest(this.results, {required this.unmarked});
 
   final List<_Result> results;
+
+  /// Subjects of the latest exam that have no mark yet.
+  final List<String> unmarked;
+
+  /// How far the overall result has moved in the subjects both exams have, in
+  /// points as they are printed.
+  static int _change(_Result now, _Result then) {
+    int overall(_Result r, _Result other) =>
+        _mean([for (final l in _overBoth(r.lines, other.lines)) l.percent])
+            .round();
+    return overall(now, then) - overall(then, now);
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    final (:exam, :mine, :all) = results.last;
+    final (:exam, :mine, :all, lines: _) = results.last;
     final before = results.length > 1 ? results[results.length - 2] : null;
-    // Compared as printed, so the sentence always agrees with the figures.
     final moved = before == null
         ? null
-        : _moved(p, mine.round() - before.mine.round());
+        : _moved(p, _change(results.last, before));
     final gap = mine.round() - all.round();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,6 +169,15 @@ class _Latest extends StatelessWidget {
                 > 0 => '${Fmt.count(gap, 'point')} above the class average',
                 _ => '${Fmt.count(-gap, 'point')} below the class average',
               }, style: type.body),
+              if (unmarked.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    '${Fmt.list(unmarked)} '
+                    '${unmarked.length == 1 ? 'has' : 'have'} no mark yet',
+                    style: type.small,
+                  ),
+                ),
             ],
           ),
         ),
@@ -136,9 +195,12 @@ class _Latest extends StatelessWidget {
 
 /// Overall result across every released exam, beside the class average.
 class _Exams extends StatelessWidget {
-  const _Exams(this.results);
+  const _Exams(this.results, {required this.missing});
 
   final List<_Result> results;
+
+  /// Subjects left out of every exam here, because the latest has none.
+  final List<String> missing;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +225,7 @@ class _Exams extends StatelessWidget {
       padding: const EdgeInsets.only(top: 34),
       child: ChartFrame(
         title: 'Exam by exam',
+        subtitle: missing.isEmpty ? null : 'Without ${Fmt.list(missing)}',
         labels: labels,
         series: series,
         format: Fmt.percent,
@@ -180,27 +243,22 @@ class _Exams extends StatelessWidget {
 
 /// The latest exam by subject, with the biggest change said out loud.
 class _Subjects extends StatelessWidget {
-  const _Subjects({required this.student, required this.results});
+  const _Subjects(this.results);
 
-  final Student student;
   final List<_Result> results;
 
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    final store = context.watch<ExamStore>();
     final exam = results.last.exam;
     final earlier = {
       if (results.length > 1)
-        for (final l in store.report(
-          student.id,
-          results[results.length - 2].exam.id,
-        ))
+        for (final l in results[results.length - 2].lines)
           l.paper.subjectId: l.percent.round(),
     };
     final lines = [
-      for (final l in store.report(student.id, exam.id))
+      for (final l in results.last.lines)
         (
           name: DirectoryStore.subject(l.paper.subjectId).name,
           share: l.percent / 100,
