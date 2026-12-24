@@ -31,7 +31,8 @@ class SkyColors {
   static const _dayInk = Color(0xFF101319);
   static const _nightInk = Color(0xFFFFFFFF);
 
-  // Position in the day, then five bands, the sun and the clouds.
+  // Position in the day, then five bands, the sun and the clouds. Pink turns to
+  // blue by way of lilac: going straight there passes through grey.
   static const _light = <(double, List<int>)>[
     (
       -.12,
@@ -82,6 +83,42 @@ class SkyColors {
       ],
     ),
     (
+      .04,
+      [
+        0xFFFFEDBC,
+        0xFFFFD6A8,
+        0xFFFDB5A8,
+        0xFFCDA0DC,
+        0xFF8398E0,
+        0xFFFFA545,
+        0xFFFFE8DC,
+      ],
+    ),
+    (
+      .07,
+      [
+        0xFFFFF1C0,
+        0xFFFFE2B4,
+        0xFFF3C4E4,
+        0xFFA9B6F4,
+        0xFF6DA6EE,
+        0xFFFFB03E,
+        0xFFFFF0E6,
+      ],
+    ),
+    (
+      .1,
+      [
+        0xFFFFF3C4,
+        0xFFFFEFC9,
+        0xFFCBE3FF,
+        0xFF8DC9FC,
+        0xFF52A8F1,
+        0xFFFFBB3C,
+        0xFFFFFAF2,
+      ],
+    ),
+    (
       .15,
       [
         0xFFFFF3C4,
@@ -115,6 +152,18 @@ class SkyColors {
         0xFF3C97DC,
         0xFFFFC02E,
         0xFFFFFFFF,
+      ],
+    ),
+    (
+      .71,
+      [
+        0xFFFFEEB2,
+        0xFFFFEFC8,
+        0xFFCFC4F2,
+        0xFF90AAEA,
+        0xFF5E96DE,
+        0xFFFFB92E,
+        0xFFFFF8F2,
       ],
     ),
     (
@@ -206,6 +255,42 @@ class SkyColors {
       ],
     ),
     (
+      .05,
+      [
+        0xFFA8744E,
+        0xFF84506A,
+        0xFF5F4578,
+        0xFF3F3D75,
+        0xFF27305F,
+        0xFFFFA545,
+        0xFF6A4F78,
+      ],
+    ),
+    (
+      .085,
+      [
+        0xFF8F74A0,
+        0xFF6A5E9C,
+        0xFF4A5594,
+        0xFF304B82,
+        0xFF1E3A68,
+        0xFFFFB03E,
+        0xFF5F6494,
+      ],
+    ),
+    (
+      .115,
+      [
+        0xFF6683B8,
+        0xFF4A69A6,
+        0xFF345894,
+        0xFF25497C,
+        0xFF183761,
+        0xFFFFBB3C,
+        0xFF5577A2,
+      ],
+    ),
+    (
       .15,
       [
         0xFF4C8DB8,
@@ -239,6 +324,18 @@ class SkyColors {
         0xFF153758,
         0xFFFFC02E,
         0xFF517F9F,
+      ],
+    ),
+    (
+      .71,
+      [
+        0xFF8A7AA0,
+        0xFF6A6090,
+        0xFF4E5080,
+        0xFF374370,
+        0xFF21345B,
+        0xFFFFB92E,
+        0xFF646B98,
       ],
     ),
     (

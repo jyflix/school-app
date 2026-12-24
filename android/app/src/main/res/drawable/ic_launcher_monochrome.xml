@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tool/make_icons.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round"
+        android:pathData="M26.77,65.17A27.5,27.5 0 0,1 37.07,47.33" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round"
+        android:pathData="M43.7,43.5A27.5,27.5 0 0,1 53.62,41.5" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round"
+        android:pathData="M79.64,59.05A27.5,27.5 0 0,1 81.23,65.17" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M57.88,46.2a11.5,11.5 0 1,1 23,0a11.5,11.5 0 1,1 -23,0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,74Q54,62 108,74V108H0z" />
+</vector>
