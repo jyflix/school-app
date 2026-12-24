@@ -216,3 +216,23 @@ class TaskFacts extends StatelessWidget {
     );
   }
 }
+
+/// What was asked, at the end of a page that is about something else.
+class TheTask extends StatelessWidget {
+  const TheTask(this.homework, {super.key});
+
+  final Homework homework;
+
+  @override
+  Widget build(BuildContext context) => Section(
+    title: 'The task',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TaskFacts(homework, settled: true),
+        const SizedBox(height: 14),
+        Text(homework.brief, style: context.type.body),
+      ],
+    ),
+  );
+}

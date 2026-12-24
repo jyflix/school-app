@@ -9,8 +9,8 @@ import 'pen_moves.dart';
 
 /// What a teacher is holding.
 enum MarkTool {
-  tick('Tick stamp', 'Tap the page to leave a tick'),
-  pen('Red pen', 'Draw on the page with a finger');
+  tick('Tick stamp', 'Tap to leave a tick'),
+  pen('Red pen', 'Draw with your finger');
 
   const MarkTool(this.label, this.hint);
 
@@ -141,8 +141,8 @@ class _ToolPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final x = size.width / 2;
-    final top = 18 - 14 * up;
-    final shown = (.62 + .38 * up).clamp(0.0, 1.0);
+    final top = 13 - 9 * up;
+    final shown = (.72 + .28 * up).clamp(0.0, 1.0);
     switch (tool) {
       case MarkTool.pen:
         paintPen(

@@ -82,17 +82,7 @@ class _MarkedPage extends StatelessWidget {
           play: false,
         ),
         WordsLarge(work.text),
-        Section(
-          title: 'The task',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TaskFacts(homework, settled: true),
-              const SizedBox(height: 14),
-              Text(homework.brief, style: context.type.body),
-            ],
-          ),
-        ),
+        TheTask(homework),
       ],
     );
   }

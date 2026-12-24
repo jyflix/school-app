@@ -8,6 +8,7 @@ import 'marking_tools.dart';
 import 'paper_look.dart';
 import 'paper_pile.dart';
 import 'pen_moves.dart';
+import 'ringed_score.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
 
@@ -151,7 +152,7 @@ class _Foot extends StatelessWidget {
           ),
           padding: EdgeInsets.fromLTRB(
             SheetLayout.left * unit,
-            26 - ringRoom.top,
+            SheetLayout.scoreTop - ringRoom.top,
             SheetLayout.right * unit,
             16,
           ),
@@ -159,13 +160,13 @@ class _Foot extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Transform.translate(
-                offset: Offset(16 - ringRoom.left, 0),
+                offset: Offset(SheetLayout.scoreLeft - ringRoom.left, 0),
                 child: Shake(
                   trigger: refused,
                   child: _LiveScore(score: score, points: points),
                 ),
               ),
-              SizedBox(height: 22 - ringRoom.bottom),
+              SizedBox(height: SheetLayout.scoreGap - ringRoom.bottom),
               MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.6,
                 child: TextField(
@@ -227,58 +228,19 @@ class _LiveScore extends StatelessWidget {
           duration: context.motion(Motion.slow),
           curve: Curves.easeInOutSine,
           builder: (context, t, child) => CustomPaint(
-            foregroundPainter: _RingPainter(t, p.pen),
+            foregroundPainter: RingPainter(p.pen, width: 3.2, share: t),
             child: child,
           ),
           child: Padding(
             padding: ringRoom,
             child: Text.rich(
-              TextSpan(
-                style: context.type.pen.copyWith(
-                  fontSize: 42,
-                  height: 1,
-                  color: ink,
-                ),
-                children: [
-                  // A gap to fill in, the way it is printed on a test.
-                  TextSpan(text: given ? Fmt.score(score!) : '__'),
-                  TextSpan(
-                    text: '/$points',
-                    style: const TextStyle(fontSize: 27),
-                  ),
-                ],
-              ),
+              scoreSpan(context.type.pen.copyWith(color: ink), score, points),
             ),
           ),
         ),
       ),
     );
   }
-}
-
-class _RingPainter extends CustomPainter {
-  const _RingPainter(this.t, this.color);
-
-  final double t;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (t <= 0) return;
-    final metric = ringPath(Offset.zero & size).computeMetrics().first;
-    canvas.drawPath(
-      metric.extractPath(0, metric.length * t),
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.t != t || old.color != color;
 }
 
 /// The pages still to come, under the one being marked. As that one leaves,

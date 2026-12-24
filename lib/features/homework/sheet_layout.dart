@@ -44,6 +44,12 @@ class SheetLayout {
   /// Short work still gets a whole page.
   static const least = 416.0;
 
+  // Below the last line, where a teacher writes. These are not scaled: it is
+  // the same hand on every phone.
+  static const scoreTop = 20.0;
+  static const scoreLeft = 16.0;
+  static const scoreGap = 16.0;
+
   static const photoWidth = 292.0;
   static const photoHeight = 252.0;
 

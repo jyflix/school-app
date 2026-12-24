@@ -275,7 +275,7 @@ class _StudentWorkState extends State<StudentWork>
                     '$teacher, ${context.fmt.dayInline(work.returnedAt!)}',
               ),
               WordsLarge(work.text),
-              _TaskAgain(homework),
+              TheTask(homework),
             ],
             HomeworkStatus.submitted => [
               HandedIn(
@@ -286,7 +286,7 @@ class _StudentWorkState extends State<StudentWork>
                 fresh: _sending,
               ),
               SentCopy(work: work, student: student),
-              _TaskAgain(homework),
+              TheTask(homework),
             ],
             _ => [
               _Task(homework),
@@ -361,26 +361,6 @@ class _Task extends StatelessWidget {
       ],
     );
   }
-}
-
-/// The task again, below work that is already in.
-class _TaskAgain extends StatelessWidget {
-  const _TaskAgain(this.homework);
-
-  final Homework homework;
-
-  @override
-  Widget build(BuildContext context) => Section(
-    title: 'The task',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TaskFacts(homework, settled: true),
-        const SizedBox(height: 14),
-        Text(homework.brief, style: context.type.body),
-      ],
-    ),
-  );
 }
 
 /// Quiet word that nothing typed will be lost.

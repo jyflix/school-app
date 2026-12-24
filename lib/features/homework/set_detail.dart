@@ -6,7 +6,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'bits.dart';
 import 'class_tray.dart';
-import 'marked_sheet.dart';
+import 'ringed_score.dart';
 
 /// One homework from the teacher's side: who has handed it in, who has marks,
 /// and who still needs a nudge.
@@ -144,17 +144,7 @@ class SetDetail extends StatelessWidget {
               ],
             ),
           ),
-        Section(
-          title: 'The task',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TaskFacts(homework, settled: true),
-              const SizedBox(height: 14),
-              Text(homework.brief, style: context.type.body),
-            ],
-          ),
-        ),
+        TheTask(homework),
       ],
     );
   }
@@ -273,12 +263,13 @@ class _Missing extends StatelessWidget {
                       icon: Symbols.notifications_active_rounded,
                       onPressed: () => _remind(context),
                     )
-                  : Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 10,
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 12,
                       children: [
                         Row(
                           mainAxisSize: MainAxisSize.min,
+                          spacing: 7,
                           children: [
                             Icon(
                               Symbols.check_circle_rounded,
@@ -286,11 +277,10 @@ class _Missing extends StatelessWidget {
                               fill: 1,
                               color: p.goodText,
                             ),
-                            const SizedBox(width: 7),
                             Flexible(
                               child: Text(
                                 'Reminded ${context.fmt.dayInline(nudged)} '
-                                'at ${context.fmt.time(nudged)}',
+                                'at ${unbroken(context.fmt.time(nudged))}',
                                 style: context.type.label.copyWith(
                                   color: p.goodText,
                                   fontSize: 15,
@@ -301,7 +291,7 @@ class _Missing extends StatelessWidget {
                         ),
                         AppButton(
                           'Remind again',
-                          kind: ButtonKind.plain,
+                          kind: ButtonKind.soft,
                           small: true,
                           onPressed: () => _remind(context),
                         ),

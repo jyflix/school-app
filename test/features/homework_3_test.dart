@@ -161,7 +161,7 @@ void main() {
     await _tapInView(tester, find.text('Remind ${missing.length} students'));
     await settle(tester, 500);
     await shot(tester, 'detail-reminded');
-    expect(find.text('Reminded today at 10:24 am'), findsOneWidget);
+    expect(find.text('Reminded today at 10:24\u00A0am'), findsOneWidget);
     expect(school.homework.nudgedAt(id), school.clock.now);
     for (final s in missing) {
       final news = school.inbox.forPerson(s).first;
@@ -297,6 +297,30 @@ void main() {
       await tester.tap(roundButton('Undo'));
       await settle(tester, 300);
       expect(drawn(), hasLength(1));
+    });
+
+    testWidgets('the tools make way for the keyboard', (tester) async {
+      final school = await openApp(tester, Role.teacher, _reader);
+      final (homework, students) = _handedIn(school, 1);
+      await _open(tester, 'marking:${homework.id}');
+      final send = find.text('Return to ${students.single.firstName}');
+      final comment = find.byType(TextField);
+      await _tapInView(tester, comment);
+      const keyboard = 336.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+      await settle(tester, 900);
+      expect(send.hitTestable(), findsNothing);
+      await tester.enterText(comment, 'Now look up at sunset and say why.');
+      await settle(tester, 500);
+      expect(
+        tester.getRect(comment).bottom,
+        lessThan(Screens.phone.height - keyboard),
+      );
+      await shot(tester, 'marking-typing');
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await settle(tester, 900);
+      expect(send.hitTestable(), findsOneWidget);
+      expect(find.text('Now look up at sunset and say why.'), findsOneWidget);
     });
 
     testWidgets('leaving half way asks first', (tester) async {

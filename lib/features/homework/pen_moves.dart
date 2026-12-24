@@ -118,43 +118,38 @@ class PenWords extends PenMove {
 /// Pen strokes as smooth lines. Points are shares of [width].
 Path strokePath(PenStroke stroke, double width, [Offset at = Offset.zero]) {
   final points = stroke.points;
-  Offset point(int i) =>
-      at + Offset(points[i * 2] * width, points[i * 2 + 1] * width);
-  final n = points.length ~/ 2;
-  final path = Path()..moveTo(point(0).dx, point(0).dy);
-  if (n < 3) {
-    final end = point(n - 1);
-    // Never quite zero long, so that a dot shows.
-    return path..lineTo(end.dx + .01, end.dy);
-  }
-  for (var i = 1; i < n - 1; i++) {
-    final a = point(i);
-    final middle = (a + point(i + 1)) / 2;
-    path.quadraticBezierTo(a.dx, a.dy, middle.dx, middle.dy);
-  }
-  final end = point(n - 1);
-  return path..lineTo(end.dx, end.dy);
+  return _joined([
+    for (var i = 0; i + 1 < points.length; i += 2)
+      at + Offset(points[i] * width, points[i + 1] * width),
+  ]);
 }
-
-/// How far outside a score its ring runs. Digits in the pen's hand stand
-/// taller than their line.
-const ringRoom = EdgeInsets.fromLTRB(20, 13, 20, 6);
 
 /// A ring drawn round something by hand: not quite closed, not quite even.
 Path ringPath(Rect around) {
-  final path = Path();
-  const steps = 40;
-  for (var i = 0; i <= steps; i++) {
-    final angle = -2.3 + i / steps * 6.9;
-    final grow = .97 + i * .0022;
-    final x = around.center.dx + around.width / 2 * grow * math.cos(angle);
-    final y =
-        around.center.dy +
-        around.height / 2 * grow * math.sin(angle) +
-        math.cos(angle) * -2;
-    i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+  const steps = 26;
+  Offset at(double share) {
+    final angle = -2.35 + share * 6.95;
+    final grow = .92 + share * .12;
+    return around.center +
+        Offset(
+          around.width / 2 * grow * math.cos(angle),
+          around.height / 2 * grow * math.sin(angle) - 2 * math.cos(angle),
+        );
   }
-  return path;
+
+  return _joined([for (var i = 0; i <= steps; i++) at(i / steps)]);
+}
+
+/// Goes through the middle of each pair of points, the way a hand would.
+Path _joined(List<Offset> points) {
+  final path = Path()..moveTo(points.first.dx, points.first.dy);
+  for (var i = 1; i < points.length - 1; i++) {
+    final a = points[i];
+    final middle = (a + points[i + 1]) / 2;
+    path.quadraticBezierTo(a.dx, a.dy, middle.dx, middle.dy);
+  }
+  // Never quite zero long, so that a dot shows.
+  return path..lineTo(points.last.dx + .01, points.last.dy);
 }
 
 /// A tick with its foot where the page was touched.

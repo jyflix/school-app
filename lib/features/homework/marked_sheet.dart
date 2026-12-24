@@ -6,6 +6,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'paper_look.dart';
 import 'pen_moves.dart';
+import 'ringed_score.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
 
@@ -231,22 +232,16 @@ class _Marks {
     }
 
     // The score, large, with a ring round it.
-    var y = foot + 26;
+    var y = foot + SheetLayout.scoreTop;
     final score = lay(
-      TextSpan(
-        style: type.pen.copyWith(fontSize: 42, height: 1),
-        children: [
-          TextSpan(text: Fmt.score(work.score ?? 0)),
-          TextSpan(text: '/$points', style: const TextStyle(fontSize: 27)),
-        ],
-      ),
+      scoreSpan(type.pen, work.score ?? 0, points),
       scale: math.min(_scale, 1.3),
     );
-    final scoreAt = Offset(left + 16, y);
+    final scoreAt = Offset(left + SheetLayout.scoreLeft, y);
     _write(score, scoreAt, at, msPerLetter: 80);
     at = (_moves.last as PenWords).tip(1);
     draw(ringPath(ringRoom.inflateRect(scoreAt & score.size)), ms: 520);
-    y += score.height + 22;
+    y += score.height + SheetLayout.scoreGap;
 
     // The comment, in the same hand.
     if (work.comment.trim().isNotEmpty) {
@@ -387,53 +382,4 @@ class _MarksPainter extends CustomPainter {
   @override
   bool shouldRepaint(_MarksPainter old) =>
       old.marks != marks || old.still != still || old.look != look;
-}
-
-/// A score in the teacher's hand with a ring round it, for lists.
-class RingedScore extends StatelessWidget implements Roomy {
-  const RingedScore(this.score, this.points, {super.key, this.size = 19});
-
-  final double score;
-  final int points;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.colors;
-    return CustomPaint(
-      foregroundPainter: _RingPainter(p.pen, size / 9.5),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          size * .68,
-          size * .32,
-          size * .68,
-          size * .26,
-        ),
-        child: Text(
-          '${Fmt.score(score)}/$points',
-          style: context.type.pen.copyWith(fontSize: size, height: 1.1),
-        ),
-      ),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  const _RingPainter(this.color, this.width);
-
-  final Color color;
-  final double width;
-
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    ringPath((Offset.zero & size).deflate(1.5)),
-    Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round,
-  );
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.color != color;
 }

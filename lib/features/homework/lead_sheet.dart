@@ -5,7 +5,7 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'bits.dart';
-import 'marked_sheet.dart';
+import 'ringed_score.dart';
 import 'paper_look.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
@@ -137,12 +137,11 @@ class NewestMarks extends StatelessWidget {
       ),
       children: [
         _OnLines(homework.title, type.title.copyWith(fontSize: 25)),
-        SizedBox(
+        Container(
           height: _OnLines.pitchOf(context) * 2,
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: RingedScore(work.score ?? 0, homework.points, size: 32),
-          ),
+          padding: const EdgeInsets.only(top: 6),
+          alignment: AlignmentDirectional.centerStart,
+          child: RingedScore(work.score ?? 0, homework.points, size: 32),
         ),
         if (work.comment.trim().isNotEmpty)
           _OnLines(

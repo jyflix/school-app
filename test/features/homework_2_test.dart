@@ -109,6 +109,34 @@ void main() {
     expect(find.text('Draft saved'), findsOneWidget);
   });
 
+  testWidgets('the line being written stays above the keyboard', (
+    tester,
+  ) async {
+    await openApp(tester, Role.student, _reader);
+    await _open(tester, 'homework:$_maths');
+    final page = find.byType(TextField);
+    await tester.tap(page);
+    const keyboard = 336.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await settle(tester, 900);
+    await tester.enterText(
+      page,
+      [for (var i = 1; i <= 11; i++) '$i. It is ${i * 4} to ${i * 6}.']
+          .join('\n'),
+    );
+    await settle(tester, 900);
+    final button = tester.getRect(find.text('Hand in'));
+    expect(button.bottom, lessThan(Screens.phone.height - keyboard));
+    final caret = tester
+        .state<EditableTextState>(find.byType(EditableText))
+        .renderEditable;
+    final line = caret.localToGlobal(
+      caret.getLocalRectForCaret(caret.selection!.extent).bottomLeft,
+    );
+    expect(line.dy, lessThan(button.top));
+    await shot(tester, 'writing-typing');
+  });
+
   testWidgets('handing in folds the page up, sends it once and says so', (
     tester,
   ) async {
