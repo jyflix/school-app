@@ -122,7 +122,10 @@ class _ExamFormState extends State<ExamForm> {
     final name = _name.text.trim();
     final flags = _flags;
     final families = Fmt.count(
-      familiesIn(directory, _classes),
+      familiesOf([
+        for (final s in directory.students)
+          if (_classes.contains(s.classId)) s,
+      ]),
       'family',
       'families',
     );

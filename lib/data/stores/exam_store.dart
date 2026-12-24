@@ -208,9 +208,16 @@ class ExamStore extends SchoolStore {
     );
   }
 
-  /// Releases results to students and parents.
+  /// Students with a report card for an exam: anyone with a mark in it.
+  List<Student> reported(String examId) => [
+    for (final s in directory.students)
+      if (_sat(s.id, examId).isNotEmpty) s,
+  ];
+
+  /// Releases results, and tells the students and parents who have some.
   void publish(String examId) {
     final target = exam(examId);
+    if (target.published) return;
     commit(
       () => _exams = replaceWhere(
         _exams,
@@ -218,11 +225,9 @@ class ExamStore extends SchoolStore {
         (e) => e.copyWith(published: true),
       ),
     );
-    final classIds = {for (final p in papers(examId: examId)) p.classId};
     inbox.notify(
       [
-        for (final p in directory.reach(Audience(classIds: classIds)))
-          if (!p.role.isStaff) p.id,
+        for (final s in reported(examId)) ...[s.id, ...s.guardianIds],
       ],
       kind: AlertKind.grade,
       title: '${target.name} results are out',

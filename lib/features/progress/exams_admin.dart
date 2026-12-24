@@ -26,11 +26,8 @@ class _AdminExamsState extends State<AdminExams> {
   final _fresh = <String>{};
 
   Future<void> _release(Exam exam, List<Marking> papers) async {
-    final directory = context.read<DirectoryStore>();
     final store = context.read<ExamStore>();
-    final families = familiesIn(directory, {
-      for (final m in papers) m.paper.classId,
-    });
+    final families = familiesOf(store.reported(exam.id));
     final short = papers.where((m) => !m.complete).length;
     final sure = await confirm(
       context,
@@ -198,9 +195,8 @@ class _Ready extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.type;
     final done = papers.where((m) => m.complete).length;
-    final families = familiesIn(context.watch<DirectoryStore>(), {
-      for (final m in papers) m.paper.classId,
-    });
+    context.watch<DirectoryStore>();
+    final families = familiesOf(context.watch<ExamStore>().reported(exam.id));
     return Padding(
       padding: EdgeInsets.only(top: top),
       child: Column(
