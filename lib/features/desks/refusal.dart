@@ -42,10 +42,22 @@ class Refusal extends StatelessWidget {
       );
     }
     final waiting = library.reservationOf(book.id, person.id) != null;
+    final queue = library.queueFor(book.id);
+    final line = queue.where((r) => !r.ready).length;
+    final kept = queue.length - line;
     return Note(
-      waiting
-          ? '$reason. $name is already in the queue for it.'
-          : '$reason. ${library.queueFor(book.id).isEmpty ? 'Nobody else is waiting for it.' : '${Fmt.count(library.queueFor(book.id).length, 'person', 'people')} waiting for it.'}',
+      [
+        '$reason.',
+        if (waiting)
+          '$name is already in the queue for it.'
+        else ...[
+          if (kept > 0) keptWords(kept, of: book),
+          if (line > 0)
+            '${Fmt.count(line, 'person', 'people')} waiting for it.'
+          else if (kept == 0)
+            'Nobody else is waiting for it.',
+        ],
+      ].join(' '),
       tone: Tone.warn,
       icon: Symbols.block_rounded,
       action: waiting ? null : 'Reserve it for $name',

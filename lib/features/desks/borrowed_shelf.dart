@@ -90,6 +90,7 @@ class _Borrowed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.select((SchoolClock c) => c.today);
     final library = context.watch<LibraryStore>();
     final book = library.book(loan.bookId);
     final fmt = context.fmt;
@@ -157,6 +158,7 @@ class _Renew extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.select((SchoolClock c) => c.today);
     final library = context.watch<LibraryStore>();
     final small = context.type.small;
     if (loan.daysLate(context.fmt.now) > 0) {

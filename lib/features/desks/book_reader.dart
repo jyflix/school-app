@@ -56,6 +56,7 @@ class ReaderStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.select((SchoolClock c) => c.today);
     final library = context.watch<LibraryStore>();
     final p = context.colors;
     final type = context.type;
@@ -95,10 +96,7 @@ class ReaderStatus extends StatelessWidget {
             if (library.renewBlock(loan.id) case final block?)
               Padding(
                 padding: const EdgeInsets.only(top: 14),
-                child: Note(
-                  '$block. Bring it back by ${context.fmt.weekday(loan.dueOn)}.',
-                  icon: Symbols.event_repeat_rounded,
-                ),
+                child: Note('$block.', icon: Symbols.event_repeat_rounded),
               ),
         ],
         if (standing == Standing.waiting) ...[
@@ -148,22 +146,37 @@ class ReaderStatus extends StatelessWidget {
           'Look for shelf ${book.shelf}, then take it to the desk to borrow it.',
         );
       case Standing.allOut:
-        final place =
-            library.queueFor(book.id).where((r) => !r.ready).length + 1;
+        final queue = library.queueFor(book.id);
+        final place = queue.where((r) => !r.ready).length + 1;
+        final kept = queue.length + 1 - place;
+        final gone = kept == 0 ? 'out' : 'taken';
         return (
-          book.copies == 1 ? 'The only copy is out' : 'Every copy is out',
-          '${_backAgain(fmt, dueBackFor(library, book.id, place))} '
-              '${place == 1 ? 'Nobody is waiting for it.' : 'You would be ${ordinal(place)} in line.'}',
+          book.copies == 1 ? 'The only copy is $gone' : 'Every copy is $gone',
+          [
+            if (kept > 0) keptWords(kept, of: book),
+            _backAgain(
+              fmt,
+              dueBackFor(library, book.id, place),
+              it: kept == 0 ? 'It' : 'Another',
+            ),
+            if (place > 1)
+              'You would be ${ordinal(place)} in line.'
+            else
+              kept == 0
+                  ? 'Nobody is waiting for it.'
+                  : 'You would be next in line.',
+          ].join(' '),
         );
     }
   }
 
-  String _backAgain(Fmt fmt, DateTime? due) => switch (due) {
-    null => 'There is no date for it yet.',
-    _ when daysBetween(fmt.now, due) < 0 =>
-      'It is late coming back, so it could be any day.',
-    _ => 'It is due back ${fmt.weekday(due)}.',
-  };
+  String _backAgain(Fmt fmt, DateTime? due, {String it = 'It'}) =>
+      switch (due) {
+        null => 'There is no date for it yet.',
+        _ when daysBetween(fmt.now, due) < 0 =>
+          '$it is late coming back, so it could be any day.',
+        _ => '$it is due back ${fmt.weekday(due)}.',
+      };
 }
 
 /// Someone's place among the people still waiting, from 1.
@@ -224,7 +237,7 @@ Widget? readerAction(BuildContext context, Book book, String personId) {
       final late = loan.daysLate(context.fmt.now) > 0;
       if (late || library.renewBlock(loan.id) != null) return null;
       final until = addDays(
-        context.read<SchoolClock>().today,
+        context.select((SchoolClock c) => c.today),
         LibraryStore.loanDays,
       );
       return AppButton(
@@ -257,7 +270,8 @@ Future<bool> giveUpReservation(BuildContext context, Reservation held) async {
   final library = context.read<LibraryStore>();
   final title = library.book(held.bookId).title;
   final person = context.read<DirectoryStore>().person(held.personId);
-  final mine = person.id == context.read<SessionStore>().me.id;
+  final me = context.read<SessionStore>().me.id;
+  final mine = person.id == me;
   final goes = '$title goes to the next person waiting, or back on the shelf.';
   final sure = await switch (held) {
     Reservation(ready: false) => confirm(
@@ -286,9 +300,7 @@ Future<bool> giveUpReservation(BuildContext context, Reservation held) async {
     ),
   };
   if (sure) {
-    library
-      ..cancelReservation(held.id)
-      ..holdFree(held.bookId);
+    library.cancelReservation(held.id, by: me);
   }
   return sure;
 }

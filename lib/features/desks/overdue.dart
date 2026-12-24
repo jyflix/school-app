@@ -27,14 +27,15 @@ class _OverduePageState extends State<OverduePage> {
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryStore>();
-    final inbox = context.watch<InboxStore>();
+    // The reminders are in there.
+    context.watch<InboxStore>();
     final fmt = context.fmt;
     final late = library.overdue;
     final fines = late.fold(0, (sum, l) => sum + library.fineFor(l));
     final longest = late.fold(1, (m, l) => math.max(m, l.daysLate(fmt.now)));
     final unasked = [
       for (final l in late)
-        if (!_reminded(inbox, l, fmt.now)) l,
+        if (!library.remindedToday(l)) l,
     ];
     final people = {for (final l in unasked) l.personId}.length;
     return PageFrame(
@@ -75,7 +76,7 @@ class _OverduePageState extends State<OverduePage> {
                       key: ValueKey(l.id),
                       share: l.daysLate(fmt.now) / longest,
                       open: _open == l.id,
-                      reminded: _reminded(inbox, l, fmt.now),
+                      reminded: library.remindedToday(l),
                       order: i,
                       onTap: () =>
                           setState(() => _open = _open == l.id ? null : l.id),
@@ -85,16 +86,6 @@ class _OverduePageState extends State<OverduePage> {
             ],
     );
   }
-
-  /// Whether the borrower has had a reminder about this book today.
-  static bool _reminded(InboxStore inbox, Loan loan, DateTime now) => inbox
-      .forPerson(loan.personId)
-      .any(
-        (a) =>
-            a.link == 'library:${loan.bookId}' &&
-            a.title == 'Library book overdue' &&
-            sameDay(a.at, now),
-      );
 }
 
 class _LateBook extends StatelessWidget {

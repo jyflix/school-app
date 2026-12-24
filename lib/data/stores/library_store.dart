@@ -157,6 +157,7 @@ class LibraryStore extends SchoolStore {
 
   Loan? issue(String bookId, String personId) {
     if (blockedReason(bookId, personId) != null) return null;
+    final reserved = reservationOf(bookId, personId);
     final l = Loan(
       id: newId('loan'),
       bookId: bookId,
@@ -166,10 +167,9 @@ class LibraryStore extends SchoolStore {
     );
     commit(() {
       _loans = [l, ..._loans];
-      _reservations = _reservations
-          .where((r) => r.bookId != bookId || r.personId != personId)
-          .toList();
+      _reservations = _reservations.where((r) => r != reserved).toList();
     });
+    if (reserved != null) inbox.withdraw(reserved.id);
     inbox.notify(
       [personId],
       kind: AlertKind.library,
@@ -192,22 +192,42 @@ class LibraryStore extends SchoolStore {
         (l) => l.copyWith(returnedOn: now, fine: fine),
       ),
     );
+    inbox.withdraw(loanId);
     _holdForNext(l.bookId);
     return loan(loanId);
   }
 
+  /// Whether a book taken back can still go back out to who had it. Not once
+  /// its copy has gone to someone else.
+  bool canUndoReturn(Loan before) =>
+      loan(before.id)?.isOut == false &&
+      available(before.bookId) > 0 &&
+      blockedReason(before.bookId, before.personId) == null;
+
   /// Puts a loan back as it was, after the wrong book was taken back.
-  void undoReturn(Loan before) => commit(
-    () =>
-        _loans = replaceWhere(_loans, (l) => l.id == before.id, (_) => before),
-  );
+  void undoReturn(Loan before) {
+    if (!canUndoReturn(before)) return;
+    commit(
+      () => _loans = replaceWhere(
+        _loans,
+        (l) => l.id == before.id,
+        (_) => before,
+      ),
+    );
+  }
 
   /// Why a loan cannot be renewed, or null when it can.
   String? renewBlock(String loanId) {
     final l = loan(loanId);
     if (l == null || !l.isOut) return 'This book is already back';
     if (l.renewals >= maxRenewals) return 'Renewed $maxRenewals times already';
-    if (queueFor(l.bookId).isNotEmpty) return 'Someone else is waiting for it';
+    if (queueFor(l.bookId).any((r) => !r.ready)) {
+      return 'Someone else is waiting for it';
+    }
+    // Renewing the same day would use up a renewal and gain nothing.
+    if (!addDays(clock.today, loanDays).isAfter(l.dueOn)) {
+      return 'You can renew it from tomorrow';
+    }
     return null;
   }
 
@@ -231,17 +251,31 @@ class LibraryStore extends SchoolStore {
   void remindOverdue(Iterable<String> loanIds) {
     for (final id in loanIds) {
       final l = loan(id);
-      if (l == null || !l.isOut) continue;
+      final late = l?.daysLate(now) ?? 0;
+      if (l == null || !l.isOut || late == 0) continue;
       final p = directory.person(l.personId);
-      inbox.notify(
-        [p.id, if (p is Student) ...p.guardianIds],
+      void tell(Iterable<String> ids, String title) => inbox.notify(
+        ids,
         kind: AlertKind.library,
-        title: 'Library book overdue',
-        body: '${book(l.bookId).title}, ${l.daysLate(now)} days late.',
+        title: title,
+        body:
+            '${book(l.bookId).title}, $late ${late == 1 ? 'day' : 'days'} late.',
         link: 'library:${l.bookId}',
+        about: l.id,
       );
+      // One reminder at a time, with the days as they are now.
+      inbox.withdraw(l.id);
+      tell([p.id], 'Library book overdue');
+      if (p is Student) {
+        tell(p.guardianIds, "${p.firstName}'s library book is overdue");
+      }
     }
   }
+
+  /// Whether the reader has been reminded of a late book today.
+  bool remindedToday(Loan loan) => inbox
+      .forPerson(loan.personId)
+      .any((a) => a.about == loan.id && sameDay(a.at, now));
 
   // Reservations -------------------------------------------------------------
 
@@ -258,36 +292,43 @@ class LibraryStore extends SchoolStore {
   /// Reserves a book. It is held straight away when a copy is on the shelf.
   void reserve(String bookId, String personId) {
     if (reservationOf(bookId, personId) != null) return;
-    final ready = available(bookId) > 0;
-    commit(
-      () => _reservations = [
-        ..._reservations,
-        Reservation(
-          id: newId('res'),
-          bookId: bookId,
-          personId: personId,
-          at: now,
-          ready: ready,
-        ),
-      ],
+    final r = Reservation(
+      id: newId('res'),
+      bookId: bookId,
+      personId: personId,
+      at: now,
+      ready: available(bookId) > 0,
     );
+    commit(() => _reservations = [..._reservations, r]);
     inbox.notify(
       [directory.firstWithRole(Role.librarian).id],
       kind: AlertKind.library,
       title: '${directory.nameOf(personId)} reserved a book',
       body: book(bookId).title,
       link: 'reservations',
+      about: r.id,
     );
   }
 
-  void cancelReservation(String id) => commit(
-    () => _reservations = _reservations.where((r) => r.id != id).toList(),
-  );
-
-  /// Puts a free copy aside for the next person waiting, for when someone ahead
-  /// of them gave theirs up.
-  void holdFree(String bookId) {
-    if (available(bookId) > 0) _holdForNext(bookId);
+  /// Gives a reservation up. A copy that was kept goes to the next person
+  /// waiting, and the reader hears about it when someone else decided.
+  void cancelReservation(String id, {required String by}) {
+    final r = _reservations.where((r) => r.id == id).firstOrNull;
+    if (r == null) return;
+    commit(
+      () => _reservations = _reservations.where((r) => r.id != id).toList(),
+    );
+    inbox.withdraw(id);
+    if (by != r.personId) {
+      inbox.notify(
+        [r.personId],
+        kind: AlertKind.library,
+        title: '${book(r.bookId).title} is no longer kept for you',
+        body: 'Reserve it again if you still want it.',
+        link: 'library:${r.bookId}',
+      );
+    }
+    if (available(r.bookId) > 0) _holdForNext(r.bookId);
   }
 
   void _holdForNext(String bookId) {
@@ -306,6 +347,7 @@ class LibraryStore extends SchoolStore {
       title: '${book(bookId).title} is ready',
       body: 'Pick it up from the library desk.',
       link: 'library:$bookId',
+      about: next.id,
     );
   }
 
