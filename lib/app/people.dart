@@ -17,6 +17,17 @@ String describe(BuildContext context, Person person) {
   };
 }
 
+/// Whose account shows a role in the demo: the usual one, or someone else with
+/// that role once they have left the school.
+Person demoAccount(DirectoryStore directory, Role role) {
+  final usual = directory.person(Cast.demoFor[role]!);
+  if (usual.active) return usual;
+  return directory.people
+          .where((p) => p.active && p.role == role)
+          .firstOrNull ??
+      usual;
+}
+
 /// Whether [me] can look [other] up and write to them. Staff can find anyone.
 /// Students find staff and their own class; parents find staff and their own
 /// children.

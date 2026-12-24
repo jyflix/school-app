@@ -19,7 +19,7 @@ class ReservationsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      context.select((SessionStore s) => s.role) == Role.librarian
+      context.watch<SessionStore>().role == Role.librarian
       ? const _EveryReservation()
       : const _MyReservations();
 }

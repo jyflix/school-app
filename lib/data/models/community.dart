@@ -361,6 +361,7 @@ final class AppAlert {
     required this.body,
     required this.at,
     this.link,
+    this.about,
     this.read = false,
   });
 
@@ -373,6 +374,10 @@ final class AppAlert {
 
   /// Where a tap goes, as `feature` or `feature:argument`.
   final String? link;
+
+  /// The record this is about, such as a request or an award. If that is taken
+  /// back, so is the notification.
+  final String? about;
   final bool read;
 
   AppAlert markRead() => AppAlert(
@@ -383,6 +388,7 @@ final class AppAlert {
     body: body,
     at: at,
     link: link,
+    about: about,
     read: true,
   );
 
@@ -394,6 +400,7 @@ final class AppAlert {
     'body': body,
     'at': at.toIso8601String(),
     'link': link,
+    'about': about,
     'read': read,
   };
 
@@ -405,6 +412,7 @@ final class AppAlert {
     body: j.str('body'),
     at: j.date('at'),
     link: j.strOr('link'),
+    about: j.strOr('about'),
     read: j.flag('read'),
   );
 }

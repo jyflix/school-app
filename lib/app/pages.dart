@@ -36,7 +36,7 @@ class _Today extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      switch (context.select((SessionStore s) => s.role)) {
+      switch (context.watch<SessionStore>().role) {
         Role.student => const StudentToday(),
         Role.parent => const ParentToday(),
         Role.teacher => const TeacherToday(),

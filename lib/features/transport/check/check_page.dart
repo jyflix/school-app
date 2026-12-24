@@ -138,7 +138,7 @@ class _CheckPageState extends State<CheckPage> {
   @override
   Widget build(BuildContext context) {
     final transport = context.watch<TransportStore>();
-    final me = context.select((SessionStore s) => s.me);
+    final me = context.watch<SessionStore>().me;
     final route = transport.routeOfDriver(me.id);
     if (route == null) {
       return const PageFrame(

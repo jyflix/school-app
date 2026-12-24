@@ -70,8 +70,15 @@ class RoleStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionStore>();
-    final directory = context.read<DirectoryStore>();
+    final directory = context.watch<DirectoryStore>();
     final type = context.type;
+    final faces = [
+      for (final role in Role.values)
+        if (role == session.role)
+          session.me
+        else if (demoAccount(directory, role) case final p when p.active)
+          p,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -83,28 +90,28 @@ class RoleStrip extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final role in Role.values)
+              for (final person in faces)
                 Builder(
                   builder: (context) => Pressable(
-                    onTap: role == session.role
+                    onTap: person.id == session.me.id
                         ? null
-                        : () => switchTo(context, Cast.demoFor[role]!),
-                    selected: role == session.role,
+                        : () => switchTo(context, person.id),
+                    selected: person.id == session.me.id,
                     dip: .9,
-                    label: role.label,
+                    label: person.role.label,
                     excludeChildSemantics: true,
                     child: SizedBox(
                       width: 80,
                       child: Column(
                         children: [
                           Avatar(
-                            directory.person(Cast.demoFor[role]!),
+                            person,
                             size: 54,
-                            live: role == session.role,
+                            live: person.id == session.me.id,
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            role.label,
+                            person.role.label,
                             textAlign: TextAlign.center,
                             maxLines: 2,
                             style: type.caption.copyWith(

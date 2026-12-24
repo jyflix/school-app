@@ -7,7 +7,9 @@ class InboxStore extends SchoolStore {
   InboxStore(super.clock, {List<AppAlert> alerts = const []})
     : _alerts = [...alerts];
 
-  static const _keep = 400;
+  /// How many each person keeps. A notice to the whole school must not push out
+  /// what anyone else was told.
+  static const _keep = 40;
 
   List<AppAlert> _alerts;
 
@@ -19,12 +21,15 @@ class InboxStore extends SchoolStore {
   int unread(String personId) =>
       _alerts.where((a) => a.personId == personId && !a.read).length;
 
+  /// Tells people something. [about] names the record it comes from, so that
+  /// [withdraw] can take the news back if the record goes away.
   void notify(
     Iterable<String> personIds, {
     required AlertKind kind,
     required String title,
     required String body,
     String? link,
+    String? about,
   }) {
     final at = now;
     final fresh = [
@@ -37,13 +42,28 @@ class InboxStore extends SchoolStore {
           body: body,
           at: at,
           link: link,
+          about: about,
         ),
     ];
     if (fresh.isEmpty) return;
-    commit(() {
-      _alerts = [...fresh, ..._alerts];
-      if (_alerts.length > _keep) _alerts = _alerts.sublist(0, _keep);
-    });
+    commit(() => _alerts = _trim([...fresh, ..._alerts]));
+  }
+
+  /// Keeps the newest few for each person, and every call for help not yet read.
+  static List<AppAlert> _trim(List<AppAlert> alerts) {
+    final kept = <String, int>{};
+    return [
+      for (final a in alerts)
+        if (kept.update(a.personId, (n) => n + 1, ifAbsent: () => 1) <= _keep ||
+            (a.kind == AlertKind.urgent && !a.read))
+          a,
+    ];
+  }
+
+  /// Takes back everything that was sent about a record.
+  void withdraw(String about) {
+    if (!_alerts.any((a) => a.about == about)) return;
+    commit(() => _alerts = _alerts.where((a) => a.about != about).toList());
   }
 
   void markRead(String alertId) => commit(
@@ -74,8 +94,10 @@ class InboxStore extends SchoolStore {
       commit(() => _alerts = _alerts.where((a) => a.id != alertId).toList());
 
   /// Puts back something the user just swiped away.
-  void undoDismiss(AppAlert alert) =>
-      commit(() => _alerts = [alert, ..._alerts]);
+  void undoDismiss(AppAlert alert) {
+    if (_alerts.any((a) => a.id == alert.id)) return;
+    commit(() => _alerts = [alert, ..._alerts]);
+  }
 
   @override
   String get key => 'inbox';

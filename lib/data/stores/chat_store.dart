@@ -104,11 +104,14 @@ class ChatStore extends SchoolStore {
   void markRead(String threadId, String personId) {
     final t = thread(threadId);
     if (t == null || t.unreadFor(personId) == 0) return;
+    // The clock can be set back, so the last message may be later than now.
+    final last = t.messages.last.sentAt;
+    final read = last.isAfter(now) ? last : now;
     commit(
       () => _threads = replaceWhere(
         _threads,
         (t) => t.id == threadId,
-        (t) => t.copyWith(readAt: {...t.readAt, personId: now}),
+        (t) => t.copyWith(readAt: {...t.readAt, personId: read}),
       ),
     );
   }

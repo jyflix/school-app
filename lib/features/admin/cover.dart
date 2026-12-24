@@ -15,7 +15,7 @@ class CoverPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      context.select((SessionStore s) => s.role) == Role.admin
+      context.watch<SessionStore>().role == Role.admin
       ? const _FindCover()
       : const _MyCover();
 }

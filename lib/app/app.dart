@@ -36,7 +36,8 @@ class _SundialAppState extends State<SundialApp> {
   late School _school = widget.school;
 
   late final _lifecycle = AppLifecycleListener(
-    onHide: () => unawaited(widget.storage?.flush()),
+    onHide: _rest,
+    onShow: _wake,
     onDetach: () => unawaited(widget.storage?.flush()),
   );
 
@@ -52,12 +53,29 @@ class _SundialAppState extends State<SundialApp> {
     super.dispose();
   }
 
+  late DateTime _lastSeen = _school.clock.today;
+
+  void _rest() {
+    _lastSeen = _school.clock.today;
+    _school.clock.rest();
+    unawaited(widget.storage?.flush());
+  }
+
+  /// Phones keep the app for days. If it comes back on another day and nothing
+  /// was changed, the demo school is built again around today.
+  void _wake() {
+    _school.clock.wake();
+    if (_school.session.changedDemo) return;
+    if (_school.clock.today != _lastSeen) unawaited(_resetDemo());
+  }
+
   Future<void> _resetDemo() async {
     final old = _school.session;
     await widget.storage?.clear();
+    _school.clock.startOver();
     final fresh = School.demo(_school.clock);
+    if (old.isSignedIn) fresh.session.signInAs(old.me.id);
     fresh.session
-      ..signInAs(old.me.id)
       ..setAppearance(old.appearance)
       ..setHaptics(on: old.haptics)
       ..setReduceMotion(on: old.reduceMotion)
@@ -87,6 +105,11 @@ class _Themed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionStore>();
+    // Someone who is marked as left is signed out on the spot.
+    context.select(
+      (DirectoryStore d) =>
+          session.isSignedIn && d.person(session.me.id).active,
+    );
     final me = session.isSignedIn ? session.me : null;
     final role = me?.role ?? Role.student;
     // A new person starts with a clean navigator and their own colours.
@@ -109,8 +132,11 @@ class _Themed extends StatelessWidget {
           final media = MediaQuery.of(context);
           return MediaQuery(
             data: media.copyWith(
+              // Android says "remove animations", iPhones "reduce motion".
               disableAnimations:
-                  media.disableAnimations || session.reduceMotion,
+                  media.disableAnimations ||
+                  media.reduceMotion ||
+                  session.reduceMotion,
             ),
             // Things that fly above the pages have no Material around them, so
             // this is where their text gets its style.

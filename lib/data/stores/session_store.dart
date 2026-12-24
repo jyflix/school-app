@@ -22,9 +22,11 @@ class SessionStore extends SchoolStore {
   bool _changedDemo = false;
   bool _knowsSun = false;
 
-  bool get isSignedIn => _personId != null && directory.find(_personId) != null;
+  /// Whether someone is signed in who still belongs to the school.
+  bool get isSignedIn => directory.find(_personId)?.active ?? false;
 
-  /// The signed-in person. Only read this below the sign-in screen.
+  /// The signed-in person. Only read this below the sign-in screen, and never in
+  /// a `select`, which runs once more while they are signing out.
   Person get me => directory.person(_personId!);
   Role get role => me.role;
 

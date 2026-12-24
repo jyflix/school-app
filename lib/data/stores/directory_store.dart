@@ -90,9 +90,13 @@ class DirectoryStore extends SchoolStore {
   Staff homeroomTeacherOf(String studentId) =>
       staff(classById(student(studentId).classId).homeroomTeacherId);
 
-  /// The first active person holding a role, e.g. the accountant.
-  Staff firstWithRole(Role role) =>
-      staffMembers.firstWhere((s) => s.role == role);
+  /// The first active person holding a role, e.g. the accountant. While nobody
+  /// has the job, the principal stands in.
+  Staff firstWithRole(Role role) {
+    final staff = staffMembers;
+    return staff.where((s) => s.role == role).firstOrNull ??
+        staff.firstWhere((s) => s.role == Role.admin);
+  }
 
   /// Everyone an [Audience] reaches: roles are matched directly; class filters
   /// match students in those classes and the guardians of those students.

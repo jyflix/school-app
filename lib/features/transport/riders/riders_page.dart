@@ -38,7 +38,7 @@ class _RidersPageState extends State<RidersPage> {
     watchAway(context);
     final transport = context.watch<TransportStore>();
     final directory = context.watch<DirectoryStore>();
-    final me = context.select((SessionStore s) => s.me);
+    final me = context.watch<SessionStore>().me;
     final route = transport.routeOfDriver(me.id);
     if (route == null) {
       return const PageFrame(

@@ -19,7 +19,7 @@ class AlarmBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inbox = context.watch<InboxStore>();
-    final me = context.select((SessionStore s) => s.me);
+    final me = context.watch<SessionStore>().me;
     final alarms = alarmsFrom(inbox, route.id, me);
     final p = context.colors;
     final type = context.type;

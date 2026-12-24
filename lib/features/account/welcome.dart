@@ -394,7 +394,7 @@ class _RolePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    final person = context.read<DirectoryStore>().person(Cast.demoFor[role]!);
+    final person = demoAccount(context.read<DirectoryStore>(), role);
     final away = context.calm ? 0.0 : index - page();
     Widget drift(double by, Widget child) =>
         Transform.translate(offset: Offset(away * by, 0), child: child);
@@ -500,10 +500,7 @@ class _SignInForm extends StatefulWidget {
 
 class _SignInFormState extends State<_SignInForm> {
   late final _email = TextEditingController(
-    text: context
-        .read<DirectoryStore>()
-        .person(Cast.demoFor[widget.role]!)
-        .email,
+    text: demoAccount(context.read<DirectoryStore>(), widget.role).email,
   );
   final _password = TextEditingController(text: SessionStore.demoPassword);
   bool _hidden = true;

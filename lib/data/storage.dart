@@ -19,6 +19,7 @@ class SchoolStorage {
 
   static const _prefix = 'sundial.v1.';
   static const _seededOn = '${_prefix}seededOn';
+  static const _seenAt = '${_prefix}seenAt';
   static const _delay = Duration(milliseconds: 600);
 
   final SharedPreferencesAsync _prefs;
@@ -37,6 +38,10 @@ class SchoolStorage {
       if (session != null) {
         saved['session'] = session;
         clock.useRealTime = session.flag('realTime');
+      }
+      final seen = DateTime.tryParse(await _prefs.getString(_seenAt) ?? '');
+      if (seen != null && (session?.flag('changedDemo') ?? false)) {
+        clock.continueFrom(seen);
       }
       final seeded = await _prefs.getString(_seededOn);
       final fresh =
@@ -57,6 +62,7 @@ class SchoolStorage {
       // refusing to open.
       debugPrint('Could not restore saved data: $error\n$stack');
       await clear();
+      clock.startOver();
       final school = School.demo(clock);
       await _save(_seededOn, dayKey(clock.today));
       _watch(school);
@@ -99,6 +105,7 @@ class SchoolStorage {
   Future<void> _write(SchoolStore store) async {
     _pending.remove(store.key);
     await _save('$_prefix${store.key}', jsonEncode(store.toJson()));
+    await _save(_seenAt, store.now.toIso8601String());
   }
 
   Future<void> _save(String key, String value) async {

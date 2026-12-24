@@ -174,7 +174,7 @@ class PassPage extends StatelessWidget {
         ],
       );
     }
-    final atDesk = context.select((SessionStore s) => s.role) == Role.frontDesk;
+    final atDesk = context.watch<SessionStore>().role == Role.frontDesk;
     final parent = context.watch<DirectoryStore>().person(pass.createdBy);
     final canCheck =
         atDesk &&
