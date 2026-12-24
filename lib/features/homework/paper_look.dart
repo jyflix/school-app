@@ -48,6 +48,26 @@ class PaperLook {
           );
   }
 
+  /// Paper with nothing to read on it. At night it can be lighter than a page
+  /// that carries writing, so that it stands out.
+  factory PaperLook.plain(BuildContext context) {
+    final look = PaperLook.of(context);
+    if (!context.colors.isDark) return look;
+    Color lift(Color c) => Color.lerp(c, const Color(0xFFF5ECD8), .45)!;
+    return PaperLook(
+      face: lift(look.face),
+      back: lift(look.back),
+      shade: lift(look.shade),
+      deep: lift(look.deep),
+      edge: lift(look.edge),
+      shadow: look.shadow,
+      rule: look.rule,
+      margin: look.margin,
+      ink: look.ink,
+      faint: look.faint,
+    );
+  }
+
   /// The ruled side.
   final Color face;
 

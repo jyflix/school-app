@@ -8,8 +8,8 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'bits.dart';
 import 'lead_sheet.dart';
-import 'ringed_score.dart';
 import 'paper_plane.dart';
+import 'ringed_score.dart';
 
 enum _Pile { todo, sent, marked }
 

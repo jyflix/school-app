@@ -224,22 +224,24 @@ class _StudentWorkState extends State<StudentWork>
               _Task(homework),
               Padding(
                 padding: const EdgeInsets.only(top: 22),
-                child: Visibility.maintain(
-                  visible: _sent == null,
-                  child: Shake(
-                    trigger: _refused,
-                    child: RepaintBoundary(
-                      key: _sheet,
-                      child: Sheet(
-                        name: student.name,
-                        date: context.fmt.shortDate(context.fmt.now),
-                        child: SheetWriting(
-                          controller: _text,
-                          focus: _focus,
-                          onChanged: _save,
-                          photo: work?.photo,
-                          onAddPhoto: _addPhoto,
-                          onRemovePhoto: _removePhoto,
+                child: SheetWidth(
+                  child: Visibility.maintain(
+                    visible: _sent == null,
+                    child: Shake(
+                      trigger: _refused,
+                      child: RepaintBoundary(
+                        key: _sheet,
+                        child: Sheet(
+                          name: student.name,
+                          date: context.fmt.shortDate(context.fmt.now),
+                          child: SheetWriting(
+                            controller: _text,
+                            focus: _focus,
+                            onChanged: _save,
+                            photo: work?.photo,
+                            onAddPhoto: _addPhoto,
+                            onRemovePhoto: _removePhoto,
+                          ),
                         ),
                       ),
                     ),
@@ -248,17 +250,13 @@ class _StudentWorkState extends State<StudentWork>
               ),
               // An empty page asks for a photo on the page itself.
               if (store.isStarted(homework.id, student.id))
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AppButton(
-                      work?.photo == null ? 'Add a photo' : 'Change the photo',
-                      small: true,
-                      kind: ButtonKind.soft,
-                      icon: Symbols.add_a_photo_rounded,
-                      onPressed: _addPhoto,
-                    ),
+                UnderSheet(
+                  child: AppButton(
+                    work?.photo == null ? 'Add a photo' : 'Change the photo',
+                    small: true,
+                    kind: ButtonKind.soft,
+                    icon: Symbols.add_a_photo_rounded,
+                    onPressed: _addPhoto,
                   ),
                 )
               else

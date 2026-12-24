@@ -9,12 +9,14 @@ import 'package:school_app/app/pages.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/homework/photo.dart';
 import 'package:school_app/features/homework/plane_flight.dart';
+import 'package:school_app/features/homework/sheet.dart';
 
 import '../crawl/crawl.dart';
 import '../support/harness.dart';
 
 const _maths = 'hw-8b-math';
 const _reader = Reader('a phone', Screens.phone);
+const _tablet = Reader('a tablet', Screens.tablet);
 
 SubmissionState? _state(School school, String id) =>
     school.homework.submission(id, Cast.maya)?.state;
@@ -186,6 +188,28 @@ void main() {
       school.homework.openFor(Cast.maya).map((h) => h.id),
       isNot(contains(_maths)),
     );
+  });
+
+  testWidgets('on a tablet the paper that folds is no wider than the page', (
+    tester,
+  ) async {
+    await openApp(tester, Role.student, _tablet);
+    await _open(tester, 'homework:$_maths');
+    await tester.enterText(find.byType(TextField), 'There are 24 boys.');
+    await settle(tester, 400);
+    final head = tester.getRect(find.byType(SheetHead));
+    await tester.tap(find.text('Hand in'));
+    await tester.pump();
+    await tester.pump();
+    final flight = tester.widget<PlaneFlight>(find.byType(PlaneFlight));
+    expect(flight.from.topLeft, head.topLeft);
+    expect(flight.from.width, head.width);
+    for (var i = 0; i < 10; i++) {
+      await shot(tester, 'tablet-plane-0$i');
+      await tester.pump(PlaneFlight.duration ~/ 10);
+    }
+    await settle(tester, 800);
+    expect(find.text('Handed in to Mr Petrov'), findsOneWidget);
   });
 
   testWidgets('with motion off it goes straight to handed in', (tester) async {

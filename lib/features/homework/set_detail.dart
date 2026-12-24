@@ -53,7 +53,7 @@ class SetDetail extends StatelessWidget {
       subtitle: 'Grade ${homework.classId}, $subject',
       bottom: own && waiting.isNotEmpty
           ? AppButton(
-              'Mark ${Fmt.count(waiting.length, 'piece')}',
+              'Mark ${Fmt.count(waiting.length, 'page')}',
               wide: true,
               icon: Symbols.stylus_note_rounded,
               onPressed: () => context.open(Feature.marking, arg: homeworkId),

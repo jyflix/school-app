@@ -94,7 +94,11 @@ class _Trail extends StatelessWidget {
     curve: const Interval(.42, 1, curve: Curves.easeInOutCubic),
     builder: (context, t, _) => CustomPaint(
       size: Size.infinite,
-      painter: _TrailPainter(t, PaperLook.of(context), context.colors.inkFaint),
+      painter: _TrailPainter(
+        t,
+        PaperLook.plain(context),
+        context.colors.inkFaint,
+      ),
     ),
   );
 }

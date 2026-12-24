@@ -7,11 +7,13 @@ import 'package:school_app/data/data.dart';
 import 'package:school_app/features/homework/marking_sheet.dart';
 import 'package:school_app/features/homework/page_turn.dart';
 import 'package:school_app/features/homework/score_ruler.dart';
+import 'package:school_app/features/homework/sheet.dart';
 
 import '../crawl/crawl.dart';
 import '../support/harness.dart';
 
 const _reader = Reader('a phone', Screens.phone);
+const _tablet = Reader('a tablet', Screens.tablet);
 
 Future<void> _open(WidgetTester tester, String link) async {
   final context = tester
@@ -387,6 +389,29 @@ void main() {
       expect(find.byType(MarkingSheet), findsOneWidget);
       expect(find.textContaining('1 of '), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on a tablet the page that turns is no wider than the paper', (
+      tester,
+    ) async {
+      final school = await openApp(tester, Role.teacher, _tablet);
+      final (homework, students) = _handedIn(school, 3);
+      await _open(tester, 'marking:${homework.id}');
+      await tester.tapAt(tester.getCenter(find.byType(ScoreRuler)));
+      await settle(tester, 500);
+      final head = tester.getRect(find.byType(SheetHead));
+      await tester.tap(find.text('Return to ${students.first.firstName}'));
+      await tester.pump();
+      await tester.pump();
+      final turn = tester.widget<PageTurn>(find.byType(PageTurn));
+      expect(turn.from.topLeft, head.topLeft);
+      expect(turn.from.width, head.width);
+      for (var i = 0; i < 10; i++) {
+        await shot(tester, 'tablet-turn-0$i');
+        await tester.pump(PageTurn.duration ~/ 10);
+      }
+      await settle(tester, 700);
+      expect(find.text('2 of 3'), findsOneWidget);
     });
 
     testWidgets('with motion off the next page is simply there', (

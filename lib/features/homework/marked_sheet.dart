@@ -158,28 +158,24 @@ class _MarkedSheetState extends State<MarkedSheet>
           },
         ),
         if (_plays)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _controller.value < 1
-                  ? AppButton(
-                      'Skip to the end',
-                      key: const ValueKey('skip'),
-                      small: true,
-                      kind: ButtonKind.soft,
-                      icon: Symbols.skip_next_rounded,
-                      onPressed: () => _controller.value = 1,
-                    )
-                  : AppButton(
-                      'Play again',
-                      key: const ValueKey('again'),
-                      small: true,
-                      kind: ButtonKind.soft,
-                      icon: Symbols.replay_rounded,
-                      onPressed: _start,
-                    ),
-            ),
+          UnderSheet(
+            child: _controller.value < 1
+                ? AppButton(
+                    'Skip to the end',
+                    key: const ValueKey('skip'),
+                    small: true,
+                    kind: ButtonKind.soft,
+                    icon: Symbols.skip_next_rounded,
+                    onPressed: () => _controller.value = 1,
+                  )
+                : AppButton(
+                    'Play again',
+                    key: const ValueKey('again'),
+                    small: true,
+                    kind: ButtonKind.soft,
+                    icon: Symbols.replay_rounded,
+                    onPressed: _start,
+                  ),
           ),
       ],
     );

@@ -43,7 +43,7 @@ class PaperPlane extends StatelessWidget {
   Widget build(BuildContext context) => ExcludeSemantics(
     child: CustomPaint(
       size: Size.square(size),
-      painter: _PlanePainter(PaperLook.of(context)),
+      painter: _PlanePainter(PaperLook.plain(context)),
     ),
   );
 }

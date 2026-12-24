@@ -33,31 +33,27 @@ class Sheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = PaperLook.of(context);
-    return Center(
-      heightFactor: 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: maxWidth),
+    return SheetWidth(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: look.face,
+          borderRadius: BorderRadius.circular(3),
+        ),
+        position: DecorationPosition.background,
         child: DecoratedBox(
+          position: DecorationPosition.foreground,
           decoration: BoxDecoration(
-            color: look.face,
             borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: look.edge),
           ),
-          position: DecorationPosition.background,
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(3),
-              border: Border.all(color: look.edge),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SheetHead(name: name, date: date),
-                child,
-                ?foot,
-              ],
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SheetHead(name: name, date: date),
+              child,
+              ?foot,
+            ],
           ),
         ),
       ),
@@ -158,6 +154,41 @@ class SheetPage extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// Keeps whatever holds a sheet no wider than the sheet itself.
+class SheetWidth extends StatelessWidget {
+  const SheetWidth({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: Sheet.maxWidth),
+      child: child,
+    ),
+  );
+}
+
+/// Something to do with a sheet, in line with its left edge.
+class UnderSheet extends StatelessWidget {
+  const UnderSheet({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SheetWidth(
+    child: Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        heightFactor: 1,
+        child: child,
+      ),
+    ),
   );
 }
 

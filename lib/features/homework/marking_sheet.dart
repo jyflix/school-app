@@ -314,10 +314,9 @@ class _StackPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final width = math.min(size.width, Sheet.maxWidth);
     final sheet = Rect.fromCenter(
       center: Offset.zero,
-      width: width,
+      width: size.width,
       height: size.height,
     );
     for (var i = waiting; i > 0; i--) {

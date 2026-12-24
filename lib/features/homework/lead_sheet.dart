@@ -5,8 +5,8 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'bits.dart';
-import 'ringed_score.dart';
 import 'paper_look.dart';
+import 'ringed_score.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
 

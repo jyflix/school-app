@@ -370,24 +370,26 @@ class _MarkingPageState extends State<MarkingPage>
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RisingPage(
-          index: _at,
-          waiting: _queue.length - _at - 1,
-          rise: _rise,
-          child: RepaintBoundary(
-            key: _sheet,
-            child: MarkingSheet(
-              key: ValueKey(work.id),
-              work: work,
-              name: student.name,
-              points: homework.points,
-              strokes: _strokes,
-              onStrokes: _draw,
-              tool: _tool,
-              score: _score,
-              refused: _refused,
-              comment: _comment,
-              commentFocus: _commentFocus,
+        SheetWidth(
+          child: RisingPage(
+            index: _at,
+            waiting: _queue.length - _at - 1,
+            rise: _rise,
+            child: RepaintBoundary(
+              key: _sheet,
+              child: MarkingSheet(
+                key: ValueKey(work.id),
+                work: work,
+                name: student.name,
+                points: homework.points,
+                strokes: _strokes,
+                onStrokes: _draw,
+                tool: _tool,
+                score: _score,
+                refused: _refused,
+                comment: _comment,
+                commentFocus: _commentFocus,
+              ),
             ),
           ),
         ),
