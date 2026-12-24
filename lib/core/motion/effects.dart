@@ -220,8 +220,9 @@ class _SwingState extends State<Swing> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(Swing old) {
     super.didUpdateWidget(old);
-    if (old.nudge != widget.nudge && !context.calm)
+    if (old.nudge != widget.nudge && !context.calm) {
       _controller.forward(from: 0);
+    }
   }
 
   @override

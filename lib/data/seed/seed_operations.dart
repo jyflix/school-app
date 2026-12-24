@@ -1800,8 +1800,9 @@ List<Register> demoRegisters(
   List<Student> students,
   List<LateArrival> lates,
 ) {
-  if (!isSchoolDay(now) || now.hour * 60 + now.minute < 8 * 60 + 20)
+  if (!isSchoolDay(now) || now.hour * 60 + now.minute < 8 * 60 + 20) {
     return const [];
+  }
   final today = dayOf(now);
   final late = {
     for (final l in lates)
