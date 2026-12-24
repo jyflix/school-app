@@ -1,8 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/feature.dart';
+import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/learning/focus_timer.dart';
 import 'package:school_app/features/learning/learning.dart';
+import 'package:school_app/features/learning/quiz_builder.dart';
+import 'package:school_app/features/learning/quiz_report.dart';
+import 'package:school_app/features/learning/quizzes.dart';
 
 import '../support/harness.dart';
 
@@ -32,10 +37,7 @@ void main() {
         tuesday.add(const Duration(minutes: 25)),
       );
       expect(find.text('minutes yesterday'), findsOneWidget);
-      expect(
-        s.learning.focusMinutes(Cast.maya, on: s.clock.today),
-        0,
-      );
+      expect(s.learning.focusMinutes(Cast.maya, on: s.clock.today), 0);
     });
 
     test('time passes with the phone locked while the school rests', () {
@@ -52,4 +54,122 @@ void main() {
       expect(timer.stoppedAt.isAfter(clock.now), isFalse);
     });
   });
+
+  group('quizzes', () {
+    for (final calm in [false, true]) {
+      testWidgets('a double tap does one thing${calm ? ', calm' : ''}', (
+        tester,
+      ) async {
+        useScreen(tester, const Size(375, 667));
+        final s = demoSchool();
+        await pumpPage(tester, s, const QuizPage('qz-cells'), calm: calm);
+        await settle(tester);
+        await tapText(tester, 'Start');
+        await tapText(tester, 'Chloroplast');
+
+        final next = tester.getCenter(find.text('Next'));
+        await tester.tapAt(next);
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.tapAt(next);
+        await settle(tester, 900);
+        expect(find.text('2 of 6'), findsOneWidget);
+        expect(find.text('Not this one'), findsNothing);
+        expect(find.text('Right'), findsNothing);
+
+        // The panel that comes up must not be tapped through either.
+        final option = tester.getCenter(find.text('Hydrogen'));
+        await tester.tapAt(option);
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.tapAt(option);
+        await settle(tester, 900);
+        expect(find.text('2 of 6'), findsOneWidget);
+        expect(find.text('Not this one'), findsOneWidget);
+      });
+    }
+
+    testWidgets('a new question takes the keyboard, not the title', (
+      tester,
+    ) async {
+      useScreen(tester, Screens.phone);
+      final s = demoSchool();
+      await pumpPage(tester, s, const QuizBuilder(), role: Role.teacher);
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).at(0), 'Food chains');
+      await tester.enterText(
+        find.byType(TextField).at(1),
+        'What is a food web?',
+      );
+      await tester.pump();
+      await tester.ensureVisible(find.bySemanticsLabel('Add a question'));
+      await settle(tester, 300);
+      await tester.tap(find.bySemanticsLabel('Add a question'));
+      await settle(tester, 900);
+      tester.testTextInput.enterText('What eats rabbits?');
+      await tester.pump();
+      expect(find.text('Food chains'), findsOneWidget);
+      expect(find.text('What eats rabbits?').hitTestable(), findsOneWidget);
+      await shot(tester, 'quiz-second');
+
+      // Back to the first: the title must not take the keyboard again.
+      await tester.tap(find.bySemanticsLabel('Question 1, not finished'));
+      await settle(tester, 500);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('one student is counted in whole students', (tester) async {
+      useScreen(tester, Screens.phone);
+      final s = demoSchool();
+      final q = s.learning.createQuiz(
+        title: 'New one',
+        subjectId: 'science',
+        classId: '8B',
+        teacherId: Cast.okafor,
+        questions: s.learning.quiz('qz-cells').questions,
+      );
+      s.learning.finishQuiz(q.id, Cast.maya, const [1, 2, 0, 0, 0, 0]);
+      await pumpPage(tester, s, QuizReport(q), role: Role.teacher);
+      await settle(tester);
+      final chart = tester.widget<BarChart>(find.byType(BarChart));
+      final axis = niceAxis(0, chart.high!);
+      expect(axis.step, axis.step.roundToDouble());
+      await shot(tester, 'quiz-report');
+    });
+  });
+
+  testWidgets('a half-written answer is still there on coming back', (
+    tester,
+  ) async {
+    useScreen(tester, Screens.phone);
+    final s = demoSchool();
+    final page = learningPages[Feature.questions]!('ask-1');
+    await pumpPage(tester, s, page, role: Role.teacher);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'Half an answer');
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await pumpPage(tester, s, page, role: Role.teacher);
+    await settle(tester);
+    expect(find.text('Half an answer'), findsOneWidget);
+    await tapText(tester, 'Send to Maya');
+    expect(s.learning.doubt('ask-1')!.answer, 'Half an answer');
+    expect(s.learning.answerDrafts, isEmpty);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('pictures ${brightness.name}', (tester) async {
+      useScreen(tester, Screens.phone);
+      final s = demoSchool();
+      for (final f in [Feature.quizzes, Feature.flashcards, Feature.learn]) {
+        await pumpPage(
+          tester,
+          s,
+          learningPages[f]!(null),
+          brightness: brightness,
+        );
+        await settle(tester);
+        await shot(tester, '${brightness.name}-${f.name}');
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

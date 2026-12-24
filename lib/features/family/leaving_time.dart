@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/subject_tile.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 
@@ -213,24 +214,21 @@ class _LeavingTimeState extends State<LeavingTime> {
         ),
       );
     }
-    final look = SubjectLook.of(lesson.lesson.subjectId);
+    final subject = lesson.lesson.subjectId;
+    final tile = tileLook(subject);
     return AnimatedContainer(
       duration: context.motion(Motion.base),
       curve: Motion.enter,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: gone ? p.surface : look.color,
+        color: gone ? p.surface : tile.fill,
         borderRadius: BorderRadius.circular(9),
       ),
       child: Icon(
-        look.icon,
+        SubjectLook.of(subject).icon,
         size: 20,
         fill: 1,
-        color: gone
-            ? p.inkFaint
-            : look.color.computeLuminance() > .34
-            ? const Color(0xFF14171F)
-            : Colors.white,
+        color: gone ? p.inkFaint : tile.ink,
       ),
     );
   }

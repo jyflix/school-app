@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/nav.dart';
+import '../../app/subject_tile.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'exam_facts.dart';
@@ -144,23 +145,19 @@ class _ClassTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = SubjectLook.of(paper.subjectId).color;
+    final tile = tileLook(paper.subjectId);
     return Container(
       width: 44,
       height: 44,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: color,
+        color: tile.fill,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
         paper.classId,
         textScaler: TextScaler.noScaling,
-        style: context.type.heading.copyWith(
-          color: color.computeLuminance() > .34
-              ? const Color(0xFF14171F)
-              : Colors.white,
-        ),
+        style: context.type.heading.copyWith(color: tile.ink),
       ),
     );
   }

@@ -94,15 +94,25 @@ class _QuizBuilderState extends State<QuizBuilder> {
         );
       });
 
+  /// Turns to another question. The fields of the last one go, and the keyboard
+  /// with them. Otherwise it would go back to whatever was typed in before.
+  void _turnTo(int index) {
+    FocusScope.of(context).unfocus();
+    setState(() => _open = index);
+  }
+
   void _add() {
-    setState(() {
-      _questions.add(QuestionDraft());
-      _open = _questions.length - 1;
-    });
+    final fresh = QuestionDraft();
+    _questions.add(fresh);
+    _turnTo(_questions.length - 1);
     _bringIntoView(_editorKey);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => fresh.promptFocus.requestFocus(),
+    );
   }
 
   void _remove() {
+    FocusScope.of(context).unfocus();
     final gone = _questions[_open];
     setState(() {
       _questions.removeAt(_open);
@@ -214,7 +224,7 @@ class _QuizBuilderState extends State<QuizBuilder> {
               questions: _questions,
               open: _open,
               checked: _checked,
-              onOpen: (i) => setState(() => _open = i),
+              onOpen: _turnTo,
               onAdd: _add,
             ),
           ),

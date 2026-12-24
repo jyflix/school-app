@@ -216,6 +216,10 @@ class LearningStore extends SchoolStore {
           return b.askedAt.compareTo(a.askedAt);
         });
 
+  /// Answers that were begun and not sent, by question. Kept until the app
+  /// closes.
+  final answerDrafts = <String, String>{};
+
   Doubt? doubt(String id) => _doubts.where((d) => d.id == id).firstOrNull;
 
   void ask({
@@ -244,6 +248,7 @@ class LearningStore extends SchoolStore {
 
   void answer(String doubtId, String text) {
     final d = _doubts.firstWhere((d) => d.id == doubtId);
+    answerDrafts.remove(doubtId);
     commit(
       () => _doubts = replaceWhere(
         _doubts,

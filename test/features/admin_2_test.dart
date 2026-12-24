@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_app/app/feature.dart';
 import 'package:school_app/app/pages.dart';
+import 'package:school_app/app/subject_tile.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/admin/chart_paint.dart';
-import 'package:school_app/features/admin/lesson_look.dart';
 import 'package:school_app/features/admin/timetable_chart.dart';
 
 import '../support/harness.dart';

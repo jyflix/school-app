@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/subject_tile.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'study_mark.dart';
 
 /// One side of a flashcard: the word on its subject's colour, or what it means
 /// on paper.
@@ -29,8 +29,9 @@ class CardFace extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final look = SubjectLook.of(subjectId);
-    final fill = back ? p.raised : look.color;
-    final ink = back ? p.ink : onSubject(look.color);
+    final tile = tileLook(subjectId);
+    final fill = back ? p.raised : tile.fill;
+    final ink = back ? p.ink : tile.ink;
     return Container(
       // A thin cut edge, so cards of one colour can be told apart.
       padding: const EdgeInsets.all(_edge),
@@ -55,7 +56,7 @@ class CardFace extends StatelessWidget {
                   look.icon,
                   size: 22,
                   fill: 1,
-                  color: back ? look.color : ink.withValues(alpha: .85),
+                  color: back ? look.color : ink,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -65,14 +66,14 @@ class CardFace extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: type.label.copyWith(
                       fontSize: 15,
-                      color: back ? p.inkSoft : ink.withValues(alpha: .9),
+                      color: back ? p.inkSoft : ink,
                     ),
                   ),
                 ),
                 Icon(
                   Symbols.flip_rounded,
                   size: 21,
-                  color: back ? p.inkFaint : ink.withValues(alpha: .7),
+                  color: back ? p.inkFaint : ink.withValues(alpha: .85),
                 ),
               ],
             ),

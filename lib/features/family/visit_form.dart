@@ -7,6 +7,7 @@ import '../../data/data.dart';
 import 'allergy_line.dart';
 import 'family_bits.dart';
 import 'health_bits.dart';
+import 'keep_writing.dart';
 
 /// Logs a visit to the sick bay. As soon as someone is picked, what they are
 /// allergic to comes before anything else.
@@ -81,132 +82,135 @@ class _VisitFormState extends State<VisitForm> {
               )
               .firstOrNull;
 
-    return PageFrame(
-      title: 'Log a visit',
-      bottom: AppButton(
-        'Log the visit',
-        wide: true,
-        icon: Symbols.check_rounded,
-        onPressed: _log,
-      ),
-      children: [
-        const SizedBox(height: 4),
-        Shake(
-          trigger: student == null ? _refused : 0,
-          child: PickerField(
-            label: 'Student',
-            value: student == null
-                ? null
-                : '${student.name}, ${student.classId}',
-            hint: 'Choose a student',
-            icon: Symbols.person_search_rounded,
-            error: _tried && student == null
-                ? 'Choose who came to the sick bay.'
-                : null,
-            onTap: _pick,
-          ),
+    return KeepWriting(
+      begun: _wrong.text.trim().isNotEmpty || _done.text.trim().isNotEmpty,
+      child: PageFrame(
+        title: 'Log a visit',
+        bottom: AppButton(
+          'Log the visit',
+          wide: true,
+          icon: Symbols.check_rounded,
+          onPressed: _log,
         ),
-        Unfold(
-          open: student != null,
-          child: student == null
-              ? const SizedBox.shrink()
-              : Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Swap(value: student.id, child: AllergyLine(student)),
-                ),
-        ),
-        if (resting != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Note(
-              '${student!.firstName} is resting here already, since '
-              '${fmt.time(resting.at)}.',
-              tone: Tone.warn,
-              icon: Symbols.bed_rounded,
+        children: [
+          const SizedBox(height: 4),
+          Shake(
+            trigger: student == null ? _refused : 0,
+            child: PickerField(
+              label: 'Student',
+              value: student == null
+                  ? null
+                  : '${student.name}, ${student.classId}',
+              hint: 'Choose a student',
+              icon: Symbols.person_search_rounded,
+              error: _tried && student == null
+                  ? 'Choose who came to the sick bay.'
+                  : null,
+              onTap: _pick,
             ),
           ),
-        const SizedBox(height: 22),
-        IdeaField(
-          controller: _wrong,
-          label: 'What is wrong',
-          hint: 'In their own words',
-          ideas: const [
-            'Headache',
-            'Stomach ache',
-            'Feels sick',
-            'Bumped head',
-            'Cut or graze',
-          ],
-          error: _tried && _wrong.text.trim().isEmpty
-              ? 'Write what is wrong. Their parents will read it.'
-              : null,
-          onChanged: () => setState(() {}),
-        ),
-        const SizedBox(height: 22),
-        IdeaField(
-          controller: _done,
-          label: 'What you did',
-          hint: 'Cold pack for ten minutes',
-          many: true,
-          ideas: const [
-            'Rest',
-            'Water',
-            'Cold pack',
-            'Plaster',
-            'Temperature normal',
-          ],
-          error: _tried && _done.text.trim().isEmpty
-              ? 'Write what you did for them.'
-              : null,
-          onChanged: () => setState(() {}),
-        ),
-        const SizedBox(height: 22),
-        Shake(
-          trigger: _outcome == null ? _refused : 0,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Labelled(
-                'And now',
-                child: Choices(
-                  wrap: true,
-                  options: [
-                    for (final o in const [
-                      CareOutcome.resting,
-                      CareOutcome.backToClass,
-                      CareOutcome.sentHome,
-                    ])
-                      (o, o.label),
-                  ],
-                  icons: {for (final o in CareOutcome.values) o: o.icon},
-                  value: _outcome,
-                  onChanged: (o) => setState(() => _outcome = o),
-                ),
-              ),
-              ProblemLine(
-                _tried && _outcome == null ? 'Say where they are now.' : null,
-              ),
-            ],
-          ),
-        ),
-        if (parents.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: Row(
-              children: [
-                AvatarStack(parents, size: 34),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    '${Fmt.list([for (final g in parents) g.name])} will get '
-                    'a notification with what you write.',
-                    style: type.small,
+          Unfold(
+            open: student != null,
+            child: student == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Swap(value: student.id, child: AllergyLine(student)),
                   ),
+          ),
+          if (resting != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Note(
+                '${student!.firstName} is resting here already, since '
+                '${fmt.time(resting.at)}.',
+                tone: Tone.warn,
+                icon: Symbols.bed_rounded,
+              ),
+            ),
+          const SizedBox(height: 22),
+          IdeaField(
+            controller: _wrong,
+            label: 'What is wrong',
+            hint: 'In their own words',
+            ideas: const [
+              'Headache',
+              'Stomach ache',
+              'Feels sick',
+              'Bumped head',
+              'Cut or graze',
+            ],
+            error: _tried && _wrong.text.trim().isEmpty
+                ? 'Write what is wrong. Their parents will read it.'
+                : null,
+            onChanged: () => setState(() {}),
+          ),
+          const SizedBox(height: 22),
+          IdeaField(
+            controller: _done,
+            label: 'What you did',
+            hint: 'Cold pack for ten minutes',
+            many: true,
+            ideas: const [
+              'Rest',
+              'Water',
+              'Cold pack',
+              'Plaster',
+              'Temperature normal',
+            ],
+            error: _tried && _done.text.trim().isEmpty
+                ? 'Write what you did for them.'
+                : null,
+            onChanged: () => setState(() {}),
+          ),
+          const SizedBox(height: 22),
+          Shake(
+            trigger: _outcome == null ? _refused : 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Labelled(
+                  'And now',
+                  child: Choices(
+                    wrap: true,
+                    options: [
+                      for (final o in const [
+                        CareOutcome.resting,
+                        CareOutcome.backToClass,
+                        CareOutcome.sentHome,
+                      ])
+                        (o, o.label),
+                    ],
+                    icons: {for (final o in CareOutcome.values) o: o.icon},
+                    value: _outcome,
+                    onChanged: (o) => setState(() => _outcome = o),
+                  ),
+                ),
+                ProblemLine(
+                  _tried && _outcome == null ? 'Say where they are now.' : null,
                 ),
               ],
             ),
           ),
-      ],
+          if (parents.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Row(
+                children: [
+                  AvatarStack(parents, size: 34),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '${Fmt.list([for (final g in parents) g.name])} will get '
+                      'a notification with what you write.',
+                      style: type.small,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

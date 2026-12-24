@@ -97,7 +97,8 @@ class _QuizResultState extends State<QuizResult> {
         'The same as your best so far.',
       _ when before != null => 'Your best is still $before.',
       _ when right * 5 >= marks.length * 4 => 'A strong first try.',
-      _ when right * 2 >= marks.length => 'More right than wrong.',
+      _ when right * 2 > marks.length => 'More right than wrong.',
+      _ when right * 2 == marks.length => 'Half of them right.',
       _ => 'A start. Look through the answers, then have another go.',
     };
     return late == 0

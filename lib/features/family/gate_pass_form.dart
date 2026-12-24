@@ -7,6 +7,7 @@ import '../../app/child_switch.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'family_bits.dart';
+import 'keep_writing.dart';
 import 'leaving_time.dart';
 
 /// Makes a pass for one child: when they leave, who collects them, and why.
@@ -92,7 +93,7 @@ class _GatePassFormState extends State<GatePassForm> {
       return 'School runs from ${fmt.minute(_dayStart)} to '
           '${fmt.minute(_dayEnd)}. Pick a time in between.';
     }
-    if (sameDay(_day, clock.today) && _minute <= clock.minuteOfDay) {
+    if (!atMinute(_day, _minute).isAfter(clock.now)) {
       return 'That time has passed. It is ${fmt.minute(clock.minuteOfDay)} now.';
     }
     return null;
@@ -154,137 +155,140 @@ class _GatePassFormState extends State<GatePassForm> {
     final timeProblem = _timeProblem(clock);
     final other = _guardian == null;
 
-    return PageFrame(
-      title: 'New gate pass',
-      bottom: AppButton(
-        'Make a pass for ${child.firstName}',
-        wide: true,
-        icon: Symbols.confirmation_number_rounded,
-        onPressed: () => _make(child),
-      ),
-      children: [
-        const ChildSwitch(padding: EdgeInsets.only(bottom: 4)),
-        Section(
-          title: 'When',
-          top: 8,
-          child: Shake(
-            trigger: timeProblem == null && double == null ? 0 : _refused,
+    return KeepWriting(
+      begun: _name.text.trim().isNotEmpty || _reason.text.trim().isNotEmpty,
+      child: PageFrame(
+        title: 'New gate pass',
+        bottom: AppButton(
+          'Make a pass for ${child.firstName}',
+          wide: true,
+          icon: Symbols.confirmation_number_rounded,
+          onPressed: () => _make(child),
+        ),
+        children: [
+          const ChildSwitch(padding: EdgeInsets.only(bottom: 4)),
+          Section(
+            title: 'When',
+            top: 8,
+            child: Shake(
+              trigger: timeProblem == null && double == null ? 0 : _refused,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DayStrip(
+                    days: days,
+                    value: _day,
+                    onChanged: (d) => setState(() {
+                      _day = d;
+                      _minute = _suggest(clock, d);
+                    }),
+                  ),
+                  const SizedBox(height: 14),
+                  LeavingTime(
+                    lessons: context.watch<TimetableStore>().classDay(
+                      child.classId,
+                      _day,
+                    ),
+                    value: _minute,
+                    earliest: _earliest(clock, _day),
+                    onChanged: (m) => setState(() => _minute = m),
+                  ),
+                  ProblemLine(
+                    timeProblem ??
+                        (double == null
+                            ? null
+                            : '${child.firstName} already has a pass for '
+                                  '${context.fmt.dayTimeInline(double.pickupAt)}. '
+                                  'Cancel that one first to change it.'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Section(
+            title: 'Who is collecting',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                DayStrip(
-                  days: days,
-                  value: _day,
-                  onChanged: (d) => setState(() {
-                    _day = d;
-                    _minute = _suggest(clock, d);
-                  }),
-                ),
-                const SizedBox(height: 14),
-                LeavingTime(
-                  lessons: context.watch<TimetableStore>().classDay(
-                    child.classId,
-                    _day,
+                for (final g in directory.guardiansOf(child.id))
+                  _Collector(
+                    leading: Avatar(g, size: 40),
+                    title: g.name,
+                    detail: g.relation,
+                    selected: _guardian == g.id,
+                    onTap: () => setState(() => _guardian = g.id),
                   ),
-                  value: _minute,
-                  earliest: _earliest(clock, _day),
-                  onChanged: (m) => setState(() => _minute = m),
+                _Collector(
+                  leading: const IconMark(
+                    Symbols.person_add_rounded,
+                    size: 40,
+                    quiet: true,
+                  ),
+                  title: 'Someone else',
+                  detail: 'Another adult, by name',
+                  selected: other,
+                  onTap: () => setState(() => _guardian = null),
                 ),
-                ProblemLine(
-                  timeProblem ??
-                      (double == null
-                          ? null
-                          : '${child.firstName} already has a pass for '
-                                '${context.fmt.dayTimeInline(double.pickupAt)}. '
-                                'Cancel that one first to change it.'),
+                Unfold(
+                  open: other,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppField(
+                          controller: _name,
+                          focusNode: _nameFocus,
+                          label: 'Their full name',
+                          hint: 'As it is on their ID',
+                          capitalization: TextCapitalization.words,
+                          error: _tried && other && _name.text.trim().isEmpty
+                              ? 'Write their name, so the front desk can check.'
+                              : null,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const SizedBox(height: 14),
+                        Labelled(
+                          'How they know ${child.firstName}',
+                          child: Choices(
+                            wrap: true,
+                            options: [for (final r in _relations) (r, r)],
+                            value: _relation,
+                            onChanged: (r) => setState(() => _relation = r),
+                          ),
+                        ),
+                        ProblemLine(
+                          _tried && other && _relation == null
+                              ? 'Choose how they know ${child.firstName}.'
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-        Section(
-          title: 'Who is collecting',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final g in directory.guardiansOf(child.id))
-                _Collector(
-                  leading: Avatar(g, size: 40),
-                  title: g.name,
-                  detail: g.relation,
-                  selected: _guardian == g.id,
-                  onTap: () => setState(() => _guardian = g.id),
-                ),
-              _Collector(
-                leading: const IconMark(
-                  Symbols.person_add_rounded,
-                  size: 40,
-                  quiet: true,
-                ),
-                title: 'Someone else',
-                detail: 'Another adult, by name',
-                selected: other,
-                onTap: () => setState(() => _guardian = null),
-              ),
-              Unfold(
-                open: other,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppField(
-                        controller: _name,
-                        focusNode: _nameFocus,
-                        label: 'Their full name',
-                        hint: 'As it is on their ID',
-                        capitalization: TextCapitalization.words,
-                        error: _tried && other && _name.text.trim().isEmpty
-                            ? 'Write their name, so the front desk can check.'
-                            : null,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: 14),
-                      Labelled(
-                        'How they know ${child.firstName}',
-                        child: Choices(
-                          wrap: true,
-                          options: [for (final r in _relations) (r, r)],
-                          value: _relation,
-                          onChanged: (r) => setState(() => _relation = r),
-                        ),
-                      ),
-                      ProblemLine(
-                        _tried && other && _relation == null
-                            ? 'Choose how they know ${child.firstName}.'
-                            : null,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          Section(
+            title: 'Why',
+            child: IdeaField(
+              controller: _reason,
+              focusNode: _reasonFocus,
+              hint: 'A word or two for the class teacher',
+              ideas: const [
+                'Dentist',
+                'Doctor',
+                'Not feeling well',
+                'Family plans',
+              ],
+              error: _tried && _reason.text.trim().isEmpty
+                  ? 'Say why, so the class teacher knows.'
+                  : null,
+              onChanged: () => setState(() {}),
+            ),
           ),
-        ),
-        Section(
-          title: 'Why',
-          child: IdeaField(
-            controller: _reason,
-            focusNode: _reasonFocus,
-            hint: 'A word or two for the class teacher',
-            ideas: const [
-              'Dentist',
-              'Doctor',
-              'Not feeling well',
-              'Family plans',
-            ],
-            error: _tried && _reason.text.trim().isEmpty
-                ? 'Say why, so the class teacher knows.'
-                : null,
-            onChanged: () => setState(() {}),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
