@@ -209,6 +209,26 @@ class NoteLine extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final read = context.select((LearningStore l) => l.hasRead(note.id, me.id));
+    final title = Text(
+      note.title,
+      style: read
+          ? type.row.copyWith(color: p.inkFaint, fontWeight: FontWeight.w400)
+          : type.row,
+    );
+    final end = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (read) ...[
+          Icon(Symbols.check_rounded, size: 20, color: p.goodText),
+          const SizedBox(width: 4),
+          Text('Read', style: type.caption),
+        ] else ...[
+          Text(Fmt.minutes(note.minutes), style: type.small),
+          const SizedBox(width: 4),
+          Icon(Symbols.chevron_right_rounded, size: 22, color: p.inkFaint),
+        ],
+      ],
+    );
     return Pressable(
       onTap: () => context.push(NotePage(note.id)),
       dip: .985,
@@ -222,30 +242,18 @@ class NoteLine extends StatelessWidget {
                 StudyMark(StudyKind.note, note.subjectId, quiet: read),
                 const SizedBox(width: 14),
               ],
-              Expanded(
-                child: Text(
-                  note.title,
-                  style: read
-                      ? type.row.copyWith(
-                          color: p.inkFaint,
-                          fontWeight: FontWeight.w400,
-                        )
-                      : type.row,
-                ),
-              ),
-              const SizedBox(width: 12),
-              if (read) ...[
-                Icon(Symbols.check_rounded, size: 20, color: p.goodText),
-                const SizedBox(width: 4),
-                Text('Read', style: type.caption),
-              ] else ...[
-                Text(Fmt.minutes(note.minutes), style: type.small),
-                const SizedBox(width: 4),
-                Icon(
-                  Symbols.chevron_right_rounded,
-                  size: 22,
-                  color: p.inkFaint,
-                ),
+              // Long words need the whole width in large text.
+              if (context.cramped)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [title, const SizedBox(height: 4), end],
+                  ),
+                )
+              else ...[
+                Expanded(child: title),
+                const SizedBox(width: 12),
+                end,
               ],
             ],
           ),

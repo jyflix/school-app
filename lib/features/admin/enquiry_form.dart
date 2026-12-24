@@ -108,6 +108,7 @@ class _EnquiryFormState extends State<EnquiryForm> {
         ),
         const SizedBox(height: 20),
         const FieldLabel('Grade they would join'),
+        const SizedBox(height: 8),
         Choices<int>(
           options: [for (final g in grades) (g, 'Grade $g')],
           value: _grade,
