@@ -227,7 +227,7 @@ class TermTotals extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('In this term, $term', style: type.small),
+          Text('Collected in $term', style: type.small),
           BigMoney(paid, size: 46),
           const SizedBox(height: 12),
           ExcludeSemantics(child: _ShareTrack(share)),
@@ -326,7 +326,10 @@ class _BillRow extends StatelessWidget {
           ),
           if (bill.remindedAt case final at? when !bill.isPaid)
             Text(
-              sameDay(at, fmt.now) ? 'Reminded' : 'Sent ${fmt.shortDate(at)}',
+              sameDay(at, fmt.now)
+                  ? 'Reminded'
+                  : 'Reminded\n${fmt.shortDate(at)}',
+              textAlign: TextAlign.end,
               style: type.caption,
             ),
         ],

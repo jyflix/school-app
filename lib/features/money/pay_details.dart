@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -71,7 +73,7 @@ class PayBreakdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    return Column(
+    final parts = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MergeSemantics(
@@ -101,6 +103,15 @@ class PayBreakdown extends StatelessWidget {
           ],
         ),
       ],
+    );
+    // The room it takes to set each part on one line. On a narrow sheet with
+    // large text it gets a little smaller instead of breaking a word.
+    final needs = 72 + 150 * MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (context, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(width: math.max(box.maxWidth, needs), child: parts),
+      ),
     );
   }
 }

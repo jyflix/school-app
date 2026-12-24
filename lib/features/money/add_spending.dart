@@ -24,6 +24,9 @@ class _AddSpendingState extends State<_AddSpending> {
   final _title = TextEditingController();
   final _vendor = TextEditingController();
   final _amount = TextEditingController();
+  final _titleField = GlobalKey();
+  final _vendorField = GlobalKey();
+  final _amountField = GlobalKey();
   ExpenseCategory _category = ExpenseCategory.supplies;
   DateTime? _date;
 
@@ -41,21 +44,36 @@ class _AddSpendingState extends State<_AddSpending> {
 
   int get _cents => parseMoney(_amount.text) ?? 0;
 
+  /// The first field that still needs something.
+  GlobalKey? get _missing => _title.text.trim().isEmpty
+      ? _titleField
+      : _cents == 0
+      ? _amountField
+      : _vendor.text.trim().isEmpty
+      ? _vendorField
+      : null;
+
   void _save(DateTime today) {
-    final title = _title.text.trim();
-    final vendor = _vendor.text.trim();
-    if (title.isEmpty || vendor.isEmpty || _cents == 0) {
+    if (_missing?.currentContext case final field?) {
       Haptic.warn(context);
-      return setState(() {
+      setState(() {
         _tried = true;
         _refused++;
       });
+      // The button is a long way below the fields, and the keyboard may be up.
+      Scrollable.ensureVisible(
+        field,
+        alignment: .1,
+        duration: context.motion(Motion.slow),
+        curve: Motion.enter,
+      );
+      return;
     }
     final date = _date ?? today;
     Haptic.success(context);
     context.read<FinanceStore>().addExpense(
-      title: title,
-      vendor: vendor,
+      title: _title.text.trim(),
+      vendor: _vendor.text.trim(),
       category: _category,
       amount: _cents,
       spentOn: date,
@@ -76,6 +94,7 @@ class _AddSpendingState extends State<_AddSpending> {
         spacing: 18,
         children: [
           AppField(
+            key: _titleField,
             label: 'What was it?',
             hint: 'Printer paper',
             controller: _title,
@@ -86,6 +105,7 @@ class _AddSpendingState extends State<_AddSpending> {
             onChanged: changed,
           ),
           MoneyField(
+            key: _amountField,
             controller: _amount,
             label: 'How much',
             hint: '0.00',
@@ -93,6 +113,7 @@ class _AddSpendingState extends State<_AddSpending> {
             onChanged: changed,
           ),
           AppField(
+            key: _vendorField,
             label: 'Who was paid?',
             hint: 'Shop or company',
             controller: _vendor,

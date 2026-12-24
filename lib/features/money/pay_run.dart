@@ -269,7 +269,7 @@ class _Counted extends StatelessWidget {
 }
 
 /// Sits where the slider was: counts people while the envelope runs, then keeps
-/// the envelope, stamped.
+/// the envelope, stamped, and what was in it.
 class PayRunStrip extends StatelessWidget {
   const PayRunStrip(this.run, {super.key, required this.month});
 
@@ -287,6 +287,7 @@ class PayRunStrip extends StatelessWidget {
       listenable: Listenable.merge([run.passed, run.landed]),
       builder: (context, _) {
         final landed = run.landed.value;
+        final passed = run.passed.value;
         final people = Fmt.count(run.count, 'person', 'people');
         return Semantics(
           liveRegion: landed,
@@ -322,17 +323,36 @@ class PayRunStrip extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        landed
-                            ? '$people paid'
-                            : '${run.passed.value} of $people paid',
+                        landed ? '$people paid' : '$passed of $people paid',
                         style: type.row,
                       ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          context.fmt.money(run.paidTo(run.passed.value)),
-                          style: type.figure.copyWith(fontSize: 28),
-                        ),
+                      Stack(
+                        alignment: AlignmentDirectional.centerStart,
+                        children: [
+                          // The envelope brings the total with it. Until then
+                          // only its room is kept.
+                          AnimatedOpacity(
+                            opacity: landed ? 1 : 0,
+                            duration: context.motion(Motion.base),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                context.fmt.money(run.paidTo(run.count)),
+                                style: type.figure.copyWith(fontSize: 28),
+                              ),
+                            ),
+                          ),
+                          if (!landed)
+                            CustomPaint(
+                              size: const Size(double.infinity, 8),
+                              painter: _PeoplePainter(
+                                passed: passed,
+                                count: run.count,
+                                color: p.accent,
+                                empty: p.tint(p.accent, .2),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -344,4 +364,42 @@ class PayRunStrip extends StatelessWidget {
       },
     );
   }
+}
+
+/// One short dash for each person, filled once they are paid.
+class _PeoplePainter extends CustomPainter {
+  const _PeoplePainter({
+    required this.passed,
+    required this.count,
+    required this.color,
+    required this.empty,
+  });
+
+  final int passed;
+  final int count;
+  final Color color;
+  final Color empty;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final step = size.width / count;
+    // Too many to tell apart become one line.
+    final gap = step < 6 ? 0.0 : 3.0;
+    for (var i = 0; i < count; i++) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(i * step, 0, step - gap, size.height),
+          Radius.circular(gap),
+        ),
+        Paint()..color = i < passed ? color : empty,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PeoplePainter old) =>
+      old.passed != passed ||
+      old.count != count ||
+      old.color != color ||
+      old.empty != empty;
 }

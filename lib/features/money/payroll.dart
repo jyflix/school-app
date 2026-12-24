@@ -272,10 +272,7 @@ class PayRow extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final amount = context.fmt.money(slip.net);
-    final roomy =
-        MediaQuery.widthOf(context) /
-            MediaQuery.textScalerOf(context).scale(1) >
-        330;
+    final roomy = textRoom(context) > 330;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: p.line)),
