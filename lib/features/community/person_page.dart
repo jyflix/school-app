@@ -81,8 +81,12 @@ class PersonPage extends StatelessWidget {
                         DirectoryStore.subject(id).name,
                     ]),
                   ),
-                if (s.homeroomId case final id?)
-                  ('Class teacher of', directory.classById(id).label),
+                if (directory.homeroomsOf(s.id) case final own
+                    when own.isNotEmpty)
+                  (
+                    'Class teacher of',
+                    Fmt.list([for (final c in own) c.label]),
+                  ),
                 ('Here since', '${s.joined.year}'),
               ]),
             ),

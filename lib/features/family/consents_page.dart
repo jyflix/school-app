@@ -29,17 +29,18 @@ class ConsentsPage extends StatelessWidget {
     final session = context.watch<SessionStore>();
     final me = session.me;
     final family = context.watch<FamilyStore>();
+    final directory = context.watch<DirectoryStore>();
     if (me is! Guardian) {
       if (id == null) return const StaffSlips();
       final form = family.form(id!);
-      return form == null || !SlipScope.canSee(me, form)
+      return form == null || !SlipScope.canSee(directory, me, form)
           ? _gone
           : SlipReplies(id!);
     }
     if (id == null) return const ParentSlips();
     final form = family.form(id!);
     final asked = [
-      for (final c in context.watch<DirectoryStore>().childrenOf(me.id))
+      for (final c in directory.childrenOf(me.id))
         if (form != null && form.classIds.contains(c.classId)) c,
     ];
     if (asked.isEmpty) return _gone;

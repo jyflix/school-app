@@ -279,7 +279,7 @@ void main() {
       await _tap(tester, find.text('Grade 8 museum trip'), wait: 1300);
       expect(find.text('Maya Fernandes'), findsOneWidget);
       final waiting = school.family
-          .unanswered('form-trip', classId: '8B')
+          .unanswered('form-trip', classIds: ['8B'])
           .length;
       final before = school.inbox.forPerson(Cast.anita).length;
       await _tap(tester, find.text('Remind $waiting parents'));
@@ -363,7 +363,7 @@ void main() {
       expect(waiting.map((s) => s.id), contains(Cast.maya));
       expect({for (final s in waiting) s.classId}, {'8A', '8B'});
       expect(
-        school.family.unanswered('form-trip', classId: '8A'),
+        school.family.unanswered('form-trip', classIds: ['8A']),
         waiting.where((s) => s.classId == '8A'),
       );
       expect(school.family.unanswered('nothing-here'), isEmpty);
@@ -388,7 +388,7 @@ void main() {
       // Two children in those classes, one reminder.
       expect(school.inbox.forPerson(Cast.anita), hasLength(before + 1));
       expect(
-        school.family.remind(form.id, classId: '5A'),
+        school.family.remind(form.id, classIds: ['5A']),
         school.directory.studentsIn('5A').length,
       );
       expect(school.family.remind('nothing-here'), 0);

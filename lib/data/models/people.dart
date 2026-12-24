@@ -230,7 +230,6 @@ final class Staff extends Person {
     required this.joined,
     required this.monthlyPay,
     this.subjectIds = const [],
-    this.homeroomId,
     super.active,
   });
 
@@ -245,9 +244,6 @@ final class Staff extends Person {
   final int monthlyPay;
   final List<String> subjectIds;
 
-  /// The class this teacher is the class teacher of, if any.
-  final String? homeroomId;
-
   @override
   String get displayName => honorific.isEmpty ? name : '$honorific $lastName';
 
@@ -256,7 +252,6 @@ final class Staff extends Person {
     String? email,
     String? phone,
     String? title,
-    String? homeroomId,
     List<String>? subjectIds,
     int? monthlyPay,
     bool? active,
@@ -271,7 +266,6 @@ final class Staff extends Person {
     joined: joined,
     monthlyPay: monthlyPay ?? this.monthlyPay,
     subjectIds: subjectIds ?? this.subjectIds,
-    homeroomId: homeroomId ?? this.homeroomId,
     active: active ?? this.active,
   );
 
@@ -288,7 +282,6 @@ final class Staff extends Person {
     'joined': joined.toIso8601String(),
     'monthlyPay': monthlyPay,
     'subjectIds': subjectIds,
-    'homeroomId': homeroomId,
     'active': active,
   };
 
@@ -303,7 +296,6 @@ final class Staff extends Person {
     joined: j.date('joined'),
     monthlyPay: j.integer('monthlyPay'),
     subjectIds: j.strings('subjectIds'),
-    homeroomId: j.strOr('homeroomId'),
     active: j.flag('active'),
   );
 }

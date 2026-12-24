@@ -135,12 +135,12 @@ class FamilyStore extends SchoolStore {
       .toList();
 
   /// Students a form asks about whose families have not answered, in roll
-  /// order. Give a [classId] to look at one class.
-  List<Student> unanswered(String formId, {String? classId}) {
+  /// order. Give [classIds] to look at only some of its classes.
+  List<Student> unanswered(String formId, {Iterable<String>? classIds}) {
     final f = form(formId);
     return [
       for (final c in f?.classIds ?? const <String>[])
-        if (classId == null || c == classId)
+        if (classIds == null || classIds.contains(c))
           for (final s in directory.studentsIn(c))
             if (f!.answerFor(s.id) == null) s,
     ];
@@ -148,9 +148,9 @@ class FamilyStore extends SchoolStore {
 
   /// Reminds the families who have not answered. Returns how many students are
   /// still waiting for an answer.
-  int remind(String formId, {String? classId}) {
+  int remind(String formId, {Iterable<String>? classIds}) {
     final f = form(formId);
-    final waiting = unanswered(formId, classId: classId);
+    final waiting = unanswered(formId, classIds: classIds);
     if (f == null || waiting.isEmpty) return 0;
     inbox.notify(
       {for (final s in waiting) ...s.guardianIds},

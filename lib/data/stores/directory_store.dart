@@ -87,8 +87,23 @@ class DirectoryStore extends SchoolStore {
       if (_people[id] case final Guardian g when g.active) g,
   ];
 
+  /// The classes someone is the class teacher of. The class is the only place
+  /// this is written down.
+  List<SchoolClass> homeroomsOf(String staffId) => [
+    for (final c in _classes.values)
+      if (c.homeroomTeacherId == staffId) c,
+  ];
+
+  /// Who looks after a class: its class teacher. Once they have left, and until
+  /// someone else is chosen, the principal stands in.
+  Staff leadOf(String classId) {
+    final teacher = staff(classById(classId).homeroomTeacherId);
+    return teacher.active ? teacher : firstWithRole(Role.admin);
+  }
+
+  /// Who looks after a student's class.
   Staff homeroomTeacherOf(String studentId) =>
-      staff(classById(student(studentId).classId).homeroomTeacherId);
+      leadOf(student(studentId).classId);
 
   /// The first active person holding a role, e.g. the accountant. While nobody
   /// has the job, the principal stands in.
@@ -159,6 +174,20 @@ class DirectoryStore extends SchoolStore {
     updatePerson(student(studentId).copyWith(classId: classId, roll: roll));
   }
 
+  /// The house with the fewest students or, among equals, the one with the
+  /// fewest in the class.
+  House _smallestHouse(String classId) {
+    int size(Iterable<Student> of, House house) =>
+        of.where((s) => s.house == house).length;
+    final everyone = students;
+    final roster = studentsIn(classId);
+    return House.values.reduce((best, house) {
+      final gap = size(everyone, house) - size(everyone, best);
+      if (gap != 0) return gap < 0 ? house : best;
+      return size(roster, house) < size(roster, best) ? house : best;
+    });
+  }
+
   /// Enrols a new student, creating or linking the guardian.
   Student enrol({
     required String name,
@@ -185,11 +214,12 @@ class DirectoryStore extends SchoolStore {
     final student = Student(
       id: studentId,
       name: name,
-      email: _mail(name),
+      // A parent and child may share a name too.
+      email: _mail(name, except: guardian.email),
       phone: guardianPhone,
       classId: classId,
       roll: roll,
-      house: house ?? House.values[roll % House.values.length],
+      house: house ?? _smallestHouse(classId),
       guardianIds: [guardian.id],
       born: DateTime(now.year - classById(classId).grade - 5, 6, 15),
       bloodGroup: 'Not recorded',
@@ -232,9 +262,20 @@ class DirectoryStore extends SchoolStore {
     },
   );
 
-  String _mail(String name) {
+  /// A sign-in address made from a name, with a number when someone, here or
+  /// left, already has it. Two people with one address would share an account.
+  String _mail(String name, {String? except}) {
     final slug = name.toLowerCase().replaceAll(RegExp('[^a-z]+'), '.');
-    return '$slug@${_info.email.split('@').last}';
+    final domain = _info.email.split('@').last;
+    final taken = {
+      ?except?.toLowerCase(),
+      for (final p in _people.values) p.email.toLowerCase(),
+    };
+    var mail = '$slug@$domain';
+    for (var n = 2; taken.contains(mail.toLowerCase()); n++) {
+      mail = '$slug$n@$domain';
+    }
+    return mail;
   }
 
   @override
