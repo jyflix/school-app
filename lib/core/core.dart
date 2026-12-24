@@ -1,0 +1,22 @@
+/// The app's design system: theme, motion, the sky, and every shared widget.
+library;
+
+export 'package:material_symbols_icons/symbols.dart';
+
+export 'charts/charts.dart';
+export 'motion/effects.dart';
+export 'motion/motion.dart';
+export 'motion/pressable.dart';
+export 'motion/reveal.dart';
+export 'sky/sky_colors.dart';
+export 'sky/sky_hero.dart';
+export 'sky/sky_painter.dart';
+export 'theme/theme.dart';
+export 'utils/format.dart';
+export 'widgets/avatar.dart';
+export 'widgets/buttons.dart';
+export 'widgets/feedback.dart';
+export 'widgets/fields.dart';
+export 'widgets/meters.dart';
+export 'widgets/page_frame.dart';
+export 'widgets/surfaces.dart';

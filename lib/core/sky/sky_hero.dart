@@ -1,0 +1,581 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/clock.dart';
+import '../motion/effects.dart';
+import '../motion/motion.dart';
+import '../motion/pressable.dart';
+import '../motion/reveal.dart';
+import '../theme/theme.dart';
+import '../utils/format.dart';
+import 'sky_colors.dart';
+import 'sky_painter.dart';
+
+/// Where the school day sits on the clock, in minutes after midnight.
+@immutable
+class DayDial {
+  const DayDial({required this.start, required this.end, this.stops = const []});
+
+  final int start;
+  final int end;
+
+  /// Stretches drawn along the arc, such as lessons and breaks.
+  final List<({int start, int end})> stops;
+
+  /// Position of a minute on the dial. Before the first bell it falls to -.25,
+  /// after the last it climbs to 1.25, three hours either side.
+  double positionOf(num minute) {
+    if (minute < start) {
+      return -math.min(1, (start - minute) / 180) * .25;
+    }
+    if (minute > end) {
+      return 1 + math.min(1, (minute - end) / 180) * .25;
+    }
+    return (minute - start) / (end - start);
+  }
+
+  int minuteAt(double t) => (start + t.clamp(0, 1) * (end - start)).round();
+
+  List<DialSpan> get spans => [
+    for (final s in stops) (from: positionOf(s.start), to: positionOf(s.end)),
+  ];
+}
+
+/// What is happening at one minute of the day.
+@immutable
+class DayMoment {
+  const DayMoment({
+    required this.title,
+    this.eyebrow = 'Now',
+    this.detail = '',
+    this.badge,
+    this.live = true,
+  });
+
+  /// A word or two above the title: "Now", "Next", "Break".
+  final String eyebrow;
+  final String title;
+  final String detail;
+
+  /// Short text in a pill, such as the time left.
+  final String? badge;
+
+  /// Shows the beating sun dot.
+  final bool live;
+}
+
+/// The top of every Today page: the school day as a sky.
+///
+/// The sun sits where the day is. Dragging it scrubs through the day, and
+/// [momentAt] says what to show for the minute under it. Letting go sends it
+/// back to now. Scrolling raises the hill until it becomes the app bar.
+class SkyHero extends StatelessWidget {
+  const SkyHero({
+    super.key,
+    required this.greeting,
+    required this.dial,
+    required this.momentAt,
+    this.actions = const [],
+    this.onTapMoment,
+    this.scrubbing,
+  });
+
+  final String greeting;
+  final DayDial dial;
+  final DayMoment Function(int minute) momentAt;
+
+  /// Buttons in the top corner. They are given the colour to draw in.
+  final List<Widget Function(Color color)> actions;
+
+  /// Called with the minute being shown.
+  final void Function(int minute)? onTapMoment;
+
+  /// Set to the minute under the sun while it is being dragged, else null.
+  final ValueNotifier<int?>? scrubbing;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    // Bigger text needs a taller hill. Past 1.4 the hero stops growing.
+    final scale = media.textScaler.scale(16) / 16;
+    final text = scale.clamp(1.0, 1.4);
+    final short = (media.size.height * .5).clamp(300.0, 352.0);
+    return MediaQuery(
+      data: media.copyWith(textScaler: TextScaler.linear(text)),
+      child: SliverPersistentHeader(
+        pinned: true,
+        delegate: _HeroDelegate(
+          hero: this,
+          inset: media.padding.top,
+          tall: short + (text - 1) * 150,
+          compact: 58 + (text - 1) * 24,
+          hillShare: 112 * text,
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroDelegate extends SliverPersistentHeaderDelegate {
+  const _HeroDelegate({
+    required this.hero,
+    required this.inset,
+    required this.tall,
+    required this.compact,
+    required this.hillShare,
+  });
+
+  final SkyHero hero;
+  final double inset;
+  final double tall;
+  final double compact;
+  final double hillShare;
+
+  @override
+  double get maxExtent => inset + tall;
+
+  @override
+  double get minExtent => inset + compact;
+
+  @override
+  OverScrollHeaderStretchConfiguration get stretchConfiguration =>
+      OverScrollHeaderStretchConfiguration();
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
+      _HeroBody(
+        hero: hero,
+        inset: inset,
+        hillShare: hillShare,
+        compact: compact,
+        shrink: (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0),
+        fullHeight: maxExtent,
+      );
+
+  @override
+  bool shouldRebuild(_HeroDelegate old) => true;
+}
+
+class _HeroBody extends StatefulWidget {
+  const _HeroBody({
+    required this.hero,
+    required this.inset,
+    required this.hillShare,
+    required this.compact,
+    required this.shrink,
+    required this.fullHeight,
+  });
+
+  final SkyHero hero;
+  final double inset;
+  final double hillShare;
+  final double compact;
+  final double shrink;
+  final double fullHeight;
+
+  @override
+  State<_HeroBody> createState() => _HeroBodyState();
+}
+
+class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
+  /// The sun's position. Unbounded, because night lies outside 0 to 1.
+  late final _sun = AnimationController.unbounded(vsync: this);
+  late final _drift = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 90),
+  );
+
+  bool _rose = false;
+  bool _dragging = false;
+  int? _lastStop;
+
+  DayDial get _dial => widget.hero.dial;
+
+  double get _now {
+    final now = context.read<SchoolClock>().now;
+    return _dial.positionOf(now.hour * 60 + now.minute + now.second / 60);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final calm = context.calm;
+    if (!_rose) {
+      _rose = true;
+      if (calm) {
+        _sun.value = _now;
+      } else {
+        // The day begins again each time the page is opened.
+        _sun.value = -.1;
+        _sun.animateTo(
+          _now,
+          duration: const Duration(milliseconds: 1500),
+          curve: Motion.enter,
+        );
+      }
+    }
+    if (calm) {
+      _drift.stop();
+    } else if (!_drift.isAnimating) {
+      _drift.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sun.dispose();
+    _drift.dispose();
+    super.dispose();
+  }
+
+  void _dragTo(double x, SunArc arc) {
+    final t = arc.positionFor(x);
+    final minute = _dial.minuteAt(t);
+    final stop = _dial.stops.indexWhere(
+      (s) => minute >= s.start && minute < s.end,
+    );
+    if (stop != _lastStop) {
+      _lastStop = stop;
+      Haptic.tick(context);
+    }
+    _sun.value = t;
+    widget.hero.scrubbing?.value = minute;
+  }
+
+  void _step(int direction) {
+    // Screen readers move the sun one stop at a time.
+    final minute = _dial.minuteAt(_sun.value);
+    final at = _dial.stops.indexWhere((s) => minute >= s.start && minute < s.end);
+    final next = (at + direction).clamp(0, _dial.stops.length - 1);
+    setState(() => _dragging = true);
+    _sun.value = _dial.positionOf(_dial.stops[next].start + 1);
+    widget.hero.scrubbing?.value = _dial.stops[next].start + 1;
+  }
+
+  void _release([double velocity = 0]) {
+    setState(() {
+      _dragging = false;
+      _lastStop = null;
+    });
+    widget.hero.scrubbing?.value = null;
+    if (context.calm) {
+      _sun.value = _now;
+      return;
+    }
+    _sun.animateWith(
+      SpringSimulation(
+        const SpringDescription(mass: 1, stiffness: 90, damping: 13),
+        _sun.value,
+        _now,
+        velocity,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clock = context.watch<SchoolClock>();
+    if (!_dragging && !_sun.isAnimating && _rose) {
+      final target = _dial.positionOf(clock.minuteOfDay + clock.now.second / 60);
+      if ((_sun.value - target).abs() > .00005) _sun.value = target;
+    }
+    final p = context.colors;
+    final type = context.type;
+    final s = widget.shrink;
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth;
+        final height = box.maxHeight;
+        // Pulling the page down stretches the sky, not the hill.
+        final stretch = math.max(0.0, height - widget.fullHeight);
+        final horizon = widget.fullHeight - widget.hillShare + stretch;
+        final arc = SunArc(
+          width: width,
+          top: widget.inset + 98 + stretch * .3,
+          horizon: horizon,
+          inset: math.max(38, width * .5 - 330),
+        );
+        final rise = Curves.easeInOut.transform(s);
+        final hillTop = horizon - 4 + (-60 - horizon) * rise;
+        final open = (1 - s * 2.4).clamp(0.0, 1.0);
+        final block = (1 - (s - .46) / .24).clamp(0.0, 1.0);
+        final closed = ((s - .72) / .28).clamp(0.0, 1.0);
+
+        return AnimatedBuilder(
+          animation: _sun,
+          builder: (context, _) {
+            final t = _sun.value;
+            final sky = SkyColors.at(t, dark: p.isDark);
+            final top = s > .4 ? Colors.white : sky.ink;
+            final minute = _dragging ? _dial.minuteAt(t) : clock.minuteOfDay;
+            final moment = widget.hero.momentAt(minute);
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: overlayFor(
+                s > .4 ? Brightness.dark : sky.brightness,
+              ).copyWith(
+                systemNavigationBarIconBrightness: p.isDark
+                    ? Brightness.light
+                    : Brightness.dark,
+              ),
+              child: Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: _drift,
+                        builder: (context, _) => CustomPaint(
+                          painter: SkyPainter(
+                            t: t,
+                            arc: arc,
+                            hill: p.hill,
+                            hillShade: p.hillShade,
+                            dark: p.isDark,
+                            hillTop: hillTop,
+                            breath: (_drift.value * 15) % 1,
+                            drift: (_drift.value + .3) % 1,
+                            sunRadius: _dragging ? 29 : 25,
+                            dial: _dial.spans,
+                            dialOpacity: open,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (open > 0) ...[
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: widget.inset + 60,
+                      height: math.max(0, horizon - widget.inset - 60),
+                      child: _dragArea(arc, minute, moment),
+                    ),
+                    if (_dragging)
+                      _timeBubble(arc.at(t), minute, width, sky),
+                  ],
+                  Positioned(
+                    left: Layout.margin,
+                    right: 12,
+                    top: widget.inset + 6,
+                    height: widget.compact - 12,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            alignment: AlignmentDirectional.centerStart,
+                            children: [
+                              if (open > 0)
+                                Opacity(
+                                  opacity: open,
+                                  child: _greeting(type, top, minute),
+                                ),
+                              if (closed > 0)
+                                Opacity(
+                                  opacity: closed,
+                                  child: _compactRow(type, moment),
+                                ),
+                            ],
+                          ),
+                        ),
+                        for (final action in widget.hero.actions) action(top),
+                      ],
+                    ),
+                  ),
+                  if (block > 0)
+                    Positioned(
+                      left: Layout.margin,
+                      right: Layout.margin,
+                      bottom: 18,
+                      child: Opacity(
+                        opacity: block,
+                        child: _momentBlock(type, p, moment, minute),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _dragArea(SunArc arc, int minute, DayMoment moment) => Semantics(
+    slider: true,
+    label: 'Sundial. Swipe up or down to look through the day',
+    value:
+        '${context.fmt.minute(minute)}. ${moment.title}. ${moment.detail}',
+    increasedValue: 'Later',
+    decreasedValue: 'Earlier',
+    onIncrease: () => _step(1),
+    onDecrease: () => _step(-1),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragStart: (d) {
+        _sun.stop();
+        setState(() => _dragging = true);
+        _dragTo(d.localPosition.dx, arc);
+      },
+      onHorizontalDragUpdate: (d) => _dragTo(d.localPosition.dx, arc),
+      onHorizontalDragEnd: (d) =>
+          _release(d.velocity.pixelsPerSecond.dx / arc.width * .4),
+      onHorizontalDragCancel: () {
+        if (_dragging) _release();
+      },
+    ),
+  );
+
+  Widget _timeBubble(Offset sun, int minute, double width, SkyColors sky) {
+    const w = 92.0;
+    return Positioned(
+      left: (sun.dx - w / 2).clamp(8.0, width - w - 8),
+      top: sun.dy - 70,
+      width: w,
+      child: ExcludeSemantics(
+        child: Center(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: sky.ink,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              child: Text(
+                context.fmt.minute(minute),
+                maxLines: 1,
+                style: context.type.number.copyWith(
+                  fontSize: 15,
+                  color: sky.brightness == Brightness.dark
+                      ? const Color(0xFF14171F)
+                      : Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _greeting(AppType type, Color color, int minute) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        widget.hero.greeting,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: type.title.copyWith(color: color, height: 1.1),
+      ),
+      Text(
+        context.fmt.weekday(context.read<SchoolClock>().now),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: type.small.copyWith(color: color, height: 1.25),
+      ),
+    ],
+  );
+
+  Widget _compactRow(AppType type, DayMoment moment) => Row(
+    children: [
+      if (moment.live) ...[const LiveDot(), const SizedBox(width: 10)],
+      Flexible(
+        child: Text(
+          moment.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: type.heading.copyWith(color: Colors.white),
+        ),
+      ),
+      if (moment.badge != null) ...[
+        const SizedBox(width: 10),
+        Text(
+          moment.badge!,
+          maxLines: 1,
+          style: type.small.copyWith(color: Colors.white.withValues(alpha: .86)),
+        ),
+      ],
+    ],
+  );
+
+  Widget _momentBlock(AppType type, Palette p, DayMoment m, int minute) {
+    final onTap = widget.hero.onTapMoment;
+    final key = '${m.eyebrow}|${m.title}|${m.detail}';
+    final block = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Swap(
+            value: key,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (m.live && !_dragging) ...[
+                      const LiveDot(size: 8),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      child: Text(
+                        m.eyebrow,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.caption.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  m.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.display.copyWith(color: Colors.white, fontSize: 28),
+                ),
+                if (m.detail.isNotEmpty)
+                  Text(
+                    m.detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.small.copyWith(color: Colors.white),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (m.badge != null) ...[
+          const SizedBox(width: 12),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.hillShade,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Text(
+                m.badge!,
+                style: type.number.copyWith(color: Colors.white, fontSize: 14.5),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+    if (onTap == null) return block;
+    return Pressable(onTap: () => onTap(minute), child: block);
+  }
+}

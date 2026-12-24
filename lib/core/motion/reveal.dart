@@ -1,0 +1,172 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'motion.dart';
+
+/// Fades and lifts its child into place the first time it appears.
+///
+/// Give neighbours a rising [order] and they follow each other in.
+class Reveal extends StatefulWidget {
+  const Reveal({
+    super.key,
+    this.order = 0,
+    this.from = const Offset(0, 16),
+    this.scale = 1,
+    this.duration = Motion.slow,
+    required this.child,
+  });
+
+  final int order;
+
+  /// Where the child starts, relative to where it lands.
+  final Offset from;
+  final double scale;
+  final Duration duration;
+  final Widget child;
+
+  /// Anything past this many neighbours arrives together, so long lists do not
+  /// keep people waiting.
+  static const maxOrder = 9;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _t;
+
+  @override
+  void initState() {
+    super.initState();
+    final wait = Motion.stagger * widget.order.clamp(0, Reveal.maxOrder);
+    final total = wait + widget.duration;
+    _controller = AnimationController(vsync: this, duration: total);
+    _t = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(
+        wait.inMicroseconds / total.inMicroseconds,
+        1,
+        curve: Motion.enter,
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller.isDismissed) {
+      context.calm ? _controller.value = 1 : _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _t,
+    child: widget.child,
+    builder: (context, child) {
+      final t = _t.value;
+      if (t == 1) return child!;
+      return Opacity(
+        opacity: t.clamp(0, 1),
+        child: Transform.translate(
+          offset: widget.from * (1 - t),
+          child: Transform.scale(
+            scale: widget.scale + (1 - widget.scale) * t,
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Swaps its child with a short vertical roll whenever [value] changes, like a
+/// departures board.
+class Swap extends StatelessWidget {
+  const Swap({
+    super.key,
+    required this.value,
+    required this.child,
+    this.alignment = AlignmentDirectional.centerStart,
+    this.up = true,
+  });
+
+  final Object? value;
+  final Widget child;
+  final AlignmentGeometry alignment;
+
+  /// Whether new content rises from below.
+  final bool up;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: context.motion(Motion.base),
+    switchInCurve: Motion.enter,
+    switchOutCurve: Motion.exit,
+    layoutBuilder: (current, previous) => Stack(
+      alignment: alignment,
+      children: [...previous, ?current],
+    ),
+    transitionBuilder: (child, animation) {
+      final entering = child.key == ValueKey(value);
+      final dy = (entering == up) ? .55 : -.55;
+      return ClipRect(
+        clipper: const _LooseSides(),
+        child: SlideTransition(
+          position: animation.drive(
+            Tween(begin: Offset(0, dy), end: Offset.zero),
+          ),
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+      );
+    },
+    child: KeyedSubtree(key: ValueKey(value), child: child),
+  );
+}
+
+/// Clips top and bottom only, so glyphs may overhang the sides.
+class _LooseSides extends CustomClipper<Rect> {
+  const _LooseSides();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-40, -4, size.width + 40, size.height + 4);
+
+  @override
+  bool shouldReclip(_LooseSides oldClipper) => false;
+}
+
+/// Opens and closes a section with a height and fade change.
+class Unfold extends StatelessWidget {
+  const Unfold({super.key, required this.open, required this.child});
+
+  final bool open;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = context.motion(Motion.slow);
+    return ClipRect(
+      child: AnimatedAlign(
+        duration: duration,
+        curve: Motion.enter,
+        alignment: Alignment.topCenter,
+        heightFactor: open ? 1 : 0,
+        child: AnimatedOpacity(
+          duration: duration,
+          opacity: open ? 1 : 0,
+          child: ExcludeSemantics(
+            excluding: !open,
+            child: IgnorePointer(ignoring: !open, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
