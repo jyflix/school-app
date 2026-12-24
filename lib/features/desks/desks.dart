@@ -1,37 +1,25 @@
-import 'package:material_ui/material_ui.dart';
-
 import '../../app/nav.dart';
-import '../../app/today_frame.dart';
-import '../../core/core.dart';
+import 'book_page.dart';
+import 'books.dart';
+import 'late_log.dart';
+import 'lending_desk.dart';
+import 'library_page.dart';
+import 'overdue.dart';
+import 'passes.dart';
+import 'reservations.dart';
+import 'visitors.dart';
 
-class LibrarianToday extends StatelessWidget {
-  const LibrarianToday({super.key});
+export 'front_desk_today.dart' show FrontDeskToday;
+export 'librarian_today.dart' show LibrarianToday;
 
-  @override
-  Widget build(BuildContext context) => TodayFrame(
-    momentAt: (minute) => bellMoment(context, minute),
-    children: const [],
-  );
-}
-
-class FrontDeskToday extends StatelessWidget {
-  const FrontDeskToday({super.key});
-
-  @override
-  Widget build(BuildContext context) => TodayFrame(
-    momentAt: (minute) => bellMoment(context, minute),
-    children: const [],
-  );
-}
-
-/// Pages for this part of the app.
+/// Pages for the library and the front desk.
 final desksPages = <Feature, PageBuilder>{
-  Feature.books: (arg) => PageFrame(title: Feature.books.title),
-  Feature.desk: (arg) => PageFrame(title: Feature.desk.title),
-  Feature.library: (arg) => PageFrame(title: Feature.library.title),
-  Feature.reservations: (arg) => PageFrame(title: Feature.reservations.title),
-  Feature.overdue: (arg) => PageFrame(title: Feature.overdue.title),
-  Feature.visitors: (arg) => PageFrame(title: Feature.visitors.title),
-  Feature.passes: (arg) => PageFrame(title: Feature.passes.title),
-  Feature.lateLog: (arg) => PageFrame(title: Feature.lateLog.title),
+  Feature.books: (id) => id == null ? const BooksPage() : BookPage(id),
+  Feature.desk: (_) => const LendingDesk(),
+  Feature.library: (id) => id == null ? const LibraryPage() : BookPage(id),
+  Feature.reservations: (_) => const ReservationsPage(),
+  Feature.overdue: (_) => const OverduePage(),
+  Feature.visitors: (_) => const VisitorsPage(),
+  Feature.passes: (id) => id == null ? const PassesPage() : PassPage(id),
+  Feature.lateLog: (_) => const LateLogPage(),
 };
