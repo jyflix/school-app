@@ -221,7 +221,7 @@ class _StudentWorkState extends State<StudentWork>
           bottom: open && own ? _handInBar(homework) : null,
           children: switch (status) {
             _ when open && own => [
-              _Task(homework),
+              TaskAhead(homework),
               Padding(
                 padding: const EdgeInsets.only(top: 22),
                 child: SheetWidth(
@@ -287,7 +287,7 @@ class _StudentWorkState extends State<StudentWork>
               TheTask(homework),
             ],
             _ => [
-              _Task(homework),
+              TaskAhead(homework),
               _NotIn(
                 student: student,
                 started: store.isStarted(homework.id, student.id),
@@ -330,35 +330,6 @@ class _StudentWorkState extends State<StudentWork>
       ),
     ],
   );
-}
-
-/// What there is to do, before the page to do it on.
-class _Task extends StatelessWidget {
-  const _Task(this.homework);
-
-  final Homework homework;
-
-  @override
-  Widget build(BuildContext context) {
-    final late = homework.dueOn.isBefore(context.fmt.now);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TaskFacts(homework),
-        if (late && context.read<SessionStore>().role == Role.student)
-          const Padding(
-            padding: EdgeInsets.only(top: 14),
-            child: Note(
-              'This is overdue. You can still hand it in.',
-              icon: Symbols.error_rounded,
-              tone: Tone.bad,
-            ),
-          ),
-        const SizedBox(height: 16),
-        Text(homework.brief, style: context.type.body),
-      ],
-    );
-  }
 }
 
 /// Quiet word that nothing typed will be lost.

@@ -12,6 +12,7 @@ import 'marking_desk.dart';
 import 'marking_done.dart';
 import 'marking_sheet.dart';
 import 'marking_tools.dart';
+import 'marks_so_far.dart';
 import 'page_turn.dart';
 import 'paper_pile.dart';
 import 'score_ruler.dart';
@@ -52,11 +53,7 @@ class _MarkingPageState extends State<MarkingPage>
   int _at = 0;
   int _landed = 0;
 
-  // What has been put on this page so far.
-  List<PenStroke> _strokes = const [];
-  final _before = <List<PenStroke>>[];
-  double? _score;
-  final _comment = TextEditingController();
+  final _marks = MarksSoFar();
   final _commentFocus = FocusNode();
 
   MarkTool _tool = MarkTool.tick;
@@ -79,7 +76,7 @@ class _MarkingPageState extends State<MarkingPage>
   @override
   void initState() {
     super.initState();
-    _comment.addListener(() => setState(() {}));
+    _marks.addListener(() => setState(() {}));
     _turn =
         AnimationController(vsync: this, duration: PageTurn.duration, value: 1)
           ..addListener(_onTurn)
@@ -98,7 +95,7 @@ class _MarkingPageState extends State<MarkingPage>
     _rise.dispose();
     _turn.dispose();
     _turned?.page.dispose();
-    _comment.dispose();
+    _marks.dispose();
     _commentFocus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -123,19 +120,9 @@ class _MarkingPageState extends State<MarkingPage>
 
   bool get _finished => _at >= _queue.length;
 
-  bool get _dirty =>
-      _strokes.isNotEmpty || _score != null || _comment.text.trim().isNotEmpty;
-
-  void _draw(List<PenStroke> strokes) => setState(() {
-    _before.add(_strokes);
-    _strokes = strokes;
-  });
-
   void _give(double score, {required bool show}) {
-    setState(() {
-      _score = score;
-      _noScore = false;
-    });
+    _noScore = false;
+    _marks.give(score);
     // The score is written at the foot of the page, which may be out of sight.
     if (show) _bringIntoView(_sheet, atEnd: true);
   }
@@ -156,7 +143,7 @@ class _MarkingPageState extends State<MarkingPage>
 
   void _return(Homework homework, String studentId) {
     if (_leaving || _turned != null) return;
-    final score = _score;
+    final score = _marks.score;
     if (score == null) {
       Haptic.warn(context);
       setState(() {
@@ -185,15 +172,12 @@ class _MarkingPageState extends State<MarkingPage>
       homework.id,
       studentId,
       score: score,
-      comment: _comment.text.trim(),
-      strokes: _strokes,
+      comment: _marks.comment.text.trim(),
+      strokes: _marks.strokes,
     );
-    _comment.clear();
+    _marks.clear();
     setState(() {
       _leaving = false;
-      _strokes = const [];
-      _before.clear();
-      _score = null;
       _at++;
       _turned = turned;
       if (turned == null) _landed = _at;
@@ -287,7 +271,7 @@ class _MarkingPageState extends State<MarkingPage>
       key: _ruler,
       trigger: _refused,
       child: ScorePicker(
-        value: _score,
+        value: _marks.score,
         max: homework.points,
         onChanged: (v) => _give(v, show: tall),
       ),
@@ -295,7 +279,7 @@ class _MarkingPageState extends State<MarkingPage>
     final side = PageFrame.margin(context);
 
     return PopScope(
-      canPop: !_dirty,
+      canPop: _marks.isEmpty,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _askToLeave(student!.firstName);
       },
@@ -327,6 +311,8 @@ class _MarkingPageState extends State<MarkingPage>
                           )
                         : SingleChildScrollView(
                             controller: _scroll,
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
                             padding: EdgeInsets.fromLTRB(side, 10, side, 24),
                             child: _paper(homework, student!, work, [
                               if (!tall) ...[
@@ -347,14 +333,10 @@ class _MarkingPageState extends State<MarkingPage>
                         tools: ToolTray(
                           tool: _tool,
                           onTool: (t) => setState(() => _tool = t),
-                          onUndo: _before.isEmpty
+                          onUndo: _marks.canUndo ? _marks.undo : null,
+                          onClear: _marks.strokes.isEmpty
                               ? null
-                              : () => setState(
-                                  () => _strokes = _before.removeLast(),
-                                ),
-                          onClear: _strokes.isEmpty
-                              ? null
-                              : () => _draw(const []),
+                              : () => _marks.draw(const []),
                         ),
                         action: AppButton(
                           'Return to ${student.firstName}',
@@ -412,12 +394,12 @@ class _MarkingPageState extends State<MarkingPage>
                 work: work,
                 name: student.name,
                 points: homework.points,
-                strokes: _strokes,
-                onStrokes: _draw,
+                strokes: _marks.strokes,
+                onStrokes: _marks.draw,
                 tool: _tool,
-                score: _score,
+                score: _marks.score,
                 refused: _refused,
-                comment: _comment,
+                comment: _marks.comment,
                 commentFocus: _commentFocus,
                 hints: !_leaving,
               ),
@@ -426,7 +408,7 @@ class _MarkingPageState extends State<MarkingPage>
         ),
         ...score,
         const SizedBox(height: 26),
-        QuickComments(subjectId: homework.subjectId, comment: _comment),
+        QuickComments(subjectId: homework.subjectId, comment: _marks.comment),
         WordsLarge(work.text),
       ],
     ),

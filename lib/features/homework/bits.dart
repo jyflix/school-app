@@ -217,6 +217,35 @@ class TaskFacts extends StatelessWidget {
   }
 }
 
+/// What there is to do, before the page to do it on.
+class TaskAhead extends StatelessWidget {
+  const TaskAhead(this.homework, {super.key});
+
+  final Homework homework;
+
+  @override
+  Widget build(BuildContext context) {
+    final late = homework.dueOn.isBefore(context.fmt.now);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TaskFacts(homework),
+        if (late && context.read<SessionStore>().role == Role.student)
+          const Padding(
+            padding: EdgeInsets.only(top: 14),
+            child: Note(
+              'This is overdue. You can still hand it in.',
+              icon: Symbols.error_rounded,
+              tone: Tone.bad,
+            ),
+          ),
+        const SizedBox(height: 16),
+        Text(homework.brief, style: context.type.body),
+      ],
+    );
+  }
+}
+
 /// What was asked, at the end of a page that is about something else.
 class TheTask extends StatelessWidget {
   const TheTask(this.homework, {super.key});

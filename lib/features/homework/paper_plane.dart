@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'paper_look.dart';
 import 'plane_fold.dart';
+import 'plane_folder.dart';
 
 /// Draws a finished paper plane. [at] is just behind its nose, and a [heading]
 /// of 0 points up.

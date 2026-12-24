@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import 'paper_look.dart';
 import 'plane_fold.dart';
+import 'plane_folder.dart';
 
 /// Hands a page in: it lifts off, folds into a paper plane, and flies away.
 ///
