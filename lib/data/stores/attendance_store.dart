@@ -168,6 +168,24 @@ class AttendanceStore extends SchoolStore {
     return n;
   }
 
+  /// Students whose families would hear about [marks] if they were saved now:
+  /// anyone newly late or absent and, on a register that was already taken,
+  /// anyone whose late or absent mark would change.
+  List<Student> toTell(
+    String classId,
+    DateTime date,
+    Map<String, AttendanceMark> marks,
+  ) {
+    final before = register(classId, date)?.marks;
+    bool worrying(AttendanceMark? mark) =>
+        mark == AttendanceMark.late || mark == AttendanceMark.absent;
+    return [
+      for (final MapEntry(key: id, value: mark) in marks.entries)
+        if (before?[id] != mark && (worrying(mark) || worrying(before?[id])))
+          directory.student(id),
+    ];
+  }
+
   // Actions ------------------------------------------------------------------
 
   void take({
@@ -210,6 +228,56 @@ class AttendanceStore extends SchoolStore {
       );
     }
   }
+
+  /// Changes a register that was already taken, on any day, and tells only the
+  /// families in [toTell]. The register keeps when it was taken and by whom.
+  void correct({
+    required String classId,
+    required DateTime date,
+    required Map<String, AttendanceMark> marks,
+    required String by,
+  }) {
+    final before = register(classId, date);
+    if (before == null) return;
+    final told = toTell(classId, date, marks);
+    commit(
+      () => _registers = {
+        ..._registers,
+        _key(classId, date): Register(
+          classId: classId,
+          date: before.date,
+          marks: Map.unmodifiable(marks),
+          takenBy: before.takenBy,
+          takenAt: before.takenAt,
+        ),
+      },
+    );
+    final when = sameDay(date, now)
+        ? 'today'
+        : 'on ${_weekdays[date.weekday - 1]}';
+    for (final s in told) {
+      inbox.notify(
+        s.guardianIds,
+        kind: AlertKind.attendance,
+        title: switch (marks[s.id]!) {
+          AttendanceMark.present => '${s.firstName} was in school $when',
+          AttendanceMark.late => '${s.firstName} arrived late $when',
+          AttendanceMark.absent => '${s.firstName} was marked absent $when',
+          AttendanceMark.excused => '${s.firstName} was excused $when',
+        },
+        body: '${directory.nameOf(by)} corrected the register.',
+        link: 'attendance:${s.id}',
+      );
+    }
+  }
+
+  static const _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+  ];
 
   /// Changes one mark on a register that has already been taken.
   void setMark(
