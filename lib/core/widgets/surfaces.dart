@@ -74,43 +74,60 @@ class Section extends StatelessWidget {
   final double top;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(top: top),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 36),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(title, style: context.type.title),
+  Widget build(BuildContext context) {
+    final cramped = context.cramped;
+    final heading = Semantics(
+      header: true,
+      child: Text(title, style: context.type.title),
+    );
+    final link = action == null
+        ? null
+        : Pressable(
+            onTap: onAction,
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                cramped ? 0 : 12,
+                8,
+                0,
+                8,
+              ),
+              child: Text(
+                action!,
+                style: context.type.label.copyWith(
+                  color: context.colors.accent,
+                  fontSize: 15,
                 ),
               ),
-              if (action != null)
-                Pressable(
-                  onTap: onAction,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 0, 8),
-                    child: Text(
-                      action!,
-                      style: context.type.label.copyWith(
-                        color: context.colors.accent,
-                        fontSize: 15,
-                      ),
-                    ),
+            ),
+          );
+    return Padding(
+      padding: EdgeInsets.only(top: top),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            // Very large words push the link below a title it no longer fits by.
+            child: cramped
+                ? Wrap(
+                    spacing: 12,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [heading, ?link],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: heading),
+                      ?link,
+                    ],
                   ),
-                ),
-            ],
           ),
-        ),
-        const SizedBox(height: 8),
-        child,
-      ],
-    ),
-  );
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
+  }
 }
 
 /// One line in a list: something on the left, a name, a detail, and something on
@@ -149,7 +166,12 @@ class RowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.type;
     final p = context.colors;
-    final below = trailing is Roomy && context.largeText;
+    // What stands at the end moves under the words when both need the room.
+    final below = switch (trailing) {
+      Roomy() => context.largeText,
+      Text() || Flex() => context.cramped,
+      _ => false,
+    };
     final row = Padding(
       padding: padding,
       child: ConstrainedBox(

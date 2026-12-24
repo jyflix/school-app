@@ -129,6 +129,12 @@ class _LessonRow extends StatelessWidget {
         ? null
         : directory.nameOf(lesson.teacherId);
     final quiet = isPast && !isLit;
+    final tag = isNow
+        ? const Tag('Now', tone: Tone.live)
+        : lesson.cover != null && !isPast
+        ? const Tag('Cover', tone: Tone.warn, icon: Symbols.swap_horiz_rounded)
+        : null;
+    final below = context.largeText;
     final row = AnimatedContainer(
       duration: context.motion(Motion.base),
       curve: Motion.enter,
@@ -173,20 +179,15 @@ class _LessonRow extends StatelessWidget {
                     fontSize: 14,
                     color: quiet ? p.inkFaint : p.inkSoft,
                   ),
-                  maxLines: 1,
+                  maxLines: below ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (below && tag != null)
+                  Padding(padding: const EdgeInsets.only(top: 5), child: tag),
               ],
             ),
           ),
-          if (isNow)
-            const Tag('Now', tone: Tone.live)
-          else if (lesson.cover != null && !isPast)
-            const Tag(
-              'Cover',
-              tone: Tone.warn,
-              icon: Symbols.swap_horiz_rounded,
-            ),
+          if (!below) ?tag,
         ],
       ),
     );

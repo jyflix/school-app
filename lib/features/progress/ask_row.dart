@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'fit.dart';
 
 /// Someone the school is waiting for, with a button that opens a chat with
 /// them.

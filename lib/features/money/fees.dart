@@ -122,6 +122,10 @@ class _BillSlip extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.type;
     final fmt = context.fmt;
+    final amount = Text(
+      fmt.money(bill.balance),
+      style: type.number.copyWith(fontSize: 22),
+    );
     return TornPaper(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       radius: Corners.tile,
@@ -143,14 +147,11 @@ class _BillSlip extends StatelessWidget {
                       children: [
                         Text(bill.title, style: type.heading),
                         StatusLine.bill(bill, fmt),
+                        if (context.cramped) amount,
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Text(
-                    fmt.money(bill.balance),
-                    style: type.number.copyWith(fontSize: 22),
-                  ),
+                  if (!context.cramped) ...[const SizedBox(width: 12), amount],
                   const SizedBox(width: 2),
                   Icon(
                     Symbols.chevron_right_rounded,

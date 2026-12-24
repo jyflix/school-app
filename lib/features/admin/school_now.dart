@@ -133,38 +133,57 @@ class _Count extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Row(
-          spacing: 12,
-          children: [
-            Expanded(
-              child: Text(
-                missing.isEmpty
-                    ? 'All ${classes.length} registers are taken. '
-                          '${away == 0 ? 'Nobody is away.' : '${Fmt.count(away, 'student is', 'students are')} away.'}'
-                    : '$taken of ${classes.length} registers taken. '
-                          '${missing.length <= 2 ? '${Fmt.list([for (final c in missing) c.id])} ${missing.length == 1 ? 'is' : 'are'}' : '${missing.length} are'} '
-                          'still to come.',
-                style: type.small,
-              ),
-            ),
-            if (ask != null)
-              AppButton(
-                'Ask ${ask.displayName}',
-                small: true,
-                kind: ButtonKind.soft,
-                onPressed: () {
-                  final thread = context.read<ChatStore>().openWith(
-                    context.read<SessionStore>().me.id,
-                    ask.id,
-                  );
-                  context.open(Feature.chat, arg: thread.id);
-                },
-              ),
-          ],
+        _Beside(
+          words: Text(
+            missing.isEmpty
+                ? 'All ${classes.length} registers are taken. '
+                      '${away == 0 ? 'Nobody is away.' : '${Fmt.count(away, 'student is', 'students are')} away.'}'
+                : '$taken of ${classes.length} registers taken. '
+                      '${missing.length <= 2 ? '${Fmt.list([for (final c in missing) c.id])} ${missing.length == 1 ? 'is' : 'are'}' : '${missing.length} are'} '
+                      'still to come.',
+            style: type.small,
+          ),
+          button: ask == null
+              ? null
+              : AppButton(
+                  'Ask ${ask.displayName}',
+                  small: true,
+                  kind: ButtonKind.soft,
+                  onPressed: () {
+                    final thread = context.read<ChatStore>().openWith(
+                      context.read<SessionStore>().me.id,
+                      ask.id,
+                    );
+                    context.open(Feature.chat, arg: thread.id);
+                  },
+                ),
         ),
       ],
     );
   }
+}
+
+/// A sentence with a button beside it, or below it when the words are large.
+class _Beside extends StatelessWidget {
+  const _Beside({required this.words, this.button});
+
+  final Widget words;
+  final Widget? button;
+
+  @override
+  Widget build(BuildContext context) => context.cramped
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [words, ?button],
+        )
+      : Row(
+          spacing: 12,
+          children: [
+            Expanded(child: words),
+            ?button,
+          ],
+        );
 }
 
 /// Saturday, Sunday.

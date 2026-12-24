@@ -6,7 +6,6 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'attendance_facts.dart';
-import 'fit.dart';
 import 'steady.dart';
 
 /// One student's term: how often they were in, and every day of it.
