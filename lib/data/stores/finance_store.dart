@@ -148,10 +148,17 @@ class FinanceStore extends SchoolStore {
     return p;
   }
 
+  /// Whether a family has already been reminded of a bill today.
+  bool wasReminded(Invoice i) =>
+      i.remindedAt != null && sameDay(i.remindedAt!, now);
+
+  /// Reminds families of bills they still have to pay, once a day at most.
   void remind(Iterable<String> invoiceIds) {
     final targets = [
       for (final id in invoiceIds)
-        if (_invoices[id] case final Invoice i when !i.isPaid) i,
+        if (_invoices[id] case final Invoice i
+            when !i.isPaid && !wasReminded(i))
+          i,
     ];
     commit(
       () => _invoices = {

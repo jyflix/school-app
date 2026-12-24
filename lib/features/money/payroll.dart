@@ -9,7 +9,8 @@ import 'pay_details.dart';
 import 'pay_run.dart';
 
 /// Who is paid for a month and how much it comes to. Opens on the oldest month
-/// with anyone still to be paid, so that none is missed. Paying everyone sends an envelope down the list.
+/// with anyone still to be paid, so that none is missed. Paying everyone sends
+/// an envelope down the list.
 class PayrollPage extends StatefulWidget {
   const PayrollPage({super.key});
 

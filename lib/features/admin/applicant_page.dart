@@ -10,17 +10,30 @@ import 'class_choice.dart';
 import 'stage_walk.dart';
 
 /// One applicant: where they are on the way in, who to call, and what was said.
-class ApplicantPage extends StatelessWidget {
+class ApplicantPage extends StatefulWidget {
   const ApplicantPage(this.id, {super.key});
 
   final String id;
 
-  Future<void> _moveOn(BuildContext context, Applicant a) async {
+  @override
+  State<ApplicantPage> createState() => _ApplicantPageState();
+}
+
+class _ApplicantPageState extends State<ApplicantPage> {
+  /// Whether they are on their way to the next stop. The buttons wait for that,
+  /// so that a double tap does not move someone two stops.
+  bool _walking = false;
+
+  void _move(Applicant a, AdmissionStage to) {
+    if (_walking) return;
+    setState(() => _walking = !context.calm);
+    context.read<AdmissionsStore>().move(a.id, to);
+  }
+
+  Future<void> _moveOn(Applicant a) async {
+    if (a.stage != AdmissionStage.offered) return _move(a, a.stage.next!);
+    if (_walking) return;
     final store = context.read<AdmissionsStore>();
-    if (a.stage != AdmissionStage.offered) {
-      store.move(a.id, a.stage.next!);
-      return;
-    }
     final place = await chooseClassFor(context, a);
     if (place != null) store.enrol(a.id, place.id);
   }
@@ -46,7 +59,7 @@ class ApplicantPage extends StatelessWidget {
     final a = context
         .watch<AdmissionsStore>()
         .applicants
-        .where((a) => a.id == id)
+        .where((a) => a.id == widget.id)
         .firstOrNull;
     if (a == null) {
       return const PageFrame(
@@ -90,20 +103,23 @@ class ApplicantPage extends StatelessWidget {
                     size: 52,
                     background: context.colors.wash,
                     color: context.colors.accent,
-                    onTap: () =>
-                        context.read<AdmissionsStore>().move(a.id, previous),
+                    onTap: () => _move(a, previous),
                   ),
                 Expanded(
                   child: AppButton(
                     a.stage.moveOn,
                     wide: true,
-                    onPressed: () => _moveOn(context, a),
+                    onPressed: () => _moveOn(a),
                   ),
                 ),
               ],
             ),
       children: [
-        StageWalk(person: faceOf(a), stage: a.stage),
+        StageWalk(
+          person: faceOf(a),
+          stage: a.stage,
+          onArrive: () => setState(() => _walking = false),
+        ),
         const SizedBox(height: 18),
         if (next != null)
           MergeSemantics(

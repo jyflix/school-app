@@ -72,8 +72,17 @@ class _Stretch extends StatelessWidget {
     final lesson = period.kind == PeriodKind.lesson;
     final length = period.end - period.start;
     final text = MediaQuery.textScalerOf(context).scale(10) / 10;
+    // Large text leaves no room beside the name.
+    final below = context.largeText || context.cramped;
     // As long as it lasts, but never too short to read.
-    final height = math.max(length * 1.25, 32 * text);
+    final height = math.max(length * 1.25, (below ? 54 : 32) * text);
+    final name = Text(
+      period.label,
+      style: lesson ? type.row : type.small.copyWith(color: p.inkSoft),
+    );
+    final end = now != null
+        ? const Tag('Now', tone: Tone.live)
+        : Text(Fmt.minutes(length), style: type.small);
     final share = now == null ? null : (now! - period.start) / length;
     return MergeSemantics(
       child: SizedBox(
@@ -126,23 +135,18 @@ class _Stretch extends StatelessWidget {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      period.label,
-                      style: lesson
-                          ? type.row
-                          : type.small.copyWith(color: p.inkSoft),
+              child: below
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [name, end],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: name),
+                        end,
+                      ],
                     ),
-                  ),
-                  if (now != null)
-                    const Tag('Now', tone: Tone.live)
-                  else
-                    Text(Fmt.minutes(length), style: type.small),
-                ],
-              ),
             ),
           ],
         ),

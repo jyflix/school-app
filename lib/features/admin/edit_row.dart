@@ -96,6 +96,10 @@ class _EditRowState extends State<EditRow> {
               title: widget.value.isEmpty
                   ? 'Not set'
                   : widget.shown ?? widget.value,
+              // An address has to fit in two lines.
+              titleStyle: widget.shown != null && context.cramped
+                  ? context.type.row.copyWith(fontSize: 13.5)
+                  : null,
               subtitle: widget.label,
               trailing: _saved
                   ? DrawnTick(color: p.good)

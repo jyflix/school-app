@@ -37,6 +37,7 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
   final directory = context.read<DirectoryStore>();
   final timetable = context.read<TimetableStore>();
   final leave = context.read<LeaveStore>();
+  final canteen = context.read<CanteenStore>();
   final parents = person is Student
       ? _goingToo(directory, person)
       : const <Guardian>[];
@@ -83,6 +84,8 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
     directory.setActive(g.id, active: false);
   }
   timetable.realignCovers();
+  // Nor is lunch cooked for them. What was paid goes back to the wallet.
+  if (person is Student) canteen.cancelAhead(person.id);
   // Nobody has to decide about time off for someone who has gone.
   for (final asker in {
     person.id,

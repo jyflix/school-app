@@ -64,9 +64,12 @@ Whereabouts? whereabouts(BuildContext context, Person person) {
         return pause('${capital(until)}.$waiting', of: s.classId);
       }
       final teacher = directory.nameOf(lesson.teacherId);
+      final alone = lesson.needsCover;
       return (
         title: DirectoryStore.subject(lesson.lesson.subjectId).name,
-        detail: '${lesson.lesson.room} with $teacher, $until.$waiting',
+        detail:
+            '${lesson.lesson.room}${alone ? '' : ' with $teacher'}, $until.'
+            '${alone ? ' Nobody is covering for $teacher.' : ''}$waiting',
         live: true,
         icon: Symbols.location_on_rounded,
         timetable: s.classId,

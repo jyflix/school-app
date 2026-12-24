@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/feature.dart';
@@ -5,6 +6,9 @@ import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/admin/admin.dart';
+import 'package:school_app/features/admin/applicant_page.dart';
+import 'package:school_app/features/admin/findings.dart';
+import 'package:school_app/features/admin/insight_charts.dart';
 
 import '../support/harness.dart';
 
@@ -139,28 +143,135 @@ void main() {
     expect(s.session.focusStudent.id, Cast.leo);
     expect(find.text('Grade 5A'), findsWidgets);
   });
-  testWidgets('large text on a small phone', (tester) async {
-    for (final b in Brightness.values) {
-      final s = demoSchool();
-      s.directory.setActive(Cast.whitlock, active: false);
-      s.timetable.realignCovers();
-      for (final f in [
-        Feature.today,
-        Feature.cover,
-        Feature.school,
-        Feature.canteen,
-      ]) {
-        await open(
-          tester,
-          s,
-          f,
-          size: const Size(320, 1700),
-          textScale: 1.6,
-          brightness: b,
-        );
-        await shot(tester, 'big-${f.name}-${b.name}');
-      }
-      expect(tester.takeException(), isNull);
+
+  testWidgets('large text never breaks a word in two', (tester) async {
+    final s = demoSchool();
+    s.directory.setActive(Cast.whitlock, active: false);
+    s.timetable.realignCovers();
+    for (final (f, arg) in const [
+      (Feature.today, null),
+      (Feature.cover, null),
+      (Feature.school, null),
+      (Feature.school, 'bells'),
+      (Feature.canteen, null),
+    ]) {
+      await open(
+        tester,
+        s,
+        f,
+        arg: arg,
+        size: const Size(320, 1700),
+        textScale: 1.6,
+      );
+      expect(brokenWords(tester), isEmpty, reason: '${f.name} $arg');
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('insights and the fees page agree on what is paid', (
+    tester,
+  ) async {
+    final s = demoSchool();
+    final (:billed, :paid) = s.finance.billedSince(s.attendance.termStart);
+    final share = Fmt.percent(paid / billed);
+    await open(tester, s, Feature.insights);
+    expect(find.textContaining('$share of what was billed'), findsOneWidget);
+    await open(tester, s, Feature.invoices);
+    expect(find.textContaining(share), findsWidgets);
+  });
+
+  testWidgets('no number is written twice beside a chart', (tester) async {
+    final s = demoSchool();
+    final grades = gradeResults(s.exams, s.exams.published);
+    await pumpPage(
+      tester,
+      s,
+      Scaffold(body: ResultsChart(s.exams.published, grades)),
+    );
+    await settle(tester);
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
+    final axis = niceAxis(chart.low!, chart.high!);
+    final marks = [
+      for (var v = axis.low; v <= axis.high + .001; v += axis.step)
+        chart.axisFormat!(v),
+    ];
+    expect(marks.toSet(), hasLength(marks.length));
+  });
+
+  testWidgets('a double tap moves an applicant one step', (tester) async {
+    final s = demoSchool();
+    final a = s.admissions.at(AdmissionStage.enquiry).first;
+    s.session.signInAs(Cast.cho);
+    useScreen(tester, const Size(390, 900));
+    await pumpPage(tester, s, ApplicantPage(a.id));
+    await settle(tester);
+    final on = find.byWidgetPredicate(
+      (w) => w is AppButton && w.label.startsWith('Move to'),
+    );
+    await tester.tap(on);
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(on);
+    await settle(tester, 1500);
+    AdmissionStage stage() =>
+        s.admissions.applicants.firstWhere((x) => x.id == a.id).stage;
+    expect(stage(), AdmissionStage.applied);
+    await tester.tap(on);
+    await settle(tester, 1500);
+    expect(stage(), AdmissionStage.interview);
+  });
+
+  test('someone with a class cannot be moved back or enrolled twice', () {
+    final s = demoSchool();
+    final a = s.admissions.at(AdmissionStage.offered).first;
+    final before = s.directory.students.length;
+    s.directory.setActive(
+      s.directory.classById('5A').homeroomTeacherId,
+      active: false,
+    );
+    expect(s.admissions.enrol(a.id, '5A'), isNotNull);
+    expect(
+      s.inbox
+          .forPerson(s.directory.classById('5A').homeroomTeacherId)
+          .any((n) => n.title.contains(a.name)),
+      isFalse,
+    );
+    s.admissions.move(a.id, AdmissionStage.offered);
+    expect(s.admissions.enrol(a.id, '5B'), isNull);
+    expect(s.directory.students.length, before + 1);
+  });
+
+  testWidgets('no lunch is cooked for a student who has left', (tester) async {
+    final s = demoSchool();
+    final before = s.canteen.balance(Cast.maya);
+    for (final day in [s.clock.today, nextSchoolDay(s.clock.today)]) {
+      s.canteen.order(Cast.maya, day, [s.canteen.menuOn(day).last.id]);
+    }
+    await open(tester, s, Feature.people, arg: Cast.maya);
+    await press(tester, button('Mark as left'));
+    await press(tester, button('Mark as left').last);
+    expect(s.directory.person(Cast.maya).active, isFalse);
+    expect(s.canteen.orderFor(Cast.maya, s.clock.today), isNull);
+    expect(s.canteen.balance(Cast.maya), before);
+  });
+
+  testWidgets('someone looking for a child is not sent to an absent teacher', (
+    tester,
+  ) async {
+    final s = demoSchool();
+    takeOff(s, Cast.okafor, s.clock.today);
+    await open(tester, s, Feature.people, arg: Cast.maya);
+    expect(
+      find.textContaining('Nobody is covering for Mr Okafor'),
+      findsOneWidget,
+    );
   });
 }
+
+/// Every text on screen with a word too long for its line. Addresses may break
+/// at marked places, which the measure does not know about.
+List<String> brokenWords(WidgetTester tester) => [
+  for (final p in tester.allRenderObjects.whereType<RenderParagraph>())
+    if (!p.text.toPlainText().contains('\u200B') &&
+        p.getMinIntrinsicWidth(double.infinity) > p.size.width + 1)
+      p.text.toPlainText(),
+];

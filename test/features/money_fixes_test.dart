@@ -167,4 +167,21 @@ void main() {
     expect(s.canteen.orderFor(Cast.maya, s.clock.today), isNull);
     expect(s.canteen.balance(Cast.maya), before);
   });
+
+  testWidgets('a family is reminded of a bill once a day', (tester) async {
+    final s = demoSchool();
+    final bill = s.finance.overdue.first;
+    final parent = s.directory.student(bill.studentId).guardianIds.first;
+    s.finance.remind([bill.id]);
+    final heard = s.inbox.forPerson(parent).length;
+    s.finance.remind([bill.id]);
+    expect(s.inbox.forPerson(parent), hasLength(heard));
+
+    await open(tester, s, Feature.invoices, as: Cast.bell);
+    await tester.longPress(
+      find.textContaining(s.directory.nameOf(bill.studentId)),
+    );
+    await settle(tester);
+    expect(find.text('Reminded today'), findsOne);
+  });
 }

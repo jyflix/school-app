@@ -9,10 +9,18 @@ import 'stage_trail.dart';
 /// Where one person is on the road. When their stage changes they walk to the
 /// next stop.
 class StageWalk extends StatefulWidget {
-  const StageWalk({super.key, required this.person, required this.stage});
+  const StageWalk({
+    super.key,
+    required this.person,
+    required this.stage,
+    this.onArrive,
+  });
 
   final Person person;
   final AdmissionStage stage;
+
+  /// Called when they have walked to a new stop.
+  final VoidCallback? onArrive;
 
   @override
   State<StageWalk> createState() => _StageWalkState();
@@ -34,6 +42,7 @@ class _StageWalkState extends State<StageWalk>
   void _arrive() {
     Haptic.success(context);
     if (widget.stage == AdmissionStage.enrolled) setState(() => _party++);
+    widget.onArrive?.call();
   }
 
   @override

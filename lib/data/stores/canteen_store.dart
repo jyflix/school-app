@@ -164,6 +164,12 @@ class CanteenStore extends SchoolStore {
     return true;
   }
 
+  /// Cancels every lunch a student has coming that is still open.
+  void cancelAhead(String studentId) => _cancel([
+    for (final o in _orders)
+      if (o.studentId == studentId && isOpen(o.date)) o,
+  ]);
+
   void _cancel(List<MealOrder> orders) {
     commit(() {
       orders.forEach(_refund);

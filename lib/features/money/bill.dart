@@ -161,8 +161,7 @@ class _OfficeActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reminded = bill.remindedAt;
-    final today = reminded != null && sameDay(reminded, context.fmt.now);
+    final today = context.read<FinanceStore>().wasReminded(bill);
     final family = context.read<DirectoryStore>().guardiansOf(bill.studentId);
     return ButtonPair(
       even: false,

@@ -81,8 +81,7 @@ class _Late extends StatelessWidget {
     // Those not reminded yet today.
     final quiet = [
       for (final b in bills)
-        if (b.remindedAt case final at when at == null || !sameDay(at, fmt.now))
-          b,
+        if (!context.read<FinanceStore>().wasReminded(b)) b,
     ];
     final parents = {
       for (final b in quiet) ...directory.student(b.studentId).guardianIds,
