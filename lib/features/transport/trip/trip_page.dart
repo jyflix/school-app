@@ -49,7 +49,7 @@ class _TripPageState extends State<TripPage> {
   Future<void> _leave(Trip trip) async {
     final transport = context.read<TransportStore>();
     final work = StopWork.of(context, trip);
-    final missing = work.missing(context);
+    final missing = work.missing;
     if (missing.isNotEmpty) {
       final choice = await askAboutMissing(
         context,
@@ -119,7 +119,7 @@ class _TripPageState extends State<TripPage> {
         );
       case TripState.running when transport.isLastStop(trip):
         final empty =
-            trip.run == TripRun.morning || onBoard(transport, trip).isEmpty;
+            trip.run == TripRun.morning || transport.onBoard(trip).isEmpty;
         return SlideAction(
           'Finish the run',
           key: ValueKey(trip.id),
@@ -334,7 +334,7 @@ class _MapDelegate extends SliverPersistentHeaderDelegate {
                   ),
                 ),
               if (live) ...[
-                _Aboard(onBoard(transport, trip).length),
+                _Aboard(transport.onBoard(trip).length),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Align(

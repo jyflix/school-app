@@ -29,12 +29,12 @@ Future<bool> startRun(
   }
   final first = transport.stopsFor(trip).first;
   final wait = transport.minutesTo(trip, first.id) ?? 0;
-  if (wait > 30) {
+  if (wait > TransportStore.boardingMinutes) {
     final sure = await confirm(
       context,
       title: 'Start the ${trip.run.inline} now?',
       message:
-          'It leaves ${first.name} at ${fmt.minute(dueAt(trip, first))}, in '
+          'It leaves ${first.name} at ${fmt.minute(transport.timeAt(trip, first))}, in '
           '${Fmt.minutes(wait)}. Families are told as soon as you start.',
       action: 'Start now',
     );

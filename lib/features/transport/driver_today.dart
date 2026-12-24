@@ -14,7 +14,6 @@ import 'riders/rider_sheet.dart';
 import 'shared/words.dart';
 import 'trip/big_action.dart';
 import 'trip/start_run.dart';
-import 'trip/stop_work.dart';
 
 /// A driver's day: the bus check first, then the next run.
 class DriverToday extends StatelessWidget {
@@ -44,14 +43,19 @@ class DriverToday extends StatelessWidget {
     final away = [
       if (trip != null && trip.state != TripState.finished)
         for (final s in transport.riders(route.id))
-          if (whyAway(context, trip, s) != null) s,
+          if (transport.whyAway(trip, s) != null) s,
     ];
     return TodayFrame(
       momentAt: (minute) => _momentAt(context, route, trip, minute),
       onTapMoment: (_) => context.open(Feature.trip),
       children: [
         if (trip != null) ...[
-          if (check == null) const _CheckFirst() else _Checked(check),
+          if (check != null)
+            _Checked(check)
+          else if (trip.state == TripState.finished)
+            const _NeverChecked()
+          else
+            const _CheckFirst(),
           if (trip.state != TripState.finished) _NextRun(route, trip),
         ],
         if (away.isNotEmpty)
@@ -68,7 +72,7 @@ class DriverToday extends StatelessWidget {
                     title: s.name,
                     subtitle: [
                       ?route.stop(s.stopId)?.name,
-                      whyAway(context, trip!, s)!.toLowerCase(),
+                      transport.whyAway(trip!, s)!.toLowerCase(),
                     ].join(', '),
                     onTap: () => showRider(context, s, trip),
                   ),
@@ -129,7 +133,7 @@ class DriverToday extends StatelessWidget {
       TripState.running => DayMoment(
         title: trip.run.title,
         detail: whereabouts(context, trip),
-        badge: '${onBoard(transport, trip).length} on board',
+        badge: '${transport.onBoard(trip).length} on board',
       ),
       TripState.finished => DayMoment(
         eyebrow: 'Done for today',
@@ -144,7 +148,9 @@ class DriverToday extends StatelessWidget {
           eyebrow: trip.run == TripRun.morning ? 'First' : 'Between runs',
           title: trip.run.title,
           detail: whereabouts(context, trip),
-          badge: wait == null || wait == 0
+          badge: transport.neverRan(trip)
+              ? null
+              : wait == null || wait == 0
               ? 'Time to go'
               : 'in ${Fmt.minutes(wait)}',
           live: false,
@@ -193,6 +199,21 @@ class _CheckFirst extends StatelessWidget {
   );
 }
 
+/// Once the runs are over it is too late to look before setting off.
+class _NeverChecked extends StatelessWidget {
+  const _NeverChecked();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(top: 14),
+    child: RowTile(
+      leading: IconMark(Symbols.fact_check_rounded, quiet: true),
+      title: 'The bus was not checked today',
+      subtitle: 'Look it over before the next run.',
+    ),
+  );
+}
+
 class _Checked extends StatelessWidget {
   const _Checked(this.check);
 
@@ -235,10 +256,7 @@ class _NextRun extends StatelessWidget {
     final p = context.colors;
     final live = trip.state == TripState.running;
     final first = transport.stopsFor(trip).first;
-    final expected = [
-      for (final s in transport.riders(route.id))
-        if (whyAway(context, trip, s) == null) s,
-    ].length;
+    final expected = transport.expected(trip).length;
     final checked = transport.checkToday(route.id) != null;
     return Section(
       title: live ? 'On the road' : 'Next run',
@@ -268,7 +286,7 @@ class _NextRun extends StatelessWidget {
           Text(
             live
                 ? whereabouts(context, trip)
-                : '${first.name} at ${context.fmt.minute(dueAt(trip, first))}, '
+                : '${first.name} at ${context.fmt.minute(transport.timeAt(trip, first))}, '
                       '${Fmt.count(expected, 'rider')}',
             style: type.body.copyWith(color: p.inkSoft),
           ),

@@ -365,6 +365,80 @@ final class Trip {
   );
 }
 
+/// A driver's call for help, from the first press until somebody in the office
+/// has dealt with it.
+final class BusAlarm {
+  const BusAlarm({
+    required this.id,
+    required this.routeId,
+    required this.driverId,
+    required this.at,
+    required this.said,
+    this.dealtBy,
+    this.dealtAt,
+  });
+
+  final String id;
+  final String routeId;
+  final String driverId;
+  final DateTime at;
+
+  /// Where the bus was, then whatever the driver added.
+  final List<String> said;
+
+  /// Who in the office has it, and since when.
+  final String? dealtBy;
+  final DateTime? dealtAt;
+
+  bool get isOpen => dealtBy == null;
+
+  BusAlarm add(String words) => BusAlarm(
+    id: id,
+    routeId: routeId,
+    driverId: driverId,
+    at: at,
+    said: [...said, words],
+  );
+
+  BusAlarm deal(String by, DateTime at) => BusAlarm(
+    id: id,
+    routeId: routeId,
+    driverId: driverId,
+    at: this.at,
+    said: said,
+    dealtBy: by,
+    dealtAt: at,
+  );
+
+  BusAlarm reopen() => BusAlarm(
+    id: id,
+    routeId: routeId,
+    driverId: driverId,
+    at: at,
+    said: said,
+  );
+
+  Json toJson() => {
+    'id': id,
+    'routeId': routeId,
+    'driverId': driverId,
+    'at': at.toIso8601String(),
+    'said': said,
+    'dealtBy': dealtBy,
+    'dealtAt': dealtAt?.toIso8601String(),
+  };
+
+  factory BusAlarm.fromJson(Json j) => BusAlarm(
+    id: j.str('id'),
+    routeId: j.str('routeId'),
+    driverId: j.str('driverId'),
+    at: j.date('at'),
+    said: j.strings('said'),
+    dealtBy: j.strOr('dealtBy'),
+    dealtAt: j.dateOr('dealtAt'),
+  );
+}
+
 /// The driver's walk-round before setting off.
 final class VehicleCheck {
   const VehicleCheck({

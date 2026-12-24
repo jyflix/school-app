@@ -6,6 +6,7 @@ import '../../app/people.dart';
 import '../../app/today_frame.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import '../transport/transport.dart' show BusAlarms;
 import 'applicants.dart';
 import 'cover_plan.dart';
 import 'school_now.dart';
@@ -34,6 +35,7 @@ class _AdminTodayState extends State<AdminToday> {
     onTapMoment: (_) => context.open(Feature.timetable),
     momentAt: (minute) => _moment(context, minute),
     children: [
+      const BusAlarms(),
       SchoolNow(scrubbing: _sun),
       const _Decisions(),
       const _Away(),

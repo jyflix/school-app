@@ -24,6 +24,16 @@ class RidersPage extends StatefulWidget {
 class _RidersPageState extends State<RidersPage> {
   String _query = '';
 
+  /// True while the page is first laid out. Only what is on the screen then
+  /// makes an entrance; rows that scroll in later are simply there.
+  bool _opening = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
+  }
+
   bool _matches(DirectoryStore directory, BusStop? stop, Student rider) {
     final q = _query.trim().toLowerCase();
     return [
@@ -51,7 +61,7 @@ class _RidersPageState extends State<RidersPage> {
         ],
       );
     }
-    final trip = transport.liveTrip(route.id);
+    final trip = transport.tripAhead(route.id);
     final riders = transport.riders(route.id);
     final searching = _query.trim().isNotEmpty;
     final found = [
@@ -60,7 +70,7 @@ class _RidersPageState extends State<RidersPage> {
     ];
     final away = [
       for (final s in riders)
-        if (whyAway(context, trip, s) != null) s,
+        if (transport.whyAway(trip, s) != null) s,
     ].length;
 
     // The road, top to bottom.
@@ -93,7 +103,9 @@ class _RidersPageState extends State<RidersPage> {
     return PageFrame(
       title: 'Riders',
       subtitle:
-          '${trip.run.title}, ${Fmt.count(riders.length, 'rider')}'
+          '${trip.run.title}'
+          '${sameDay(trip.date, transport.now) ? '' : ' ${context.fmt.dayInline(trip.date)}'}, '
+          '${Fmt.count(riders.length, 'rider')}'
           '${away == 0 ? '' : ', $away not travelling'}',
       pinned: SearchField(
         hint: 'Search by name, stop or parent',
@@ -119,12 +131,41 @@ class _RidersPageState extends State<RidersPage> {
                       trip,
                       stop: route.stop(found[i].stopId),
                     )
-                  : Reveal(order: i ~/ 2, child: rows[i]()),
+                  : _Entrance(
+                      order: i ~/ 2,
+                      play: () => _opening,
+                      child: rows[i](),
+                    ),
             ),
           ),
       ],
     );
   }
+}
+
+/// A [Reveal] for a row of a list that drops rows as they scroll away. Whether to
+/// [play] is settled once, when the row is built.
+class _Entrance extends StatefulWidget {
+  const _Entrance({
+    required this.order,
+    required this.play,
+    required this.child,
+  });
+
+  final int order;
+  final ValueGetter<bool> play;
+  final Widget child;
+
+  @override
+  State<_Entrance> createState() => _EntranceState();
+}
+
+class _EntranceState extends State<_Entrance> {
+  late final _plays = widget.play();
+
+  @override
+  Widget build(BuildContext context) =>
+      _plays ? Reveal(order: widget.order, child: widget.child) : widget.child;
 }
 
 enum _Mark { none, stop, school }
@@ -212,7 +253,7 @@ class _StopHeader extends StatelessWidget {
       child: Text(stop.name, style: context.type.title),
     );
     final time = Text(
-      context.fmt.minute(dueAt(trip, stop)),
+      context.fmt.minute(context.read<TransportStore>().timeAt(trip, stop)),
       style: context.type.heading.copyWith(color: context.colors.inkSoft),
     );
     return Padding(
@@ -250,7 +291,7 @@ class _RiderTile extends StatelessWidget {
         .read<DirectoryStore>()
         .guardiansOf(rider.id)
         .firstOrNull;
-    final away = whyAway(context, trip, rider);
+    final away = context.read<TransportStore>().whyAway(trip, rider);
     final aboard =
         trip.boarded.contains(rider.id) && !trip.dropped.contains(rider.id);
     final grade = describe(context, rider);

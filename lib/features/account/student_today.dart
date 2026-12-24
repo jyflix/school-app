@@ -160,6 +160,10 @@ class _Later extends StatelessWidget {
     final canteen = context.watch<CanteenStore>();
     final community = context.watch<CommunityStore>();
     final transport = context.watch<TransportStore>();
+    // Who is on the bus depends on these too.
+    context
+      ..watch<AttendanceStore>()
+      ..watch<FrontDeskStore>();
     final order = canteen.orderFor(me.id, today);
     final clubs = community
         .clubsOf(me.id)
@@ -197,9 +201,10 @@ class _Later extends StatelessWidget {
             RowTile(
               leading: IconMark(Feature.bus.icon, quiet: true),
               title: '${route.name} bus',
-              subtitle: trip!.delayMinutes > 0
-                  ? 'Running ${trip.delayMinutes} min late today'
-                  : 'At ${stop.name} by ${fmt.minute(stop.afternoon)}',
+              subtitle:
+                  transport.whyAway(trip!, me) ??
+                  'At ${stop.name} by ${fmt.minute(transport.timeAt(trip, stop))}'
+                      '${trip.delayMinutes > 0 ? ', running ${trip.delayMinutes} min late' : ''}',
               trailing: trip.state == TripState.running
                   ? const Tag('On the way', tone: Tone.live)
                   : null,

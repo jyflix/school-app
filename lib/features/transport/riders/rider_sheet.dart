@@ -22,11 +22,11 @@ class _RiderSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     watchAway(context);
     final transport = context.watch<TransportStore>();
-    final trip = transport.trip(shown.routeId, shown.run);
+    final trip = transport.trip(shown.routeId, shown.run, date: shown.date);
     final stop = transport.route(trip.routeId).stop(rider.stopId);
     final type = context.type;
     final skipped = trip.skipped.contains(rider.id);
-    final reason = whyAway(context, trip, rider);
+    final reason = transport.whyAway(trip, rider);
     final onBus = trip.boarded.contains(rider.id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -43,7 +43,7 @@ class _RiderSheet extends StatelessWidget {
                   Text(describe(context, rider), style: type.small),
                   if (stop != null)
                     Text(
-                      '${stop.name}, ${context.fmt.minute(dueAt(trip, stop))}',
+                      '${stop.name}, ${context.fmt.minute(transport.timeAt(trip, stop))}',
                       style: type.small,
                     ),
                 ],
@@ -72,11 +72,14 @@ class _RiderSheet extends StatelessWidget {
           )
         else if (trip.state != TripState.finished && !onBus)
           SwitchRow(
-            title: trip.run == TripRun.morning
-                ? 'Travelling this morning'
-                : 'Travelling this afternoon',
+            title: 'Travelling ${_when(context, trip)}',
             value: !skipped,
-            onChanged: (_) => transport.toggleSkipped(trip, rider.id),
+            onChanged: (on) => transport.setTravelling(
+              trip,
+              rider.id,
+              travelling: on,
+              by: context.read<SessionStore>().me.id,
+            ),
           ),
         const SizedBox(height: 6),
         for (final g in context.read<DirectoryStore>().guardiansOf(rider.id))
@@ -84,4 +87,11 @@ class _RiderSheet extends StatelessWidget {
       ],
     );
   }
+
+  static String _when(BuildContext context, Trip trip) =>
+      !sameDay(trip.date, context.fmt.now)
+      ? context.fmt.dayInline(trip.date)
+      : trip.run == TripRun.morning
+      ? 'this morning'
+      : 'this afternoon';
 }

@@ -65,11 +65,23 @@ class _BusPageState extends State<BusPage> {
     final ride = Ride.of(context, rider);
     if (ride == null) return NoBusPage(rider: rider, self: self);
 
+    final away =
+        ride.stage != RideStage.nextDay &&
+        transport.whyAway(ride.trip, rider) != null;
+
     return PageFrame(
       title: 'School bus',
       subtitle: ride.route.name,
       children: [
         const ChildSwitch(),
+        // When the bus comes is not what matters about a child who is not on it.
+        if (away)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 22),
+            child: _Status(ride: ride, self: self),
+          )
+        else
+          const SizedBox.shrink(),
         BigAnswer(ride),
         const SizedBox(height: 18),
         BusTracker(
@@ -84,7 +96,7 @@ class _BusPageState extends State<BusPage> {
                 homes: {ride.stop.id: rider},
               ),
               const SizedBox(height: 18),
-              _Status(ride: ride, self: self),
+              if (!away) _Status(ride: ride, self: self),
               if (!self) _Travelling(ride),
               Section(
                 title: ride.morning ? 'The way to school' : 'The way home',
@@ -237,7 +249,7 @@ class _Travelling extends StatelessWidget {
         ride.stage == RideStage.riding ||
         ride.stage == RideStage.atSchool ||
         ride.stage == RideStage.passed ||
-        (!skipped && whyAway(context, trip, rider) != null)) {
+        (!skipped && ride.transport.whyAway(trip, rider) != null)) {
       return const SizedBox.shrink();
     }
     final when = ride.stage == RideStage.nextDay
@@ -253,7 +265,7 @@ class _Travelling extends StatelessWidget {
             ? 'The driver knows not to wait.'
             : 'Turn this off and the driver is told.',
         value: !skipped,
-        onChanged: (on) => context.read<TransportStore>().setTravelling(
+        onChanged: (on) => ride.transport.setTravelling(
           trip,
           rider.id,
           travelling: on,
@@ -281,7 +293,7 @@ class _StopRow extends StatelessWidget {
     final passed = ride.live && index < trip.stopIndex;
     final color = passed ? p.inkFaint : p.ink;
     final time = Text(
-      context.fmt.minute(dueAt(trip, stop)),
+      context.fmt.minute(ride.transport.timeAt(trip, stop)),
       style: type.number.copyWith(
         fontSize: mine ? 18 : 16,
         color: color,

@@ -3,11 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
-import '../shared/words.dart';
 import 'big_action.dart';
 
-/// Lets the driver say how late the bus is and why. Every family on the route is
-/// told.
+/// Lets the driver say how late the bus is and why. Every family still waiting
+/// for it is told.
 Future<void> reportLate(BuildContext context, Trip trip) => showSheet<void>(
   context,
   title: 'How late is the bus?',
@@ -52,9 +51,10 @@ class _LateFormState extends State<_LateForm> {
 
   @override
   Widget build(BuildContext context) {
-    final families = context.read<TransportStore>().familiesOn(
-      widget.trip.routeId,
-    );
+    final transport = context.read<TransportStore>();
+    final families = {
+      for (final s in transport.expected(widget.trip)) ...s.guardianIds,
+    }.length;
     final ready = _minutes != null && _reason != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,7 +84,9 @@ class _LateFormState extends State<_LateForm> {
         const SizedBox(height: 24),
         BigAction(
           ready
-              ? 'Tell $families families'
+              ? families == 0
+                    ? 'Save'
+                    : 'Tell ${Fmt.count(families, 'family', 'families')}'
               : _minutes == null
               ? 'Choose how late'
               : 'Choose a reason',

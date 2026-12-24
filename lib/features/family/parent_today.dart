@@ -86,7 +86,7 @@ class _ParentTodayState extends State<ParentToday> {
             ),
           ),
         if (status.dayGoesOn) LaterToday(child) else const SizedBox.shrink(),
-        const LatestNotice(),
+        SlideOnChange(value: child.id, child: LatestNotice(child)),
       ],
     );
   }
@@ -167,13 +167,8 @@ class _Standing extends StatelessWidget {
     final stop = route?.stop(child.stopId);
     final mark = attendance.markFor(child.id, today);
     final taken = attendance.register(child.classId, today)?.takenAt;
-    final pass = context
-        .watch<FrontDeskStore>()
-        .passes(studentId: child.id)
-        .where(
-          (g) => g.state != PassState.cancelled && sameDay(g.pickupAt, today),
-        )
-        .firstOrNull;
+    final desk = context.watch<FrontDeskStore>();
+    final pass = transport.collection(child.id, today);
     final morning = route == null
         ? null
         : transport.trip(route.id, TripRun.morning);
@@ -185,14 +180,26 @@ class _Standing extends StatelessWidget {
     final brought = morning != null && morning.boarded.contains(child.id)
         ? morning.finishedAt
         : null;
-    final came = taken ?? brought;
+    // So does the front desk, for a child who came late.
+    final late = desk
+        .latesOn(today)
+        .where((l) => l.studentId == child.id)
+        .firstOrNull;
+    final came = brought ?? late?.at ?? taken;
+    // Only the buses they were on, or still mean to take.
+    final rodeIn =
+        morning != null &&
+        transport.whyAway(morning, child) == null &&
+        (brought != null || morning.state != TripState.finished);
+    final ridesHome =
+        afternoon != null && transport.whyAway(afternoon, child) == null;
     return [
-      if (stop != null)
+      if (stop != null && rodeIn)
         (
           icon: Symbols.directions_bus_rounded,
           label: 'Bus',
-          minute: stop.morning,
-          done: morning!.boarded.contains(child.id),
+          minute: transport.timeAt(morning, stop),
+          done: morning.boarded.contains(child.id),
           tone: Tone.accent,
         ),
       (
@@ -235,7 +242,9 @@ class _Standing extends StatelessWidget {
         (
           icon: Symbols.home_rounded,
           label: 'Home',
-          minute: stop?.afternoon ?? TimetableStore.dayEnd,
+          minute: stop != null && ridesHome
+              ? transport.timeAt(afternoon, stop)
+              : TimetableStore.dayEnd,
           done: afternoon?.dropped.contains(child.id) ?? false,
           tone: Tone.good,
         ),

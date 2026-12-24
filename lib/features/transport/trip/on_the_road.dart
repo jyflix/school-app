@@ -77,7 +77,7 @@ class OnTheRoad extends StatelessWidget {
   /// ticked from top to bottom without scrolling.
   void _showNext(BuildContext context) {
     final now = context.read<TransportStore>().trip(trip.routeId, trip.run);
-    final next = StopWork.of(context, now).missing(context).firstOrNull;
+    final next = StopWork.of(context, now).missing.firstOrNull;
     if (next == null || now.moving) return;
     final picture = PictureKey(next.id).currentContext?.findRenderObject();
     picture?.showOnScreen(
@@ -133,7 +133,7 @@ class OnTheRoad extends StatelessWidget {
           spacing: 10,
           runSpacing: 10,
           children: [
-            _Due(trip, work.stop),
+            _Due(trip, transport.timeAt(trip, work.stop)),
             AppButton(
               trip.delayMinutes > 0 ? 'Change' : 'Report a delay',
               icon: Symbols.schedule_rounded,
@@ -150,7 +150,7 @@ class OnTheRoad extends StatelessWidget {
             _Tally(
               work,
               onAll: () {
-                for (final (i, s) in work.missing(context).indexed) {
+                for (final (i, s) in work.missing.indexed) {
                   _tick(context, s, place: i);
                 }
               },
@@ -166,7 +166,7 @@ class OnTheRoad extends StatelessWidget {
               // In the morning everyone walks off at school together.
               stillOn: trip.run == TripRun.morning
                   ? const []
-                  : onBoard(transport, trip),
+                  : transport.onBoard(trip),
               checked: seatsChecked,
               onCheck: onSeatsChecked,
             ),
@@ -178,10 +178,12 @@ class OnTheRoad extends StatelessWidget {
 }
 
 class _Due extends StatelessWidget {
-  const _Due(this.trip, this.stop);
+  const _Due(this.trip, this.minute);
 
   final Trip trip;
-  final BusStop stop;
+
+  /// When the bus gets here, or got here.
+  final int minute;
 
   @override
   Widget build(BuildContext context) {
@@ -190,7 +192,7 @@ class _Due extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Due ${context.fmt.minute(dueAt(trip, stop))}',
+          '${trip.moving ? 'Due' : 'Here since'} ${context.fmt.minute(minute)}',
           style: context.type.heading,
         ),
         if (late != null)
@@ -215,7 +217,7 @@ class _WhoIsNext extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final expected = work.expected(context);
+    final expected = work.expected;
     final school = !work.boarding && work.trip.run == TripRun.morning;
     final n = expected.length;
     return Row(
@@ -253,7 +255,7 @@ class _Tally extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    final expected = work.expected(context);
+    final expected = work.expected;
     final done = work.doneCount;
     final all = done >= expected.length;
     final words = work.boarding

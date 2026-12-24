@@ -141,9 +141,13 @@ class _RiderRow extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final done = work.done(rider);
-    final away = work.boarding ? whyAway(context, work.trip, rider) : null;
+    final away = work.whyAway(rider);
     final name = rider.firstName;
-    final canStay = work.boarding && !done;
+    // Nothing to say about a child the school already knows is elsewhere.
+    final canStay =
+        work.boarding &&
+        !done &&
+        (away == null || work.trip.skipped.contains(rider.id));
     final large = context.largeText;
     final state =
         away ??
@@ -252,9 +256,11 @@ class _AwayButton extends StatelessWidget {
       background: p.surface,
       onTap: () {
         final transport = context.read<TransportStore>();
-        transport.toggleSkipped(
+        transport.setTravelling(
           transport.trip(work.trip.routeId, work.trip.run),
           rider.id,
+          travelling: skipped,
+          by: context.read<SessionStore>().me.id,
         );
       },
     );
@@ -273,7 +279,7 @@ class _RiderBlock extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final done = work.done(rider);
-    final away = work.boarding ? whyAway(context, work.trip, rider) : null;
+    final away = work.whyAway(rider);
     return Pressable(
       onTap: () => onTick(rider),
       selected: done,

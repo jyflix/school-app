@@ -2,21 +2,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/data.dart';
-import '../shared/words.dart';
 
 /// What there is to do at the stop a trip is at, or is driving to.
 class StopWork {
-  StopWork._(this.trip, this.stop, this.riders, {required this.boarding});
+  StopWork._(
+    this._transport,
+    this.trip,
+    this.stop,
+    this.riders, {
+    required this.boarding,
+  });
 
   factory StopWork.of(BuildContext context, Trip trip) {
     final transport = context.read<TransportStore>();
     final stop = transport.currentStop(trip);
     final atSchool = stop.id == transport.route(trip.routeId).stops.last.id;
-    final everyone = transport.riders(trip.routeId);
+    final everyone = transport.ridersOf(trip);
     if (trip.run == TripRun.afternoon && !atSchool) {
       // Whoever is still on at the last stop gets off there too.
       final last = transport.isLastStop(trip);
-      return StopWork._(trip, stop, [
+      return StopWork._(transport, trip, stop, [
         for (final s in everyone)
           if (trip.boarded.contains(s.id) &&
               (s.stopId == stop.id || (last && !trip.dropped.contains(s.id))))
@@ -24,14 +29,15 @@ class StopWork {
       ], boarding: false);
     }
     if (trip.run == TripRun.morning && atSchool) {
-      return StopWork._(trip, stop, const [], boarding: false);
+      return StopWork._(transport, trip, stop, const [], boarding: false);
     }
-    return StopWork._(trip, stop, [
+    return StopWork._(transport, trip, stop, [
       for (final s in everyone)
         if (atSchool || s.stopId == stop.id) s,
     ], boarding: true);
   }
 
+  final TransportStore _transport;
   final Trip trip;
   final BusStop stop;
 
@@ -46,21 +52,18 @@ class StopWork {
 
   int get doneCount => riders.where(done).length;
 
+  /// Why a rider is not expected to get on here. Whoever gets off was on board.
+  String? whyAway(Student s) => boarding ? _transport.whyAway(trip, s) : null;
+
   /// Those the driver should expect here: everyone but the ones known to be away.
-  List<Student> expected(BuildContext context) => [
+  List<Student> get expected => [
     for (final s in riders)
-      if (!boarding || whyAway(context, trip, s) == null) s,
+      if (whyAway(s) == null) s,
   ];
 
   /// Those expected who have not been ticked.
-  List<Student> missing(BuildContext context) => [
-    for (final s in expected(context))
+  List<Student> get missing => [
+    for (final s in expected)
       if (!done(s)) s,
   ];
 }
-
-/// The children on the bus right now.
-List<Student> onBoard(TransportStore transport, Trip trip) => [
-  for (final s in transport.riders(trip.routeId))
-    if (trip.boarded.contains(s.id) && !trip.dropped.contains(s.id)) s,
-];

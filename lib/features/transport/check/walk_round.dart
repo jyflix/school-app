@@ -28,7 +28,8 @@ class WalkRound extends StatefulWidget {
 }
 
 class _WalkRoundState extends State<WalkRound> {
-  /// The point that was tapped, when it is not simply the next one.
+  /// What is in view when it is not simply the next one: a point that was tapped,
+  /// or a problem that was just marked.
   CheckItem? _picked;
 
   CheckItem? get _next =>
@@ -52,7 +53,8 @@ class _WalkRoundState extends State<WalkRound> {
             child: _Drawing(
               marks: widget.marks,
               current: current,
-              onTap: (item) => _mark(item, widget.marks[item.name] != true),
+              // Only to look at. The two buttons are what mark it.
+              onTap: (item) => setState(() => _picked = item),
             ),
           ),
         ),
@@ -68,6 +70,7 @@ class _WalkRoundState extends State<WalkRound> {
                     mark: widget.marks[current.name],
                     done: widget.marks.values.nonNulls.length,
                     onMark: (fine) => _mark(current, fine),
+                    onNext: () => setState(() => _picked = null),
                   ),
           ),
         ),
@@ -231,12 +234,16 @@ class _LookAt extends StatelessWidget {
     required this.mark,
     required this.done,
     required this.onMark,
+    required this.onNext,
   });
 
   final CheckItem item;
   final bool? mark;
   final int done;
   final ValueChanged<bool> onMark;
+
+  /// Leaves a problem as it is and goes on.
+  final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
@@ -246,42 +253,57 @@ class _LookAt extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          mark == null
-              ? '${done + 1} of ${CheckItem.walk.length}'
-              : 'Marked as a problem',
+          switch (mark) {
+            null => '${done + 1} of ${CheckItem.walk.length}',
+            true => 'Marked as fine',
+            false => 'Marked as a problem',
+          },
           style: type.label.copyWith(
-            color: mark == null ? p.inkSoft : p.badText,
+            color: switch (mark) {
+              null => p.inkSoft,
+              true => p.goodText,
+              false => p.badText,
+            },
           ),
         ),
         const SizedBox(height: 2),
         Text(item.name, style: type.display.copyWith(fontSize: 28)),
         const SizedBox(height: 4),
         Text(
-          mark == null ? item.look : 'Say what is wrong in the note below.',
+          mark == false ? 'Say what is wrong in the note below.' : item.look,
           style: type.body.copyWith(color: p.inkSoft),
         ),
         const SizedBox(height: 16),
         Row(
+          spacing: 10,
           children: [
-            if (mark == null) ...[
-              Expanded(
-                flex: 4,
-                child: BigAction(
-                  'Problem',
-                  kind: ButtonKind.danger,
-                  onTap: () => onMark(false),
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
+            Expanded(
+              flex: 4,
+              child: mark == false
+                  ? BigAction(
+                      'Fine after all',
+                      kind: ButtonKind.soft,
+                      onTap: () => onMark(true),
+                    )
+                  : BigAction(
+                      'Problem',
+                      kind: ButtonKind.danger,
+                      onTap: () => onMark(false),
+                    ),
+            ),
             Expanded(
               flex: 5,
-              child: BigAction(
-                mark == null ? 'Fine' : 'It is fine after all',
-                icon: Symbols.check_rounded,
-                kind: mark == null ? ButtonKind.primary : ButtonKind.soft,
-                onTap: () => onMark(true),
-              ),
+              child: mark == false
+                  ? BigAction(
+                      done == CheckItem.walk.length ? 'Done' : 'Next',
+                      icon: Symbols.arrow_forward_rounded,
+                      onTap: onNext,
+                    )
+                  : BigAction(
+                      'Fine',
+                      icon: Symbols.check_rounded,
+                      onTap: () => onMark(true),
+                    ),
             ),
           ],
         ),

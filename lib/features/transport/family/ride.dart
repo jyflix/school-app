@@ -36,6 +36,7 @@ enum RideStage {
 /// One rider's bus, right now.
 class Ride {
   const Ride({
+    required this.transport,
     required this.rider,
     required this.route,
     required this.stop,
@@ -44,6 +45,7 @@ class Ride {
     this.minutes,
   });
 
+  final TransportStore transport;
   final Student rider;
   final BusRoute route;
 
@@ -68,7 +70,9 @@ class Ride {
     final stop = route?.stop(rider.stopId);
     if (route == null || stop == null) return null;
     final now = context.watch<SchoolClock>().now;
-    Ride ride(Trip trip, RideStage stage, [int? minutes]) => Ride(
+    final trip = transport.tripAhead(route.id);
+    Ride ride(RideStage stage, [int? minutes]) => Ride(
+      transport: transport,
       rider: rider,
       route: route,
       stop: stop,
@@ -77,32 +81,19 @@ class Ride {
       minutes: minutes,
     );
 
-    final trip = transport.liveTrip(route.id);
-    final running = trip.state == TripState.running;
-    final over =
-        trip.run == TripRun.afternoon && trip.state == TripState.finished;
-    if (over || (!running && !isSchoolDay(now))) {
-      return ride(
-        transport.trip(route.id, TripRun.morning, date: nextSchoolDay(now)),
-        RideStage.nextDay,
-      );
-    }
+    if (!sameDay(trip.date, now)) return ride(RideStage.nextDay);
     final minutes = transport.minutesTo(trip, stop.id);
-    if (!running) {
-      return ride(
-        trip,
-        minutes == null ? RideStage.overdue : RideStage.waiting,
-      );
+    if (trip.state != TripState.running) {
+      return ride(minutes == null ? RideStage.overdue : RideStage.waiting);
     }
     if (minutes != null) {
       final standing =
           transport.currentStop(trip).id == stop.id && !trip.moving;
-      return ride(trip, standing ? RideStage.here : RideStage.coming, minutes);
+      return ride(standing ? RideStage.here : RideStage.coming, minutes);
     }
-    if (trip.run == TripRun.afternoon) return ride(trip, RideStage.passed);
+    if (trip.run == TripRun.afternoon) return ride(RideStage.passed);
     final school = transport.minutesTo(trip, route.stops.last.id);
     return ride(
-      trip,
       transport.isLastStop(trip) && !trip.moving
           ? RideStage.atSchool
           : RideStage.riding,
@@ -123,6 +114,8 @@ class Ride {
     return switch (stage) {
       RideStage.nextDay =>
         '${_sentence(context.fmt.dayInline(trip.date))} at ${stop.name}',
+      RideStage.waiting when lateLeaving(transport, trip) =>
+        'Due at ${stop.name} at',
       RideStage.waiting => '$toStop ${stop.name} at',
       RideStage.overdue => 'Was due at ${stop.name} at',
       RideStage.coming => '$toStop ${stop.name} in',
@@ -137,7 +130,7 @@ class Ride {
   String answer(BuildContext context) => switch (stage) {
     RideStage.nextDay ||
     RideStage.waiting ||
-    RideStage.overdue => context.fmt.minute(dueAt(trip, stop)),
+    RideStage.overdue => context.fmt.minute(transport.timeAt(trip, stop)),
     RideStage.coming || RideStage.riding =>
       (minutes ?? 0) < 1 ? 'Any moment' : Fmt.minutes(minutes!),
     RideStage.here => 'Here now',
@@ -149,26 +142,30 @@ class Ride {
   String detail(BuildContext context) {
     final fmt = context.fmt;
     return switch (stage) {
+      RideStage.nextDay
+          when transport.neverRan(
+            transport.trip(route.id, TripRun.afternoon),
+          ) =>
+        'There is no more news of today’s bus.',
       RideStage.nextDay => 'No more buses today.',
-      RideStage.waiting => switch (dueAt(trip, stop) - _minuteNow(context)) {
+      RideStage.waiting when lateLeaving(transport, trip) =>
+        '${whereabouts(context, trip)}.',
+      RideStage.waiting => switch (transport.minutesTo(trip, stop.id)!) {
         < 60 && final wait => 'In ${Fmt.minutes(wait)}. ${_leaves(fmt)}',
         _ => _leaves(fmt),
       },
       RideStage.overdue => 'The bus has not set off yet.',
-      RideStage.here => 'Due at ${fmt.minute(dueAt(trip, stop))}',
+      RideStage.here => 'Since ${fmt.minute(transport.timeAt(trip, stop))}',
       RideStage.atSchool =>
-        'Due at ${fmt.minute(dueAt(trip, route.stops.last))}',
+        'Since ${fmt.minute(transport.timeAt(trip, route.stops.last))}',
       _ => whereabouts(context, trip),
     };
   }
 
   String _leaves(Fmt fmt) {
     final first = morning ? route.stops.first : route.stops.last;
-    return 'It leaves ${first.name} at ${fmt.minute(dueAt(trip, first))}.';
+    return 'It leaves ${first.name} at ${fmt.minute(transport.timeAt(trip, first))}.';
   }
-
-  static int _minuteNow(BuildContext context) =>
-      context.read<SchoolClock>().minuteOfDay;
 
   static String _sentence(String s) => s[0].toUpperCase() + s.substring(1);
 }

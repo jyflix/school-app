@@ -67,7 +67,7 @@ class LaterToday extends StatelessWidget {
   }
 }
 
-/// The bus and its stop, unless someone is collecting them early.
+/// The bus and its stop, unless they are not taking it.
 class _GoingHome extends StatelessWidget {
   const _GoingHome(this.child);
 
@@ -77,13 +77,11 @@ class _GoingHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = context.fmt;
     final today = context.select((SchoolClock c) => c.today);
-    final pass = context
-        .watch<FrontDeskStore>()
-        .passes(studentId: child.id)
-        .where(
-          (p) => p.state != PassState.cancelled && sameDay(p.pickupAt, today),
-        )
-        .firstOrNull;
+    context
+      ..watch<FrontDeskStore>()
+      ..watch<AttendanceStore>();
+    final transport = context.watch<TransportStore>();
+    final pass = transport.collection(child.id, today);
     if (pass != null) {
       return RowTile(
         leading: IconMark(Feature.gatePass.icon, quiet: true),
@@ -97,29 +95,54 @@ class _GoingHome extends StatelessWidget {
       );
     }
 
-    final transport = context.watch<TransportStore>();
     final route = transport.routeOfStudent(child.id);
     final stop = route?.stop(child.stopId);
-    if (route == null || stop == null) {
+    final trip = route == null
+        ? null
+        : transport.trip(route.id, TripRun.afternoon);
+    final away = trip == null ? null : transport.whyAway(trip, child);
+    if (trip == null || stop == null || away != null) {
+      final over =
+          context.select((SchoolClock c) => c.minuteOfDay) >=
+          TimetableStore.dayEnd;
+      final ends =
+          'School ${over ? 'ended' : 'ends'} at '
+          '${fmt.minute(TimetableStore.dayEnd)}';
       return RowTile(
         leading: const IconMark(Symbols.home_rounded, quiet: true),
-        title: 'School ends at ${fmt.minute(TimetableStore.dayEnd)}',
-        subtitle: 'No bus pass this term',
+        title: away == null ? ends : 'Not taking the bus',
+        subtitle: away == null ? 'No bus pass this term' : ends,
         onTap: () => context.open(Feature.bus),
       );
     }
-    final trip = transport.trip(route.id, TripRun.afternoon);
     final off = trip.dropped.contains(child.id);
+    final at = fmt.minute(transport.timeAt(trip, stop));
+    final due =
+        trip.state != TripState.waiting ||
+        transport.minutesTo(trip, stop.id) != null;
+    // A club after school and the bus cannot both be right. The parent knows
+    // which it is.
+    final club = context
+        .watch<CommunityStore>()
+        .clubsOf(child.id)
+        .where(
+          (c) => c.weekday == today.weekday && c.time >= TimetableStore.dayEnd,
+        )
+        .firstOrNull;
     return RowTile(
       leading: IconMark(Feature.bus.icon, quiet: true),
-      title: '${route.name} bus',
+      title: '${route!.name} bus',
       subtitle: off
           ? 'Got off at ${stop.name}'
-          : trip.delayMinutes > 0
-          ? 'At ${stop.name} by '
-                '${fmt.minute(stop.afternoon + trip.delayMinutes)}, '
-                'running ${trip.delayMinutes} min late'
-          : 'At ${stop.name} by ${fmt.minute(stop.afternoon)}',
+          : trip.state == TripState.finished
+          ? 'The run home has finished'
+          : [
+              due ? 'At ${stop.name} by $at' : 'Was due at ${stop.name} at $at',
+              if (trip.delayMinutes > 0)
+                'running ${trip.delayMinutes} min late',
+              if (club != null)
+                'unless ${child.firstName} stays for ${club.name}',
+            ].join(', '),
       trailing: trip.state == TripState.running && !off
           ? const Tag('On the way', tone: Tone.live)
           : null,
@@ -128,14 +151,23 @@ class _GoingHome extends StatelessWidget {
   }
 }
 
-/// The newest notice from the school, pinned and swinging slightly.
+/// The newest notice for everyone or for a child's class, pinned and swinging
+/// slightly.
 class LatestNotice extends StatelessWidget {
-  const LatestNotice({super.key});
+  const LatestNotice(this.child, {super.key});
+
+  final Student child;
 
   @override
   Widget build(BuildContext context) {
     final me = context.watch<SessionStore>().me;
-    final notices = context.watch<CommunityStore>().noticesFor(me.id);
+    // One for the class of another of their children would only mislead here.
+    final notices = [
+      for (final n in context.watch<CommunityStore>().noticesFor(me.id))
+        if (n.audience.classIds.isEmpty ||
+            n.audience.classIds.contains(child.classId))
+          n,
+    ];
     if (notices.isEmpty) return const SizedBox.shrink();
     // Pinned ones come first in the list, but this is about what is new.
     final top = notices.reduce(
