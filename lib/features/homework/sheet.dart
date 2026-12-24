@@ -78,12 +78,9 @@ class SheetHead extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final unit = Sheet.unit(box.maxWidth);
-        TextStyle style(double size, FontWeight weight) =>
-            SheetLayout.writing(look.ink).copyWith(
-              fontSize: size * unit,
-              height: 1.2,
-              fontWeight: weight,
-            );
+        TextStyle style(double size, FontWeight weight) => SheetLayout.writing(
+          look.ink,
+        ).copyWith(fontSize: size * unit, height: 1.2, fontWeight: weight);
         return Container(
           height: SheetLayout.head * unit,
           padding: EdgeInsets.only(

@@ -255,9 +255,7 @@ class _MarkingPageState extends State<MarkingPage>
     final student = _queue.isEmpty
         ? null
         : directory.student(_queue[math.min(_at, _queue.length - 1)]);
-    final work = _finished
-        ? null
-        : store.submission(homework.id, _queue[_at]);
+    final work = _finished ? null : store.submission(homework.id, _queue[_at]);
     final picker = ScorePicker(
       value: _score,
       max: homework.points,

@@ -1,0 +1,331 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:school_app/app/nav.dart';
+import 'package:school_app/app/pages.dart';
+import 'package:school_app/data/data.dart';
+import 'package:school_app/features/homework/photo.dart';
+import 'package:school_app/features/homework/plane_flight.dart';
+
+import '../crawl/crawl.dart';
+import '../support/harness.dart';
+
+const _maths = 'hw-8b-math';
+const _reader = Reader('a phone', Screens.phone);
+
+SubmissionState? _state(School school, String id) =>
+    school.homework.submission(id, Cast.maya)?.state;
+
+/// What a teacher was told about one homework.
+Iterable<AppAlert> _news(School school, String teacher, String id) => school
+    .inbox
+    .forPerson(teacher)
+    .where((a) => a.link?.startsWith('marking:$id/') ?? false);
+
+/// A phone's camera and photo library, answering with [answer].
+void _pictures(Object? Function(MethodCall call) answer) {
+  const channel = MethodChannel('plugins.flutter.io/image_picker');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async => answer(call));
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+}
+
+/// A photo of a page from an exercise book, as a file.
+Future<File> _photo(WidgetTester tester) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..drawColor(const Color(0xFF8A6B4A), BlendMode.src);
+  canvas
+    ..translate(60, 30)
+    ..rotate(-.05)
+    ..drawRect(
+      const Rect.fromLTWH(0, 40, 700, 620),
+      Paint()..color = const Color(0xFFF4F1E8),
+    );
+  for (final (i, line) in const [
+    '24 ÷ 3 = 8',
+    '8 × 4 = 32',
+    '24 + 32 = 56 students',
+  ].indexed) {
+    TextPainter(
+        text: TextSpan(
+          text: line,
+          style: const TextStyle(
+            fontFamily: 'RedPen',
+            fontSize: 62,
+            color: Color(0xFF2C3E70),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )
+      ..layout()
+      ..paint(canvas, Offset(50, 110 + i * 130));
+  }
+  return (await tester.runAsync(() async {
+    final image = await recorder.endRecording().toImage(800, 700);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final folder = Directory.systemTemp.createTempSync('homework');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    return File('${folder.path}/page.png')
+      ..writeAsBytesSync(bytes!.buffer.asUint8List());
+  }))!;
+}
+
+Future<void> _open(WidgetTester tester, String link) async {
+  final context = tester
+      .state<NavigatorState>(find.byType(Navigator).last)
+      .context;
+  context.openLink(link);
+  await settle(tester, 1200);
+}
+
+Future<void> _back(WidgetTester tester) async {
+  tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+  await settle(tester, 800);
+}
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets('a draft is still there after leaving and coming back', (
+    tester,
+  ) async {
+    final school = await openApp(tester, Role.student, _reader);
+    await _open(tester, 'homework:$_maths');
+    expect(find.text('Draft saved'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'There are 24 boys.');
+    await settle(tester, 400);
+    expect(find.text('Draft saved'), findsOneWidget);
+    expect(_state(school, _maths), SubmissionState.draft);
+
+    await _back(tester);
+    expect(find.text('Draft saved'), findsNothing);
+    await _open(tester, 'homework:$_maths');
+    expect(find.text('There are 24 boys.'), findsOneWidget);
+    expect(find.text('Draft saved'), findsOneWidget);
+  });
+
+  testWidgets('handing in folds the page up, sends it once and says so', (
+    tester,
+  ) async {
+    final school = await openApp(tester, Role.student, _reader);
+    await _open(tester, 'homework:$_maths');
+    await tester.enterText(
+      find.byType(TextField),
+      'The ratio of boys to girls is 3 to 4.\nThere are 24 boys, so there '
+      'are 32 girls.\nThat makes 56 students in all.',
+    );
+    await settle(tester, 400);
+    await tester.tap(find.text('Hand in'));
+    // Again, before the page has had time to change.
+    await tester.tap(find.text('Hand in'));
+    expect(_state(school, _maths), SubmissionState.submitted);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(PlaneFlight), findsOneWidget);
+    const frames = 18;
+    final step = PlaneFlight.duration ~/ frames;
+    for (var i = 0; i < frames; i++) {
+      await shot(tester, 'plane-${'$i'.padLeft(2, '0')}');
+      await tester.tapAt(tester.getCenter(find.byType(PlaneFlight)));
+      await tester.pump(step);
+    }
+    await settle(tester, 800);
+    await shot(tester, 'plane-end');
+    expect(find.byType(PlaneFlight), findsNothing);
+    expect(find.text('Handed in to Mr Petrov'), findsOneWidget);
+    expect(find.text('You will see the marks here.'), findsOneWidget);
+    expect(find.text('Hand in'), findsNothing);
+    expect(_news(school, Cast.petrov, _maths), hasLength(1));
+    expect(tester.takeException(), isNull);
+
+    // It can be read again, but not changed.
+    await tester.tap(find.text('Read what was handed in'));
+    await settle(tester, 600);
+    expect(find.byType(TextField), findsNothing);
+    expect(
+      find.bySemanticsLabel(RegExp('Maya Fernandes wrote: The ratio')),
+      findsOneWidget,
+    );
+
+    // And it has moved in the list.
+    await _back(tester);
+    expect(
+      school.homework.openFor(Cast.maya).map((h) => h.id),
+      isNot(contains(_maths)),
+    );
+  });
+
+  testWidgets('with motion off it goes straight to handed in', (tester) async {
+    final school = await openApp(
+      tester,
+      Role.student,
+      const Reader('calm', Screens.phone, calm: true),
+    );
+    await _open(tester, 'homework:$_maths');
+    await tester.enterText(find.byType(TextField), 'Twelve.');
+    await tester.pump();
+    await tester.tap(find.text('Hand in'));
+    await tester.pump();
+    expect(find.byType(PlaneFlight), findsNothing);
+    expect(find.text('Handed in to Mr Petrov'), findsOneWidget);
+    expect(_state(school, _maths), SubmissionState.submitted);
+  });
+
+  testWidgets('an empty page is refused until there is something on it', (
+    tester,
+  ) async {
+    final school = await openApp(tester, Role.student, _reader);
+    await _open(tester, 'homework:$_maths');
+    await tester.enterText(find.byType(TextField), '  \n ');
+    await tester.tap(find.text('Hand in'));
+    await settle(tester, 700);
+    const refusal = 'Your page is empty. Write something or add a photo first.';
+    expect(find.text(refusal), findsOneWidget);
+    await shot(tester, 'refused-empty');
+    expect(_state(school, _maths), SubmissionState.draft);
+    expect(_news(school, Cast.petrov, _maths), isEmpty);
+
+    await tester.enterText(find.byType(TextField), 'Twelve.');
+    await settle(tester, 400);
+    expect(find.text(refusal), findsNothing);
+  });
+
+  testWidgets('a photo is enough to hand in, and can be taken off again', (
+    tester,
+  ) async {
+    final file = await _photo(tester);
+    _pictures((_) => file.path);
+    final school = await openApp(tester, Role.student, _reader);
+    await _open(tester, 'homework:$_maths');
+
+    Future<void> choose() async {
+      await tester.ensureVisible(find.text('Add a photo'));
+      await tester.pump();
+      await tester.tap(find.text('Add a photo'));
+      await settle(tester, 600);
+      await tester.tap(find.text('Choose from your photos'));
+      await settle(tester, 600);
+      // Reading the file takes real time, in several steps.
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await choose();
+    expect(find.byType(PhotoPrint), findsOneWidget);
+    await shot(tester, 'photo-on-page');
+    expect(school.homework.submission(_maths, Cast.maya)!.photo, isNotNull);
+
+    await tester.tap(roundButton('Remove the photo'));
+    await settle(tester, 500);
+    expect(find.byType(PhotoPrint), findsNothing);
+    expect(school.homework.submission(_maths, Cast.maya)!.photo, isNull);
+
+    await choose();
+    await tester.tap(find.text('Hand in'));
+    await settle(tester, 3000);
+    final work = school.homework.submission(_maths, Cast.maya)!;
+    expect(work.state, SubmissionState.submitted);
+    expect(work.photo, isNotNull);
+    expect(find.text('Handed in to Mr Petrov'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a camera that is switched off says what to do', (tester) async {
+    _pictures((_) => throw PlatformException(code: 'camera_access_denied'));
+    await openApp(tester, Role.student, _reader);
+    await _open(tester, 'homework:$_maths');
+    await tester.ensureVisible(find.text('Add a photo'));
+    await tester.pump();
+    await tester.tap(find.text('Add a photo'));
+    await settle(tester, 600);
+    await tester.tap(find.text('Take a photo'));
+    await settle(tester, 900);
+    expect(
+      find.textContaining('The camera is switched off for Sundial'),
+      findsOneWidget,
+    );
+    await shot(tester, 'camera-refused');
+    expect(find.byType(PhotoPrint), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('late work says so and can still be handed in', (tester) async {
+    useScreen(tester, Screens.phone);
+    final (school, wait) = tickingSchool();
+    await pumpPage(tester, school, appPages.build(Feature.homework, _maths));
+    await settle(tester);
+    const late = 'This is overdue. You can still hand it in.';
+    expect(find.text(late), findsNothing);
+    // It turns five while the page is open.
+    wait(const Duration(hours: 7));
+    school.clock.notifyListeners();
+    await settle(tester, 600);
+    expect(find.text(late), findsOneWidget);
+    await shot(tester, 'overdue');
+    await tester.enterText(find.byType(TextField), 'Sorry, here it is.');
+    await tester.pump();
+    await tester.tap(find.text('Hand in'));
+    await settle(tester, 3000);
+    expect(_state(school, _maths), SubmissionState.submitted);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the three lists hold what they say', (tester) async {
+    await openApp(tester, Role.student, _reader);
+    await _open(tester, 'homework');
+    expect(find.text('Ratio word problems'), findsOneWidget);
+    expect(find.text('Mi fin de semana'), findsNothing);
+
+    await tester.tap(find.text('Handed in'));
+    await tester.pump(const Duration(milliseconds: 120));
+    await shot(tester, 'list-sliding');
+    await settle(tester, 700);
+    expect(find.text('Mi fin de semana'), findsOneWidget);
+    expect(find.text('Ratio word problems'), findsNothing);
+    await shot(tester, 'list-handed-in');
+
+    await tester.tap(find.text('Marked'));
+    await settle(tester, 700);
+    expect(find.text('Food web of a rock pool'), findsOneWidget);
+    expect(find.text('18/20'), findsOneWidget);
+    await shot(tester, 'list-marked');
+    await tester.tap(find.text('Food web of a rock pool'));
+    await settle(tester, 1200);
+    expect(
+      find.bySemanticsLabel(RegExp('Marked 18 out of 20')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a parent reads both children’s work but cannot hand it in', (
+    tester,
+  ) async {
+    final school = await openApp(tester, Role.parent, _reader);
+    await _open(tester, 'homework');
+    expect(find.text('Ratio word problems'), findsOneWidget);
+    await tester.tap(find.text('Leo'));
+    await settle(tester, 900);
+    expect(find.text('Ratio word problems'), findsNothing);
+    expect(school.session.focusStudent.id, Cast.leo);
+
+    await _open(tester, 'homework:$_maths');
+    expect(find.text('Maya has not started this.'), findsOneWidget);
+    expect(find.text('Hand in'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    await _back(tester);
+
+    // Started, but what it says so far is Maya's business.
+    await _open(tester, 'homework:hw-8b-lab');
+    expect(find.textContaining('Maya has started this'), findsOneWidget);
+    expect(find.textContaining('pondweed make more'), findsNothing);
+  });
+}

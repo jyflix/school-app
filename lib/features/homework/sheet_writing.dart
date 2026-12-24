@@ -17,6 +17,7 @@ class SheetWriting extends StatelessWidget {
     required this.focus,
     required this.onChanged,
     required this.photo,
+    required this.onAddPhoto,
     required this.onRemovePhoto,
   });
 
@@ -24,6 +25,7 @@ class SheetWriting extends StatelessWidget {
   final FocusNode focus;
   final ValueChanged<String> onChanged;
   final String? photo;
+  final VoidCallback onAddPhoto;
   final VoidCallback onRemovePhoto;
 
   @override
@@ -51,33 +53,57 @@ class SheetWriting extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              MediaQuery.withNoTextScaling(
-                child: TextField(
-                  controller: controller,
-                  focusNode: focus,
-                  onChanged: onChanged,
-                  style: style,
-                  minLines: photo == null
-                      ? (room / (SheetLayout.pitch * unit * zoom)).floor()
-                      : 3,
-                  maxLines: null,
-                  keyboardType: TextInputType.multiline,
-                  textCapitalization: TextCapitalization.sentences,
-                  cursorColor: p.accent,
-                  cursorWidth: 2,
-                  cursorHeight: 21 * unit * zoom,
-                  scrollPadding: const EdgeInsets.fromLTRB(20, 80, 20, 48),
-                  decoration: InputDecoration(
-                    hintText: 'Write your work here',
-                    hintStyle: style.copyWith(color: look.faint),
-                    isCollapsed: true,
-                    filled: false,
-                    contentPadding: EdgeInsets.zero,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
+              Stack(
+                children: [
+                  MediaQuery.withNoTextScaling(
+                    child: TextField(
+                      controller: controller,
+                      focusNode: focus,
+                      onChanged: onChanged,
+                      style: style,
+                      minLines: photo == null
+                          ? (room / (SheetLayout.pitch * unit * zoom)).floor()
+                          : 3,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      textCapitalization: TextCapitalization.sentences,
+                      cursorColor: p.accent,
+                      cursorWidth: 2,
+                      cursorHeight: 21 * unit * zoom,
+                      scrollPadding: const EdgeInsets.fromLTRB(20, 80, 20, 48),
+                      decoration: InputDecoration(
+                        hintText: 'Write your work here, or',
+                        hintStyle: style.copyWith(color: look.faint),
+                        isCollapsed: true,
+                        filled: false,
+                        contentPadding: EdgeInsets.zero,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                      ),
+                    ),
                   ),
-                ),
+                  // A blank page offers the other way to fill it.
+                  if (photo == null)
+                    Positioned(
+                      top: SheetLayout.pitch * unit * zoom * 1.4,
+                      child: ListenableBuilder(
+                        listenable: controller,
+                        builder: (context, _) => AnimatedSwitcher(
+                          duration: context.motion(Motion.quick),
+                          child: controller.text.trim().isNotEmpty
+                              ? const SizedBox.shrink()
+                              : AppButton(
+                                  'Add a photo',
+                                  small: true,
+                                  kind: ButtonKind.soft,
+                                  icon: Symbols.add_a_photo_rounded,
+                                  onPressed: onAddPhoto,
+                                ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               if (photo case final photo?)
                 Padding(

@@ -34,7 +34,7 @@ class PageTurn extends StatelessWidget {
   /// The part of the screen the page was showing in.
   final Rect window;
 
-  static const duration = Duration(milliseconds: 1050);
+  static const duration = Duration(milliseconds: 1000);
 
   /// When it touches the pile.
   static const landsAt = .9;
@@ -64,7 +64,7 @@ class _TurnPainter extends CustomPainter {
     final from = turn.from;
     final w = from.width, h = from.height;
     final over = const Cubic(.5, 0, .4, 1).transform(_part(t, 0, .66));
-    final go = const Cubic(.6, 0, .25, 1).transform(_part(t, .28, 1));
+    final go = const Cubic(.6, 0, .4, 1).transform(_part(t, .28, 1));
 
     // The crease starts at the bottom left corner, leaning, and is upright by
     // the time it has crossed the page.
@@ -93,9 +93,7 @@ class _TurnPainter extends CustomPainter {
 
     canvas
       ..save()
-      ..clipRect(
-        Rect.lerp(turn.window, Offset.zero & size, _part(t, 0, .3))!,
-      )
+      ..clipRect(Rect.lerp(turn.window, Offset.zero & size, _part(t, 0, .3))!)
       ..translate(at.dx, at.dy)
       ..rotate(turn.angle * go)
       ..scale(scale, scale * _squash(go))
@@ -121,15 +119,13 @@ class _TurnPainter extends CustomPainter {
         ..restore();
     }
     if (turned.length > 2) {
-      final back = Path()..addPolygon([for (final p in turned) mirror(p)], true);
+      final back = Path()
+        ..addPolygon([for (final p in turned) mirror(p)], true);
       canvas.drawPath(back, Paint()..color = look.back);
       if (bend.length > 2 && over < 1) {
         canvas.drawPath(
           Path()..addPolygon([for (final p in bend) mirror(p)], true),
-          Paint()
-            ..color = look.shade.withValues(
-              alpha: 1 - _part(over, .8, 1),
-            ),
+          Paint()..color = look.shade.withValues(alpha: 1 - _part(over, .8, 1)),
         );
       }
       canvas.drawPath(back, edge);

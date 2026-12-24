@@ -69,6 +69,10 @@ Map<String, String> shortNames(List<Student> students) {
   };
 }
 
+/// Keeps a time or an amount in one piece, so that `pm` is never left alone at
+/// the start of a line.
+String unbroken(String text) => text.replaceAll(' ', '\u00A0');
+
 /// When a class should have work ready: the start of their next lesson in the
 /// subject, looking up to three weeks ahead. Null when there is none.
 DateTime? nextLesson(
@@ -194,15 +198,14 @@ class TaskFacts extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  due.isBefore(fmt.now)
-                      ? 'Was due ${fmt.dayInline(due)}, ${fmt.time(due)}'
-                      : 'Due ${fmt.dayInline(due)}, ${fmt.time(due)}',
+                  '${due.isBefore(fmt.now) ? 'Was due' : 'Due'} '
+                  '${fmt.dayInline(due)}, ${unbroken(fmt.time(due))}',
                   style: type.heading.copyWith(color: late ? p.badText : null),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${Fmt.count(homework.points, 'point')}, '
-                  'about ${Fmt.minutes(homework.minutes)}',
+                  '${unbroken(Fmt.count(homework.points, 'point'))}, '
+                  'about ${unbroken(Fmt.minutes(homework.minutes))}',
                   style: type.small,
                 ),
               ],

@@ -38,16 +38,17 @@ class MarkingDone extends StatelessWidget {
     final waiting = context.watch<HomeworkStore>().toMark(homework.teacherId);
     final next = waiting.firstOrNull?.homeworkId;
     final left = waiting.where((s) => s.homeworkId == next).length;
-    final other = next == null
-        ? null
-        : context.read<HomeworkStore>().byId(next);
+    final store = context.read<HomeworkStore>();
+    final other = next == null ? null : store.byId(next);
+    // With nothing marked just now, the pile is what was marked before.
+    final pileUp = marked > 0
+        ? landed
+        : store.submissionsFor(homework.id).length;
     return LayoutBuilder(
       builder: (context, box) {
         final size = math.min(216.0, box.maxHeight * .46);
         return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: PageFrame.margin(context),
-          ),
+          padding: EdgeInsets.symmetric(horizontal: PageFrame.margin(context)),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: box.maxHeight),
             child: Column(
@@ -59,7 +60,7 @@ class MarkingDone extends StatelessWidget {
                     alignment: Alignment.center,
                     clipBehavior: Clip.none,
                     children: [
-                      LandingPile(landed, key: pile, size: size),
+                      LandingPile(pileUp, key: pile, size: size),
                       Stamp(
                         'ALL MARKED',
                         color: context.colors.pen,
@@ -74,6 +75,7 @@ class MarkingDone extends StatelessWidget {
                   switch (marked) {
                     0 => 'All marked',
                     1 => 'One page marked',
+                    2 => 'Both marked',
                     _ => 'All $marked marked',
                   },
                   style: type.display,
@@ -96,10 +98,7 @@ class MarkingDone extends StatelessWidget {
                     onPressed: () => onNext(other.id),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    '${Fmt.count(left, 'page')} waiting',
-                    style: type.small,
-                  ),
+                  Text('${Fmt.count(left, 'page')} waiting', style: type.small),
                   const SizedBox(height: 14),
                 ],
                 AppButton(

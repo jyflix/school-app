@@ -38,10 +38,9 @@ class _StudentWorkState extends State<StudentWork>
   final _button = GlobalKey();
   late final TextEditingController _text;
 
-  /// Tried to hand in a page with nothing on it.
-  bool _blank = false;
+  /// Why it was not handed in, or why there is no photo.
+  String? _problem;
   int _refused = 0;
-  String? _photoProblem;
 
   /// Set the moment it is handed in, until the plane has gone.
   bool _sending = false;
@@ -82,7 +81,9 @@ class _StudentWorkState extends State<StudentWork>
       context.read<SessionStore>().me.id,
       text: text,
     );
-    if (_blank && text.trim().isNotEmpty) setState(() => _blank = false);
+    if (_problem != null && text.trim().isNotEmpty) {
+      setState(() => _problem = null);
+    }
   }
 
   Future<void> _addPhoto() async {
@@ -96,10 +97,8 @@ class _StudentWorkState extends State<StudentWork>
         photo: photo,
       );
     }
-    setState(() {
-      _photoProblem = problem;
-      if (photo != null) _blank = false;
-    });
+    if (problem != null) Haptic.warn(context);
+    setState(() => _problem = problem);
   }
 
   void _removePhoto() => context.read<HomeworkStore>().saveDraft(
@@ -117,7 +116,7 @@ class _StudentWorkState extends State<StudentWork>
     if (_text.text.trim().isEmpty && photo == null) {
       Haptic.warn(context);
       return setState(() {
-        _blank = true;
+        _problem = 'Your page is empty. Write something or add a photo first.';
         _refused++;
       });
     }
@@ -144,10 +143,7 @@ class _StudentWorkState extends State<StudentWork>
       _sent = (
         page: page.toImageSync(
           // A very long page would not fit in one picture at full sharpness.
-          pixelRatio: math.min(
-            media.devicePixelRatio,
-            4000 / from.longestSide,
-          ),
+          pixelRatio: math.min(media.devicePixelRatio, 4000 / from.longestSide),
         ),
         from: from,
         window: Rect.fromLTRB(
@@ -216,7 +212,11 @@ class _StudentWorkState extends State<StudentWork>
           title: homework.title,
           subtitle: own
               ? '$subject with $teacher'
-              : '${student.firstName}, $subject with $teacher',
+              : '$subject with $teacher, for ${student.firstName}',
+          actions: [
+            if (own && open)
+              _Saved(on: store.isStarted(homework.id, student.id)),
+          ],
           controller: _scroll,
           bottom: open && own ? _handInBar(homework) : null,
           children: switch (status) {
@@ -238,6 +238,7 @@ class _StudentWorkState extends State<StudentWork>
                           focus: _focus,
                           onChanged: _save,
                           photo: work?.photo,
+                          onAddPhoto: _addPhoto,
                           onRemovePhoto: _removePhoto,
                         ),
                       ),
@@ -245,12 +246,23 @@ class _StudentWorkState extends State<StudentWork>
                   ),
                 ),
               ),
-              _UnderPage(
-                saved: store.isStarted(homework.id, student.id),
-                hasPhoto: work?.photo != null,
-                problem: _photoProblem,
-                onPhoto: _addPhoto,
-              ),
+              // An empty page asks for a photo on the page itself.
+              if (store.isStarted(homework.id, student.id))
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AppButton(
+                      work?.photo == null ? 'Add a photo' : 'Change the photo',
+                      small: true,
+                      kind: ButtonKind.soft,
+                      icon: Symbols.add_a_photo_rounded,
+                      onPressed: _addPhoto,
+                    ),
+                  ),
+                )
+              else
+                const SizedBox.shrink(),
             ],
             HomeworkStatus.returned => [
               MarkedSheet(
@@ -305,14 +317,12 @@ class _StudentWorkState extends State<StudentWork>
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Resize(
-        child: _blank
-            ? const Padding(
-                padding: EdgeInsets.only(bottom: 10),
-                child: ProblemLine(
-                  'Your page is empty. Write something or add a photo first.',
-                ),
-              )
-            : const SizedBox(width: double.infinity),
+        child: _problem == null
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ProblemLine(_problem!),
+              ),
       ),
       AppButton(
         'Hand in',
@@ -373,73 +383,34 @@ class _TaskAgain extends StatelessWidget {
   );
 }
 
-/// Adding a photo, and word that nothing typed will be lost.
-class _UnderPage extends StatelessWidget {
-  const _UnderPage({
-    required this.saved,
-    required this.hasPhoto,
-    required this.problem,
-    required this.onPhoto,
-  });
+/// Quiet word that nothing typed will be lost.
+class _Saved extends StatelessWidget {
+  const _Saved({required this.on});
 
-  final bool saved;
-  final bool hasPhoto;
-  final String? problem;
-  final VoidCallback onPhoto;
+  final bool on;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 14,
-            runSpacing: 10,
-            children: [
-              AppButton(
-                hasPhoto ? 'Change the photo' : 'Add a photo',
-                small: true,
-                kind: ButtonKind.soft,
-                icon: Symbols.add_a_photo_rounded,
-                onPressed: onPhoto,
-              ),
-              Swap(
-                value: saved,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      saved ? Symbols.check_rounded : Symbols.edit_rounded,
-                      size: 18,
-                      color: p.inkFaint,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      saved ? 'Draft saved' : 'Saves as you write',
-                      style: context.type.caption,
-                    ),
-                  ],
+  Widget build(BuildContext context) => Swap(
+    value: on,
+    alignment: AlignmentDirectional.centerEnd,
+    child: !on
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8, end: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                Icon(
+                  Symbols.check_rounded,
+                  size: 18,
+                  color: context.colors.inkFaint,
                 ),
-              ),
-            ],
+                Text('Draft saved', style: context.type.caption),
+              ],
+            ),
           ),
-          Resize(
-            child: problem == null
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: ProblemLine(problem!),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
+  );
 }
 
 /// What a parent sees before anything is handed in: the page, still empty.

@@ -96,10 +96,7 @@ class _Waiting extends StatelessWidget {
               ],
             ),
           ),
-          Icon(
-            Symbols.chevron_right_rounded,
-            color: context.colors.inkFaint,
-          ),
+          Icon(Symbols.chevron_right_rounded, color: context.colors.inkFaint),
         ],
       ),
     );
@@ -188,11 +185,8 @@ class _SetRow extends StatelessWidget {
               tween: Tween(begin: 1, end: 0),
               duration: context.motion(const Duration(milliseconds: 2200)),
               curve: const Interval(.4, 1, curve: Curves.easeInOut),
-              builder: (context, t, child) => DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.wash.withValues(alpha: t),
-                  borderRadius: BorderRadius.circular(Corners.tile),
-                ),
+              builder: (context, t, child) => CustomPaint(
+                painter: _WashPainter(p.wash.withValues(alpha: t)),
                 child: child,
               ),
               child: row,
@@ -200,4 +194,26 @@ class _SetRow extends StatelessWidget {
           : row,
     );
   }
+}
+
+/// Colour behind a row, reaching a little past both ends of it.
+class _WashPainter extends CustomPainter {
+  const _WashPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRRect(
+    RRect.fromLTRBR(
+      -10,
+      4,
+      size.width + 10,
+      size.height - 4,
+      const Radius.circular(Corners.tile),
+    ),
+    Paint()..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_WashPainter old) => old.color != color;
 }

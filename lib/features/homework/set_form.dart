@@ -26,9 +26,9 @@ typedef _Taught = ({String classId, String subjectId});
 class _SetFormState extends State<SetForm> {
   final _title = TextEditingController();
   final _brief = TextEditingController();
-  late final List<_Taught> _load = context
-      .read<TimetableStore>()
-      .teachingLoad(context.read<SessionStore>().me.id);
+  late final List<_Taught> _load = context.read<TimetableStore>().teachingLoad(
+    context.read<SessionStore>().me.id,
+  );
   late _Taught? _taught = switch (widget.classId) {
     final id? => _load.where((t) => t.classId == id).firstOrNull,
     _ when _load.length == 1 => _load.first,
@@ -72,7 +72,10 @@ class _SetFormState extends State<SetForm> {
       if (start != null) return (at: start, lesson: true);
     }
     final d = day ?? nextSchoolDay(now);
-    return (at: DateTime(d.year, d.month, d.day, 0, _startOfDay), lesson: false);
+    return (
+      at: DateTime(d.year, d.month, d.day, 0, _startOfDay),
+      lesson: false,
+    );
   }
 
   void _set() {
@@ -162,9 +165,7 @@ class _SetFormState extends State<SetForm> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 FieldLabel(
-                  subjects.length == 1
-                      ? 'Class for ${DirectoryStore.subject(subjects.first).name}'
-                      : 'Class and subject',
+                  subjects.length == 1 ? 'Class' : 'Class and subject',
                 ),
                 const SizedBox(height: 9),
                 Choices(
@@ -277,7 +278,8 @@ class _SetFormState extends State<SetForm> {
                   titleStyle: _title.text.trim().isEmpty
                       ? type.row.copyWith(color: p.inkFaint)
                       : null,
-                  subtitle: '$subject, about ${Fmt.minutes(_minutes)}',
+                  subtitle:
+                      '$subject, about ${unbroken(Fmt.minutes(_minutes))}',
                   trailing: DueTag(due.at),
                 ),
               ),
@@ -295,6 +297,8 @@ class _Field extends StatelessWidget {
   final double top;
 
   @override
-  Widget build(BuildContext context) =>
-      Padding(padding: EdgeInsets.only(top: top), child: child);
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: top),
+    child: child,
+  );
 }

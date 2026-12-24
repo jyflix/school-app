@@ -99,8 +99,7 @@ class PenWords extends PenMove {
   @override
   Offset tip(double share) => Offset(
     _x(share),
-    line.top +
-        line.height * (.62 + .16 * math.sin(share * line.width * .34)),
+    line.top + line.height * (.62 + .16 * math.sin(share * line.width * .34)),
   );
 
   @override
@@ -137,6 +136,10 @@ Path strokePath(PenStroke stroke, double width, [Offset at = Offset.zero]) {
   return path..lineTo(end.dx, end.dy);
 }
 
+/// How far outside a score its ring runs. Digits in the pen's hand stand
+/// taller than their line.
+const ringRoom = EdgeInsets.fromLTRB(20, 13, 20, 6);
+
 /// A ring drawn round something by hand: not quite closed, not quite even.
 Path ringPath(Rect around) {
   final path = Path();
@@ -163,10 +166,7 @@ PenStroke tickAt(double x, double y) => PenStroke([
     (.014, -.022),
     (.036, -.062),
     (.06, -.098),
-  ]) ...[
-    (x + dx).clamp(0.0, 1.0),
-    math.max(0.0, y + dy),
-  ],
+  ]) ...[(x + dx).clamp(0.0, 1.0), math.max(0.0, y + dy)],
 ]);
 
 /// A red pen, held the way a right hand holds one. The tip is at [at].

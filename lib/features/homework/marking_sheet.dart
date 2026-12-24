@@ -97,11 +97,8 @@ class _MarkingSheetState extends State<MarkingSheet> {
                   child: SheetBuilder(
                     text: work.text,
                     photo: work.photo != null,
-                    builder: (context, layout) => SheetPage(
-                      layout,
-                      photo: work.photo,
-                      who: widget.name,
-                    ),
+                    builder: (context, layout) =>
+                        SheetPage(layout, photo: work.photo, who: widget.name),
                   ),
                 ),
               ),
@@ -154,7 +151,7 @@ class _Foot extends StatelessWidget {
           ),
           padding: EdgeInsets.fromLTRB(
             SheetLayout.left * unit,
-            14,
+            26 - ringRoom.top,
             SheetLayout.right * unit,
             16,
           ),
@@ -162,13 +159,13 @@ class _Foot extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Transform.translate(
-                offset: const Offset(-2, 0),
+                offset: Offset(16 - ringRoom.left, 0),
                 child: Shake(
                   trigger: refused,
                   child: _LiveScore(score: score, points: points),
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 22 - ringRoom.bottom),
               MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.6,
                 child: TextField(
@@ -234,7 +231,7 @@ class _LiveScore extends StatelessWidget {
             child: child,
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 7, 16, 2),
+            padding: ringRoom,
             child: Text.rich(
               TextSpan(
                 style: context.type.pen.copyWith(

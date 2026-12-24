@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'paper_look.dart';
-import 'plane_fold.dart';
+import 'paper_plane.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
 
@@ -94,11 +94,7 @@ class _Trail extends StatelessWidget {
     curve: const Interval(.42, 1, curve: Curves.easeInOutCubic),
     builder: (context, t, _) => CustomPaint(
       size: Size.infinite,
-      painter: _TrailPainter(
-        t,
-        PaperLook.of(context),
-        context.colors.inkFaint,
-      ),
+      painter: _TrailPainter(t, PaperLook.of(context), context.colors.inkFaint),
     ),
   );
 }
@@ -127,24 +123,13 @@ class _TrailPainter extends CustomPainter {
       canvas.drawCircle(metric.getTangentForOffset(d)!.position, 1.7, dot);
     }
     final nose = metric.getTangentForOffset(reach)!;
-    const sheet = Size(44, 58);
-    canvas
-      ..save()
-      ..translate(nose.position.dx, nose.position.dy)
-      ..rotate(math.pi / 2 - nose.angle)
-      ..translate(-sheet.width / 2, -sheet.height * .3);
-    PlaneFolder(size: sheet, look: look).paint(
+    paintPlane(
       canvas,
-      const PlaneFold(
-        tuck: 1,
-        corners: 1,
-        edges: 1,
-        half: 1,
-        wings: 1,
-        lean: -.8,
-      ),
+      look,
+      nose.position,
+      width: 44,
+      heading: math.pi / 2 - nose.angle,
     );
-    canvas.restore();
   }
 
   @override

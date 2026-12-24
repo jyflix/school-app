@@ -14,8 +14,7 @@ import 'student_work.dart';
 /// Pages for this part of the app.
 final homeworkPages = <Feature, PageBuilder>{
   Feature.homework: _Homework.new,
-  Feature.marking: (arg) =>
-      arg == null ? const MarkingTab() : MarkingLink(arg),
+  Feature.marking: (arg) => arg == null ? const MarkingTab() : MarkingLink(arg),
 };
 
 /// Homework looks different from each side of the desk. [arg] is a homework's
@@ -27,9 +26,7 @@ class _Homework extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final teaches = context.select(
-      (SessionStore s) => s.role == Role.teacher,
-    );
+    final teaches = context.select((SessionStore s) => s.role == Role.teacher);
     return switch (arg) {
       null => teaches ? const SetList() : const StudentList(),
       'new' when teaches => const SetForm(announce: true),

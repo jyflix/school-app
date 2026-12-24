@@ -6,8 +6,10 @@ import '../../app/due_tag.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'bits.dart';
 import 'lead_sheet.dart';
 import 'marked_sheet.dart';
+import 'paper_plane.dart';
 
 enum _Pile { todo, sent, marked }
 
@@ -38,7 +40,7 @@ class _StudentListState extends State<StudentList> {
     final own = session.role == Role.student;
     final student = session.focusStudent;
     final open = store.openFor(student.id);
-    final minutes = open.fold(0, (n, h) => n + h.minutes);
+    final time = unbroken(Fmt.minutes(open.fold(0, (n, h) => n + h.minutes)));
     final all = store.forStudent(student.id);
     List<Homework> having(HomeworkStatus status) => [
       for (final h in all)
@@ -48,9 +50,8 @@ class _StudentListState extends State<StudentList> {
         of(store.submission(h.id, student.id)!)!;
     final sent = having(HomeworkStatus.submitted)
       ..sort(
-        (a, b) => at(b, (s) => s.submittedAt).compareTo(
-          at(a, (s) => s.submittedAt),
-        ),
+        (a, b) =>
+            at(b, (s) => s.submittedAt).compareTo(at(a, (s) => s.submittedAt)),
       );
     final marked = having(HomeworkStatus.returned)
       ..sort(
@@ -65,9 +66,8 @@ class _StudentListState extends State<StudentList> {
                 ? 'You are up to date.'
                 : '${student.firstName} is up to date.'
           : own
-          ? '${open.length} to do, about ${Fmt.minutes(minutes)}'
-          : '${student.firstName} has ${open.length} to do, '
-                'about ${Fmt.minutes(minutes)}',
+          ? '${open.length} to do, about $time'
+          : '${student.firstName} has ${open.length} to do, about $time',
       children: [
         const ChildSwitch(),
         Segments(
@@ -197,7 +197,7 @@ class _ToDo extends StatelessWidget {
                       title: h.title,
                       subtitle: [
                         DirectoryStore.subject(h.subjectId).name,
-                        'about ${Fmt.minutes(h.minutes)}',
+                        'about ${unbroken(Fmt.minutes(h.minutes))}',
                         if (store.isStarted(h.id, student.id)) 'started',
                       ].join(', '),
                       trailing: DueTag(h.dueOn),
@@ -241,6 +241,7 @@ class _Sent extends StatelessWidget {
               subtitle:
                   'With ${directory.nameOf(h.teacherId)} since '
                   '${context.fmt.dayInline(store.submission(h.id, student.id)!.submittedAt!)}',
+              trailing: const PaperPlane(),
               onTap: () => context.open(Feature.homework, arg: h.id),
             ),
         ],

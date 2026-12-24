@@ -231,7 +231,7 @@ class _Marks {
     }
 
     // The score, large, with a ring round it.
-    var y = foot + 22;
+    var y = foot + 26;
     final score = lay(
       TextSpan(
         style: type.pen.copyWith(fontSize: 42, height: 1),
@@ -242,21 +242,11 @@ class _Marks {
       ),
       scale: math.min(_scale, 1.3),
     );
-    final scoreAt = Offset(left + 14, y);
+    final scoreAt = Offset(left + 16, y);
     _write(score, scoreAt, at, msPerLetter: 80);
     at = (_moves.last as PenWords).tip(1);
-    draw(
-      ringPath(
-        Rect.fromLTWH(
-          scoreAt.dx - 16,
-          scoreAt.dy - 7,
-          score.width + 32,
-          score.height + 9,
-        ),
-      ),
-      ms: 520,
-    );
-    y += score.height + 20;
+    draw(ringPath(ringRoom.inflateRect(scoreAt & score.size)), ms: 520);
+    y += score.height + 22;
 
     // The comment, in the same hand.
     if (work.comment.trim().isNotEmpty) {

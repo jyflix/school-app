@@ -51,11 +51,7 @@ class MarkingTab extends StatelessWidget {
       title: Feature.marking.title,
       children: [
         _Count(waiting.length),
-        _Stack(
-          top: top,
-          count: waiting.length,
-          onTap: start,
-        ),
+        _Stack(top: top, count: waiting.length, onTap: start),
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: AppButton(

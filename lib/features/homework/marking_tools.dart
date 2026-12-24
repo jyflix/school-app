@@ -72,8 +72,7 @@ class ToolTray extends StatelessWidget {
             ),
           ],
         ),
-        if (!wide)
-          Padding(padding: const EdgeInsets.only(top: 6), child: hint),
+        if (!wide) Padding(padding: const EdgeInsets.only(top: 6), child: hint),
       ],
     );
   }
@@ -102,14 +101,14 @@ class _Tool extends StatelessWidget {
         curve: Motion.pop,
         builder: (context, up, _) => ClipRect(
           child: CustomPaint(
-            size: const Size(50, 54),
+            size: const Size(50, 60),
             painter: _ToolPainter(
               tool,
               up: up,
               pen: (ink: p.pen, cone: look.back, tip: p.ink),
               face: look.face,
               handle: p.isDark ? look.back : p.hill,
-              shelf: p.line,
+              pocket: p.tint(p.accent, .14),
             ),
           ),
         ),
@@ -125,7 +124,7 @@ class _ToolPainter extends CustomPainter {
     required this.pen,
     required this.face,
     required this.handle,
-    required this.shelf,
+    required this.pocket,
   });
 
   final MarkTool tool;
@@ -135,12 +134,14 @@ class _ToolPainter extends CustomPainter {
   final PenLook pen;
   final Color face;
   final Color handle;
-  final Color shelf;
+
+  /// The front of the tray, which hides the foot of each tool.
+  final Color pocket;
 
   @override
   void paint(Canvas canvas, Size size) {
     final x = size.width / 2;
-    final top = 19 - 14 * up;
+    final top = 18 - 14 * up;
     final shown = (.62 + .38 * up).clamp(0.0, 1.0);
     switch (tool) {
       case MarkTool.pen:
@@ -155,12 +156,17 @@ class _ToolPainter extends CustomPainter {
       case MarkTool.tick:
         _stamp(canvas, Offset(x, top + 16), shown);
     }
-    canvas.drawLine(
-      Offset(0, size.height - .75),
-      Offset(size.width, size.height - .75),
-      Paint()
-        ..color = shelf
-        ..strokeWidth = 1.5,
+    const corner = Radius.circular(7);
+    final first = tool == MarkTool.values.first;
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        Rect.fromLTRB(0, size.height - 15, size.width, size.height),
+        topLeft: first ? corner : Radius.zero,
+        bottomLeft: first ? corner : Radius.zero,
+        topRight: first ? Radius.zero : corner,
+        bottomRight: first ? Radius.zero : corner,
+      ),
+      Paint()..color = pocket,
     );
   }
 
@@ -192,7 +198,7 @@ class _ToolPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ToolPainter old) =>
-      old.up != up || old.pen != pen || old.face != face;
+      old.up != up || old.pen != pen || old.pocket != pocket;
 }
 
 /// Things teachers write again and again, a tap each. A second tap takes the

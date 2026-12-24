@@ -7,12 +7,7 @@ import 'paper_look.dart';
 
 /// A small pile of paper, as high as there are sheets in it, up to six.
 class PaperPile extends StatelessWidget {
-  const PaperPile(
-    this.count, {
-    super.key,
-    this.size = 44,
-    this.turned = false,
-  });
+  const PaperPile(this.count, {super.key, this.size = 44, this.turned = false});
 
   final int count;
   final double size;
@@ -85,7 +80,7 @@ class _PilePainter extends CustomPainter {
     final edge = Paint()
       ..color = look.edge
       ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1, size.height * .02);
+      ..strokeWidth = 1.1;
     final sheets = math.min(count, _most);
     if (sheets == 0) {
       final h = size.height * .8;

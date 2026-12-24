@@ -96,11 +96,7 @@ class _TrayPainter extends CustomPainter {
         ..strokeWidth = 1.2;
       for (final (n, reach) in const [.6, .66, .5].indexed) {
         final y = h * (.24 + n * .18);
-        canvas.drawLine(
-          Offset(w * .17, y),
-          Offset(w * (.17 + reach), y),
-          line,
-        );
+        canvas.drawLine(Offset(w * .17, y), Offset(w * (.17 + reach), y), line);
       }
       canvas.drawRect(
         Offset.zero & sheet.size,

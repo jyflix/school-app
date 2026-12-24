@@ -276,13 +276,17 @@ class PlaneFolder {
     final pitch = .5 * fold.half;
 
     /// Where a point of the folded sheet is on screen.
-    Offset place(double u, double y, {required bool right, required bool keel}) {
+    Offset place(
+      double u,
+      double y, {
+      required bool right,
+      required bool keel,
+    }) {
       final depth = _keel * y / _h;
       final along = keel ? u : depth;
       final out = keel ? 0.0 : u - depth;
       final x =
-          (right ? 1 : -1) *
-          (along * math.cos(body) + out * math.cos(wing));
+          (right ? 1 : -1) * (along * math.cos(body) + out * math.cos(wing));
       final z = along * math.sin(body) + out * math.sin(wing);
       final x2 = x * math.cos(roll) - z * math.sin(roll);
       final z2 = x * math.sin(roll) + z * math.cos(roll);

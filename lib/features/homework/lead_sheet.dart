@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'bits.dart';
 import 'marked_sheet.dart';
 import 'paper_look.dart';
 import 'sheet.dart';
@@ -28,9 +29,6 @@ class NextPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    final fmt = context.fmt;
-    final due = homework.dueOn;
-    final late = due.isBefore(fmt.now);
     final subject = DirectoryStore.subject(homework.subjectId).name;
     final draft = work?.text.trim() ?? '';
     final started = draft.isNotEmpty || work?.photo != null;
@@ -41,38 +39,22 @@ class NextPage extends StatelessWidget {
         _TopOfPage(
           onTap: open,
           label: '$subject, ${homework.title}',
-          corner: _Due(
-            late
-                ? 'Was due ${fmt.dayInline(due)}'
-                : 'Due ${fmt.dayInline(due)}, ${fmt.time(due)}',
-            late: late,
-            close: due.difference(fmt.now).inHours < 24,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(homework.title, style: type.title.copyWith(fontSize: 25)),
-              const SizedBox(height: 6),
-              Text(
-                '$subject, about ${Fmt.minutes(homework.minutes)}',
-                style: type.small,
+          corner: _Due(homework.dueOn),
+          children: [
+            _OnLines(homework.title, type.title.copyWith(fontSize: 25)),
+            _OnLines(
+              '$subject, about ${unbroken(Fmt.minutes(homework.minutes))}',
+              type.small,
+            ),
+            // Parents hear that it was started, not what it says so far.
+            if (own && draft.isNotEmpty)
+              _OnLines(draft.replaceAll('\n', ' '), type.body, maxLines: 2)
+            else
+              _OnLines(
+                started ? 'Started' : 'Not started yet',
+                type.body.copyWith(color: p.inkFaint),
               ),
-              const SizedBox(height: 14),
-              // Parents hear that it was started, not what it says so far.
-              if (own && draft.isNotEmpty)
-                Text(
-                  draft.replaceAll('\n', ' '),
-                  style: type.body,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                )
-              else
-                Text(
-                  started ? 'Started' : 'Not started yet',
-                  style: type.body.copyWith(color: p.inkFaint),
-                ),
-            ],
-          ),
+          ],
         ),
         if (own)
           Padding(
@@ -91,18 +73,18 @@ class NextPage extends StatelessWidget {
 
 /// When it is due, along the top of the page.
 class _Due extends StatelessWidget {
-  const _Due(this.text, {required this.late, required this.close});
+  const _Due(this.due);
 
-  final String text;
-  final bool late;
-  final bool close;
+  final DateTime due;
 
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
+    final fmt = context.fmt;
+    final late = due.isBefore(fmt.now);
     final ink = late
         ? p.badText
-        : close
+        : due.difference(fmt.now).inHours < 24
         ? p.warnText
         : p.inkSoft;
     return Row(
@@ -116,7 +98,9 @@ class _Due extends StatelessWidget {
         const SizedBox(width: 7),
         Expanded(
           child: FitText(
-            text,
+            late
+                ? 'Was due ${fmt.dayInline(due)}'
+                : 'Due ${fmt.dayInline(due)}, ${fmt.time(due)}',
             style: context.type.label.copyWith(color: ink, fontSize: 15.5),
           ),
         ),
@@ -141,41 +125,85 @@ class NewestMarks extends StatelessWidget {
       label:
           '${homework.title}, ${Fmt.score(work.score ?? 0)} out of '
           '${homework.points}',
-      corner: FitText(
-        '$teacher, ${context.fmt.dayInline(work.returnedAt!)}',
-        style: type.label.copyWith(
-          color: context.colors.inkSoft,
-          fontSize: 15.5,
+      corner: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FitText(
+          '$teacher, ${context.fmt.dayInline(work.returnedAt!)}',
+          style: type.label.copyWith(
+            color: context.colors.inkSoft,
+            fontSize: 15.5,
+          ),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(homework.title, style: type.title.copyWith(fontSize: 25)),
-          const SizedBox(height: 14),
-          RingedScore(work.score ?? 0, homework.points, size: 32),
-          if (work.comment.trim().isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Text(
-              work.comment.trim(),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: type.pen.copyWith(fontSize: 20),
-            ),
-          ],
-        ],
+      children: [
+        _OnLines(homework.title, type.title.copyWith(fontSize: 25)),
+        SizedBox(
+          height: _OnLines.pitchOf(context) * 2,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: RingedScore(work.score ?? 0, homework.points, size: 32),
+          ),
+        ),
+        if (work.comment.trim().isNotEmpty)
+          _OnLines(
+            work.comment.trim(),
+            type.pen.copyWith(fontSize: 20),
+            maxLines: 3,
+          ),
+      ],
+    );
+  }
+}
+
+/// Words that sit on the ruled lines, whatever their size.
+class _OnLines extends StatelessWidget {
+  const _OnLines(this.text, this.style, {this.maxLines});
+
+  final String text;
+  final TextStyle style;
+  final int? maxLines;
+
+  /// From one ruled line to the next, at the phone's text size.
+  static double pitchOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(16) / 16 * SheetLayout.pitch;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final pitch = pitchOf(context);
+    final lined = style.copyWith(
+      height: pitch / scaler.scale(style.fontSize!),
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+    // Fonts hold their baselines at different heights.
+    final painter = TextPainter(
+      text: TextSpan(text: 'x', style: lined),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final baseline = painter.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
+    painter.dispose();
+    return Transform.translate(
+      offset: Offset(0, pitch - 5 - baseline),
+      child: Text(
+        text,
+        style: lined,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis,
       ),
     );
   }
 }
 
-/// The top half of a sheet, resting at a slight angle.
+/// The top half of a sheet, torn off below, resting at a slight angle.
 class _TopOfPage extends StatelessWidget {
   const _TopOfPage({
     required this.onTap,
     required this.label,
     required this.corner,
-    required this.child,
+    required this.children,
   });
 
   final VoidCallback onTap;
@@ -183,7 +211,9 @@ class _TopOfPage extends StatelessWidget {
 
   /// Along the top, above the line.
   final Widget corner;
-  final Widget child;
+
+  /// Each as high as a whole number of lines.
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
@@ -202,20 +232,18 @@ class _TopOfPage extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: Sheet.maxWidth),
               child: CustomPaint(
-                painter: _TornPaper(look),
+                painter: _TornPaper(look, _OnLines.pitchOf(context)),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(40, 0, 18, 34),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: _TornPaper.head,
-                        ),
-                        child: Center(heightFactor: 1, child: corner),
+                      SizedBox(
+                        height: _TornPaper.head,
+                        child: Center(child: corner),
                       ),
-                      const SizedBox(height: 16),
-                      child,
+                      const SizedBox(height: _TornPaper.gap),
+                      ...children,
                     ],
                   ),
                 ),
@@ -230,11 +258,15 @@ class _TopOfPage extends StatelessWidget {
 
 /// Ruled paper torn off across the bottom.
 class _TornPaper extends CustomPainter {
-  const _TornPaper(this.look);
+  const _TornPaper(this.look, this.pitch);
 
   final PaperLook look;
+  final double pitch;
 
   static const head = 46.0;
+
+  /// From the line under the head to where the writing starts.
+  static const gap = 8.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -257,7 +289,7 @@ class _TornPaper extends CustomPainter {
     final line = Paint()
       ..color = look.rule
       ..strokeWidth = 1;
-    for (var y = head + SheetLayout.pitch; y < h; y += SheetLayout.pitch) {
+    for (var y = head + gap + pitch; y < h; y += pitch) {
       canvas.drawLine(Offset(0, y), Offset(w, y), line);
     }
     line
@@ -277,5 +309,5 @@ class _TornPaper extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TornPaper old) => old.look != look;
+  bool shouldRepaint(_TornPaper old) => old.look != look || old.pitch != pitch;
 }

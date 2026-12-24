@@ -176,8 +176,7 @@ class _Count extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.type;
     return Semantics(
-      label:
-          '$handedIn of $size handed in, $marked marked',
+      label: '$handedIn of $size handed in, $marked marked',
       excludeSemantics: true,
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.end,
@@ -222,7 +221,9 @@ class _Missing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    final nudged = context.watch<HomeworkStore>().nudgedAt(homework.id);
+    // A nudge changes the inbox and nothing else.
+    context.watch<InboxStore>();
+    final nudged = context.read<HomeworkStore>().nudgedAt(homework.id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
