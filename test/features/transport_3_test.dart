@@ -113,6 +113,26 @@ void main() {
     });
   });
 
+  testWidgets('the next child comes into view by itself', (tester) async {
+    final (school, _) = tickingSchool(DateTime(2026, 3, 17, 6, 58));
+    await _show(tester, school, Feature.trip, Cast.nowak);
+    await tester.tap(find.text('Start without checking'));
+    await settle(tester);
+
+    double bottomOf(String name) => tester.getRect(find.text(name)).bottom;
+    final bar = tester.getRect(find.text('Leave Mill Lane')).top;
+    expect(bottomOf('Tessa Ndlovu'), greaterThan(bar));
+    for (final name in ['Hana Pham', 'Oscar Jimenez', 'Ravi Bakker']) {
+      expect(bottomOf(name), lessThan(bar), reason: '$name is out of view');
+      await tester.tap(find.text(name));
+      await settle(tester, 1600);
+    }
+    expect(bottomOf('Tessa Ndlovu'), lessThan(bar));
+    await tester.tap(find.text('Tessa Ndlovu'));
+    await settle(tester, 1600);
+    expect(find.text('Everyone is on'), _once);
+  });
+
   testWidgets('a whole morning, with a parent following it', (tester) async {
     final (school, advance) = tickingSchool(DateTime(2026, 3, 17, 6, 58));
     final t = school.transport;
@@ -304,7 +324,7 @@ void main() {
     final t = school.transport..start('north', TripRun.afternoon);
     Trip now() => t.trip('north', TripRun.afternoon);
     await _show(tester, school, Feature.trip, Cast.nowak);
-    await tester.tap(find.text('Running late'));
+    await tester.tap(find.text('Report a delay'));
     await settle(tester);
     // Both are needed before it can be sent.
     expect(find.text('Choose how late'), _once);

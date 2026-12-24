@@ -38,7 +38,8 @@ class OnTheRoad extends StatelessWidget {
     work.boarding
         ? transport.tickOn(now, rider.id)
         : transport.tickOff(now, rider.id);
-    if (!hops || bus == null || picture == null) return;
+    if (!hops) return;
+    if (bus == null || picture == null) return _showNext(context);
     _hop(
       context,
       rider,
@@ -69,6 +70,21 @@ class OnTheRoad extends StatelessWidget {
     if (!context.mounted) return;
     Haptic.tick(context);
     map.bob();
+    _showNext(context);
+  }
+
+  /// Brings whoever is next into view, so a list longer than the screen can be
+  /// ticked from top to bottom without scrolling.
+  void _showNext(BuildContext context) {
+    final now = context.read<TransportStore>().trip(trip.routeId, trip.run);
+    final next = StopWork.of(context, now).missing(context).firstOrNull;
+    if (next == null || now.moving) return;
+    final picture = PictureKey(next.id).currentContext?.findRenderObject();
+    picture?.showOnScreen(
+      rect: picture.paintBounds.inflate(24),
+      duration: context.motion(Motion.slow),
+      curve: Motion.enter,
+    );
   }
 
   @override
@@ -119,7 +135,7 @@ class OnTheRoad extends StatelessWidget {
           children: [
             _Due(trip, work.stop),
             AppButton(
-              trip.delayMinutes > 0 ? 'Change' : 'Running late',
+              trip.delayMinutes > 0 ? 'Change' : 'Report a delay',
               icon: Symbols.schedule_rounded,
               kind: ButtonKind.soft,
               onPressed: () => reportLate(context, trip),

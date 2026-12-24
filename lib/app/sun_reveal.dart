@@ -16,8 +16,9 @@ class SunReveal extends StatefulWidget {
 
   final Widget child;
 
-  /// Makes a [change] and reveals the result from [origin], or from the middle
-  /// of the widget that [context] belongs to.
+  /// Makes a [change] and reveals the result from [origin]. Without one it
+  /// starts under the finger that touched the widget [context] belongs to, or in
+  /// the middle of that widget.
   static void run(BuildContext context, VoidCallback change, {Offset? origin}) {
     final state = context.findAncestorStateOfType<_SunRevealState>();
     if (state == null || context.calm) return change();
@@ -25,7 +26,9 @@ class SunReveal extends StatefulWidget {
     if (from == null) {
       final box = context.findRenderObject();
       if (box is RenderBox && box.hasSize) {
-        from = box.localToGlobal(box.size.center(Offset.zero));
+        final area = box.localToGlobal(Offset.zero) & box.size;
+        final touch = state._touch;
+        from = touch != null && area.contains(touch) ? touch : area.center;
       }
     }
     state._run(change, from ?? Offset.zero);
@@ -48,6 +51,9 @@ class _SunRevealState extends State<SunReveal>
 
   ui.Image? _before;
   Offset _origin = Offset.zero;
+
+  /// Where the last finger came down.
+  Offset? _touch;
 
   void _run(VoidCallback change, Offset origin) {
     final object = _boundary.currentContext?.findRenderObject();
@@ -84,7 +90,11 @@ class _SunRevealState extends State<SunReveal>
     textDirection: TextDirection.ltr,
     fit: StackFit.expand,
     children: [
-      RepaintBoundary(key: _boundary, child: widget.child),
+      Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) => _touch = e.position,
+        child: RepaintBoundary(key: _boundary, child: widget.child),
+      ),
       if (_before case final picture?)
         AbsorbPointer(
           child: AnimatedBuilder(
