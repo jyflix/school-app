@@ -74,7 +74,7 @@ void main() {
         marks: {...marks, Cast.maya: AttendanceMark.absent},
         by: Cast.okafor,
       );
-      expect(titles(s, Cast.anita).first, 'Maya was marked absent');
+      expect(titles(s, Cast.anita).first, 'Maya was marked absent today');
       expect(s.attendance.registersTaken(s.clock.today), 8);
       expect(s.attendance.streak(Cast.maya), 0);
     });

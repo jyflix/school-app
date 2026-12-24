@@ -7,6 +7,9 @@ import 'timetable_store.dart';
 
 /// Time off. Approving a student's leave excuses them on the register;
 /// approving a teacher's leave opens cover for their lessons.
+///
+/// A request waits with whoever looks after the class now. When that changes,
+/// the request moves on to them.
 class LeaveStore extends SchoolStore {
   LeaveStore(
     super.clock, {
@@ -15,7 +18,9 @@ class LeaveStore extends SchoolStore {
     required this.attendance,
     required this.timetable,
     required List<LeaveRequest> requests,
-  }) : _requests = [...requests];
+  }) : _requests = [...requests] {
+    directory.addListener(_handOver);
+  }
 
   final DirectoryStore directory;
   final InboxStore inbox;
@@ -53,6 +58,10 @@ class LeaveStore extends SchoolStore {
   ];
 
   /// Student leave goes to the class teacher; staff leave to the principal.
+  Staff approverFor(Person person) => person is Student
+      ? directory.homeroomTeacherOf(person.id)
+      : directory.firstWithRole(Role.admin);
+
   void apply({
     required String personId,
     required String requestedBy,
@@ -62,14 +71,11 @@ class LeaveStore extends SchoolStore {
     required String reason,
   }) {
     final person = directory.person(personId);
-    final approver = person is Student
-        ? directory.homeroomTeacherOf(personId)
-        : directory.firstWithRole(Role.admin);
     final r = LeaveRequest(
       id: newId('leave'),
       personId: personId,
       requestedBy: requestedBy,
-      approverId: approver.id,
+      approverId: approverFor(person).id,
       kind: kind,
       from: from,
       to: to,
@@ -77,15 +83,44 @@ class LeaveStore extends SchoolStore {
       requestedAt: now,
     );
     commit(() => _requests = [r, ..._requests]);
+    _tellApprover(r);
+  }
+
+  void _tellApprover(LeaveRequest r) {
+    // The principal's own time off comes back to them.
+    if (r.approverId == r.requestedBy) return;
     inbox.notify(
-      [approver.id],
+      [r.approverId],
       kind: AlertKind.leave,
-      title: 'Leave request for ${person.displayName}',
+      title: 'Leave request for ${directory.nameOf(r.personId)}',
       body:
           '${r.schoolDays} school ${r.schoolDays == 1 ? 'day' : 'days'}. '
-          '$reason',
+          '${r.reason}',
       link: 'leave:${r.id}',
+      about: r.id,
     );
+  }
+
+  /// Passes waiting requests on after a class teacher has left or changed, or a
+  /// student has moved class.
+  void _handOver() {
+    final moved = [
+      for (final r in _requests)
+        if (r.status == LeaveStatus.pending)
+          if (approverFor(directory.person(r.personId)).id case final id
+              when id != r.approverId)
+            r.sendTo(id),
+    ];
+    if (moved.isEmpty) return;
+    commit(() {
+      for (final r in moved) {
+        _requests = replaceWhere(_requests, (x) => x.id == r.id, (_) => r);
+      }
+    });
+    for (final r in moved) {
+      inbox.withdraw(r.id);
+      _tellApprover(r);
+    }
   }
 
   void decide(String requestId, {required bool approve, String reply = ''}) {
@@ -106,6 +141,9 @@ class LeaveStore extends SchoolStore {
     if (approve && person.role == Role.teacher) {
       timetable.openCovers(person.id, r.from, r.to, r.kind.label);
     }
+    inbox.markAbout(r.approverId, 'leave:$requestId');
+    if (r.approverId == r.requestedBy) return;
+    final approver = directory.nameOf(r.approverId);
     inbox.notify(
       [r.requestedBy],
       kind: AlertKind.leave,
@@ -113,17 +151,47 @@ class LeaveStore extends SchoolStore {
       body: reply.isNotEmpty
           ? reply
           : approve
-          ? '${person.firstName} is marked as excused for those days.'
-          : 'Message ${directory.nameOf(r.approverId)} to talk it over.',
+          ? [if (person is Staff) '$approver said yes.', ?effectOf(r)].join(' ')
+          : 'Message $approver to talk it over.',
       link: 'leave:$requestId',
     );
   }
 
-  void withdraw(String requestId) => commit(
-    () => _requests = _requests
-        .where((r) => r.id != requestId || r.status != LeaveStatus.pending)
-        .toList(),
-  );
+  /// What an approved request has set in motion, for whoever asked. True at the
+  /// moment it is read: a child who comes in after all is not called excused.
+  String? effectOf(LeaveRequest r) {
+    switch (directory.person(r.personId)) {
+      case Student s:
+        final days = r.schoolDays;
+        final came = attendance.daysInSchool(s.id, r.from, r.to).length;
+        final those = days == 1 ? 'that day' : 'those days';
+        return switch (came) {
+          0 => '${s.firstName} is marked as excused for $those.',
+          _ when came < days =>
+            '${s.firstName} is marked as excused, except on '
+                '${came == 1 ? 'the day' : 'the $came days'} they came in.',
+          _ =>
+            '${s.firstName} came in $those, so the register still has them in '
+                'school.',
+        };
+      case Staff s
+          when !r.to.isBefore(dayOf(now)) &&
+              timetable.covers.any(
+                (c) => c.absentTeacherId == s.id && r.covers(c.date),
+              ):
+        return 'Your lessons are listed for cover.';
+      case _:
+        return null;
+    }
+  }
+
+  void withdraw(String requestId) {
+    if (request(requestId)?.status != LeaveStatus.pending) return;
+    commit(
+      () => _requests = _requests.where((r) => r.id != requestId).toList(),
+    );
+    inbox.withdraw(requestId);
+  }
 
   @override
   String get key => 'leave';

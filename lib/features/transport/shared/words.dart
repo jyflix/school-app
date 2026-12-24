@@ -58,7 +58,7 @@ String? whyAway(BuildContext context, Trip trip, Student rider) {
   if (trip.run == TripRun.morning) {
     return attendance.isExcused(rider.id, trip.date) ? 'On leave today' : null;
   }
-  if (attendance.markFor(rider.id, trip.date)
+  if (attendance.standing(rider.id, trip.date)
       case AttendanceMark.absent || AttendanceMark.excused) {
     return 'Not at school today';
   }

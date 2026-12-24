@@ -105,11 +105,28 @@ class _LeaveFormState extends State<LeaveForm> {
         if (r.personId == who.id) r,
     ];
     final clash = _clash(asked);
-    final approver = who is Student
-        ? directory.homeroomTeacherOf(who.id)
-        : directory.firstWithRole(Role.admin);
+    final approver = context.read<LeaveStore>().approverFor(who);
     final count = schoolDaysIn(_days);
     final past = _days.to.isBefore(today);
+    final leads =
+        who is Student &&
+        approver.id == directory.classById(who.classId).homeroomTeacherId;
+    // Leave does not get a child out of the building. A gate pass does.
+    final inSchoolNow =
+        who is Student &&
+        !_days.from.isAfter(today) &&
+        !past &&
+        context.select(
+          (SchoolClock c) => c.minuteOfDay < TimetableStore.dayEnd,
+        ) &&
+        context
+            .watch<AttendanceStore>()
+            .daysInSchool(who.id, today, today)
+            .isNotEmpty &&
+        !context
+            .watch<FrontDeskStore>()
+            .passes(studentId: who.id)
+            .any((p) => p.state != .cancelled && sameDay(p.pickupAt, today));
 
     return PageFrame(
       title: widget.title,
@@ -181,6 +198,17 @@ class _LeaveFormState extends State<LeaveForm> {
             ],
           ),
         ),
+        if (inSchoolNow)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Note(
+              '${who.firstName} is in school today. To collect them early, make '
+              'a gate pass.',
+              icon: Feature.gatePass.icon,
+              action: 'Make a gate pass',
+              onAction: () => context.open(Feature.gatePass),
+            ),
+          ),
         Section(
           title: 'A few words about why',
           child: AppField(
@@ -207,7 +235,7 @@ class _LeaveFormState extends State<LeaveForm> {
                   approver.id == me.id
                       ? 'This comes to you, because you approve time off for staff.'
                       : 'Goes to ${approver.displayName}, '
-                            '${who is Student ? 'the class teacher of ${who.classId}' : describe(context, approver).toLowerCase()}. '
+                            '${who is Student && leads ? 'the class teacher of ${who.classId}' : describe(context, approver).toLowerCase()}. '
                             'You will hear back here.',
                   style: context.type.small.copyWith(color: p.ink),
                 ),

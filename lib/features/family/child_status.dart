@@ -93,11 +93,12 @@ class ChildStatus {
       );
     }
 
-    final mark = attendance.markFor(child.id, today);
-    final taken = attendance.register(child.classId, today)?.takenAt;
+    // Until the register is in, the front desk and approved leave count.
+    final mark = attendance.standing(child.id, today);
+    final taken = attendance.registerWith(child.id, today)?.takenAt;
     final at = taken == null ? '' : ' at ${fmt.time(taken)}';
-    if (mark == AttendanceMark.excused ||
-        (mark == null && attendance.isExcused(child.id, today))) {
+    final cameIn = attendance.arrivalOf(child.id, today)?.at;
+    if (mark == AttendanceMark.excused) {
       return const ChildStatus(
         'Away today',
         'The school knows and has excused it.',
@@ -130,7 +131,7 @@ class ChildStatus {
     return switch (mark) {
       AttendanceMark.late => ChildStatus(
         'In school, came late',
-        'Marked late$at.',
+        cameIn == null ? 'Marked late$at.' : 'Came in at ${fmt.time(cameIn)}.',
         icon: Symbols.schedule_rounded,
         tone: Tone.warn,
       ),
@@ -140,16 +141,27 @@ class ChildStatus {
         icon: Symbols.check_circle_rounded,
         tone: Tone.good,
       ),
-      _ => _unmarked(context, child, transport),
+      _ => _unmarked(
+        context,
+        child,
+        transport,
+        // Someone new to the class is not on a register taken before that.
+        joinedAfter: attendance.register(child.classId, today) != null,
+      ),
     };
   }
 
-  /// No register yet, so say what the bus knows.
+  /// No mark yet, so say what the bus knows.
   static ChildStatus _unmarked(
     BuildContext context,
     Student child,
-    TransportStore transport,
-  ) {
+    TransportStore transport, {
+    required bool joinedAfter,
+  }) {
+    final why = joinedAfter
+        ? 'The register for ${child.classId} was taken before '
+              '${child.firstName} joined the class.'
+        : null;
     final route = transport.routeOfStudent(child.id);
     final trip = route == null
         ? null
@@ -158,15 +170,15 @@ class ChildStatus {
     if (arrived != null && trip!.boarded.contains(child.id)) {
       return ChildStatus(
         'Arrived by bus',
-        'Here since ${context.fmt.time(arrived)}. The register for '
-            '${child.classId} is not in yet.',
+        'Here since ${context.fmt.time(arrived)}. '
+            '${why ?? 'The register for ${child.classId} is not in yet.'}',
         icon: Symbols.directions_bus_rounded,
         tone: Tone.good,
       );
     }
     return ChildStatus(
-      'No register yet',
-      '${child.classId} has not been marked today.',
+      joinedAfter ? 'Not marked today' : 'No register yet',
+      why ?? '${child.classId} has not been marked today.',
       icon: Symbols.pending_rounded,
     );
   }

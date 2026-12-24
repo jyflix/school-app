@@ -35,6 +35,8 @@ final class LeaveRequest {
   /// Who will be away.
   final String personId;
   final String requestedBy;
+
+  /// Who it waits with or, once it is decided, who decided it.
   final String approverId;
   final LeaveKind kind;
   final DateTime from;
@@ -58,20 +60,30 @@ final class LeaveRequest {
       !dayOf(date).isBefore(dayOf(from)) && !dayOf(date).isAfter(dayOf(to));
 
   LeaveRequest decide(LeaveStatus status, String reply, DateTime at) =>
-      LeaveRequest(
-        id: id,
-        personId: personId,
-        requestedBy: requestedBy,
-        approverId: approverId,
-        kind: kind,
-        from: from,
-        to: to,
-        reason: reason,
-        requestedAt: requestedAt,
-        status: status,
-        reply: reply,
-        decidedAt: at,
-      );
+      _with(status: status, reply: reply, decidedAt: at);
+
+  /// The same request, waiting with someone else.
+  LeaveRequest sendTo(String approverId) => _with(approverId: approverId);
+
+  LeaveRequest _with({
+    String? approverId,
+    LeaveStatus? status,
+    String? reply,
+    DateTime? decidedAt,
+  }) => LeaveRequest(
+    id: id,
+    personId: personId,
+    requestedBy: requestedBy,
+    approverId: approverId ?? this.approverId,
+    kind: kind,
+    from: from,
+    to: to,
+    reason: reason,
+    requestedAt: requestedAt,
+    status: status ?? this.status,
+    reply: reply ?? this.reply,
+    decidedAt: decidedAt ?? this.decidedAt,
+  );
 
   Json toJson() => {
     'id': id,

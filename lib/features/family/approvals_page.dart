@@ -121,10 +121,10 @@ class _DecidedPage extends StatelessWidget {
     if (request == null || request.approverId != me.id) {
       return const GonePage(
         Feature.approvals,
-        title: 'That request is gone',
+        title: 'That request is not here any more',
         message:
-            'It may have been withdrawn. Anything still waiting is under '
-            'Approvals.',
+            'It was withdrawn, or someone else looks after it now. Anything '
+            'still waiting for you is under Approvals.',
       );
     }
     final asker = context.watch<DirectoryStore>().find(request.requestedBy);

@@ -16,12 +16,10 @@ class FrontDeskStore extends SchoolStore {
     required this.attendance,
     required List<Visitor> visitors,
     required List<GatePass> passes,
-    required List<LateArrival> lates,
     required List<HealthVisit> visits,
     required List<Ticket> tickets,
   }) : _visitors = [...visitors],
        _passes = [...passes],
-       _lates = [...lates],
        _visits = [...visits],
        _tickets = [...tickets];
 
@@ -32,7 +30,6 @@ class FrontDeskStore extends SchoolStore {
 
   List<Visitor> _visitors;
   List<GatePass> _passes;
-  List<LateArrival> _lates;
   List<HealthVisit> _visits;
   List<Ticket> _tickets;
 
@@ -193,46 +190,23 @@ class FrontDeskStore extends SchoolStore {
       body: 'Collected by ${p.pickupBy} (${p.relation}).',
       link: 'gatePass:$passId',
     );
+    inbox.notify(
+      [directory.homeroomTeacherOf(student.id).id],
+      kind: AlertKind.visitor,
+      title: '${student.firstName} has left school',
+      body: 'Collected by ${p.pickupBy} (${p.relation}).',
+      link: 'studentProfile:${student.id}',
+    );
   }
 
   // Late arrivals ------------------------------------------------------------
 
-  List<LateArrival> latesOn(DateTime date) =>
-      _lates.where((l) => sameDay(l.at, date)).toList()
-        ..sort((a, b) => b.at.compareTo(a.at));
+  // Kept with the registers, which start from them.
 
-  /// Logs a late student and corrects the class register if it is open.
-  void logLate(String studentId, String reason) {
-    commit(
-      () => _lates = [
-        LateArrival(
-          id: newId('late'),
-          studentId: studentId,
-          at: now,
-          reason: reason,
-        ),
-        ..._lates,
-      ],
-    );
-    final classId = directory.student(studentId).classId;
-    if (attendance.register(classId, clock.today) != null) {
-      attendance.setMark(
-        studentId,
-        clock.today,
-        AttendanceMark.late,
-        by: _desk,
-      );
-    } else {
-      final student = directory.student(studentId);
-      inbox.notify(
-        student.guardianIds,
-        kind: AlertKind.attendance,
-        title: '${student.firstName} arrived late',
-        body: reason,
-        link: 'attendance:$studentId',
-      );
-    }
-  }
+  List<LateArrival> latesOn(DateTime date) => attendance.latesOn(date);
+
+  void logLate(String studentId, String reason) =>
+      commit(() => attendance.logLate(studentId, reason));
 
   // Sick bay -----------------------------------------------------------------
 
@@ -372,7 +346,6 @@ class FrontDeskStore extends SchoolStore {
   Json toJson() => {
     'visitors': [for (final v in _visitors) v.toJson()],
     'passes': [for (final p in _passes) p.toJson()],
-    'lates': [for (final l in _lates) l.toJson()],
     'visits': [for (final v in _visits) v.toJson()],
     'tickets': [for (final t in _tickets) t.toJson()],
   };
@@ -381,7 +354,6 @@ class FrontDeskStore extends SchoolStore {
   void restore(Json json) => commit(() {
     _visitors = json.list('visitors', Visitor.fromJson);
     _passes = json.list('passes', GatePass.fromJson);
-    _lates = json.list('lates', LateArrival.fromJson);
     _visits = json.list('visits', HealthVisit.fromJson);
     _tickets = json.list('tickets', Ticket.fromJson);
   });

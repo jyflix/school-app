@@ -24,6 +24,10 @@ final class AttendanceSummary {
   double get rate => days == 0 ? 1 : (present + late) / days;
 }
 
+/// Registers, late arrivals and permission to be away.
+///
+/// A mark belongs to the student. Each is kept once, on the register it was
+/// made on, and follows them when they change class.
 class AttendanceStore extends SchoolStore {
   AttendanceStore(
     super.clock, {
@@ -32,7 +36,13 @@ class AttendanceStore extends SchoolStore {
     required this._termStart,
     required this._recordedFrom,
     List<Register> registers = const [],
-  }) : _registers = {for (final r in registers) _key(r.classId, r.date): r};
+    List<LateArrival> lates = const [],
+  }) : _lates = [...lates],
+       _firstLeads = {
+         for (final c in directory.classes) c.id: c.homeroomTeacherId,
+       } {
+    _registers = _byDay(registers);
+  }
 
   final DirectoryStore directory;
   final InboxStore inbox;
@@ -44,33 +54,66 @@ class AttendanceStore extends SchoolStore {
   /// this date on, only registers somebody took are shown.
   DateTime _recordedFrom;
 
-  Map<String, Register> _registers;
+  /// Who took the registers of the back story, whoever has the class now.
+  final Map<String, String> _firstLeads;
+
+  /// Day, then class id, to the register as it was saved. It may hold students
+  /// who have changed class since, so read it through [register] or [markFor].
+  Map<String, Map<String, Register>> _registers = const {};
+
+  /// What the front desk logged as students came in after the bell.
+  List<LateArrival> _lates;
 
   /// Student id to days they have permission to miss.
   Map<String, Set<String>> _excused = {};
 
   DateTime get termStart => _termStart;
 
-  static String _key(String classId, DateTime date) =>
-      '$classId|${dayKey(date)}';
+  static Map<String, Map<String, Register>> _byDay(List<Register> all) {
+    final days = <String, Map<String, Register>>{};
+    for (final r in all) {
+      (days[dayKey(r.date)] ??= {})[r.classId] = r;
+    }
+    return days;
+  }
 
-  /// The register for a class on a date, or null when it was never taken.
+  /// The register for a class on a date, or null when it was never taken. It
+  /// lists whoever is in the class now, each with their own mark. Someone who
+  /// joined after it was taken, and has no mark from another class, is not on
+  /// it.
   Register? register(String classId, DateTime date) {
-    if (!isSchoolDay(date)) return null;
-    final saved = _registers[_key(classId, date)];
-    if (saved != null) return saved;
-    if (date.isBefore(_termStart) || !date.isBefore(_recordedFrom)) return null;
+    final saved = _registers[dayKey(date)]?[classId];
+    if (saved == null && !_inBackStory(date)) return null;
     return Register(
       classId: classId,
       date: dayOf(date),
-      marks: {
+      marks: Map.unmodifiable({
         for (final s in directory.studentsIn(classId))
-          if (!_beforeJoining(s, date)) s.id: _backStory(s, date),
-      },
-      takenBy: directory.classById(classId).homeroomTeacherId,
-      takenAt: DateTime(date.year, date.month, date.day, 8, 14),
+          s.id: ?markFor(s.id, date),
+      }),
+      takenBy: saved?.takenBy ?? _firstLeads[classId]!,
+      takenAt:
+          saved?.takenAt ?? DateTime(date.year, date.month, date.day, 8, 14),
     );
   }
+
+  /// The register a student's mark was made on, which can be that of a class
+  /// they have since left. Null when they have no mark.
+  Register? registerWith(String studentId, DateTime date) =>
+      _savedWith(studentId, date) ??
+      (markFor(studentId, date) == null
+          ? null
+          : register(directory.student(studentId).classId, date));
+
+  Register? _savedWith(String studentId, DateTime date) =>
+      _registers[dayKey(date)]?.values
+          .where((r) => r.marks.containsKey(studentId))
+          .firstOrNull;
+
+  bool _inBackStory(DateTime date) =>
+      isSchoolDay(date) &&
+      !date.isBefore(_termStart) &&
+      date.isBefore(_recordedFrom);
 
   static bool _beforeJoining(Student s, DateTime date) =>
       s.joinedOn != null && date.isBefore(s.joinedOn!);
@@ -89,28 +132,51 @@ class AttendanceStore extends SchoolStore {
     return roll < absent + late ? AttendanceMark.late : AttendanceMark.present;
   }
 
-  /// A student's mark on a date, or null when there is no register yet.
+  /// A student's mark on a date, or null when nobody has marked them.
   AttendanceMark? markFor(String studentId, DateTime date) {
-    final student = directory.student(studentId);
-    if (!isSchoolDay(date)) return null;
-    final saved = _registers[_key(student.classId, date)];
+    final saved = _savedWith(studentId, date);
     if (saved != null) return saved.marks[studentId];
-    if (date.isBefore(_termStart) || !date.isBefore(_recordedFrom)) return null;
-    if (_beforeJoining(student, date)) return null;
-    return _backStory(student, date);
+    if (!_inBackStory(date)) return null;
+    final student = directory.student(studentId);
+    return _beforeJoining(student, date) ? null : _backStory(student, date);
   }
+
+  /// Their mark or, until they have one, what the front desk and approved leave
+  /// say. Null when nothing is known.
+  AttendanceMark? standing(String studentId, DateTime date) =>
+      markFor(studentId, date) ??
+      (arrivalOf(studentId, date) != null
+          ? AttendanceMark.late
+          : isExcused(studentId, date)
+          ? AttendanceMark.excused
+          : null);
 
   bool isExcused(String studentId, DateTime date) =>
       _excused[studentId]?.contains(dayKey(date)) ?? false;
 
-  /// A starting point for today's register: everyone present, except students
-  /// with approved leave.
+  /// Newest first.
+  List<LateArrival> latesOn(DateTime date) =>
+      _lates.where((l) => sameDay(l.at, date)).toList()
+        ..sort((a, b) => b.at.compareTo(a.at));
+
+  /// When the front desk saw a student come in late, or null when it did not.
+  LateArrival? arrivalOf(String studentId, DateTime date) =>
+      latesOn(date).where((l) => l.studentId == studentId).firstOrNull;
+
+  /// A starting point for a register: everyone present, except students the
+  /// front desk saw come in late, and those with approved leave who have not
+  /// turned up. A mark from the class they were in this morning is kept.
   Map<String, AttendanceMark> suggested(String classId, DateTime date) => {
     for (final s in directory.studentsIn(classId))
-      s.id: isExcused(s.id, date)
-          ? AttendanceMark.excused
-          : AttendanceMark.present,
+      s.id: standing(s.id, date) ?? AttendanceMark.present,
   };
+
+  /// The days between two dates, up to today, on which a student was in school
+  /// as far as the register or the front desk knows.
+  List<DateTime> daysInSchool(String studentId, DateTime from, DateTime to) => [
+    for (final d in schoolDays(from: from, to: to))
+      if (standing(studentId, d) case .present || .late) d,
+  ];
 
   AttendanceSummary summary(String studentId, {DateTime? from, DateTime? to}) =>
       _count([
@@ -173,62 +239,58 @@ class AttendanceStore extends SchoolStore {
   }
 
   /// Students whose families would hear about [marks] if they were saved now:
-  /// anyone newly late or absent and, on a register that was already taken,
-  /// anyone whose late or absent mark would change.
+  /// anyone whose late or absent mark is new, changed or taken away. A family
+  /// the front desk already told about a late arrival is not told again.
   List<Student> toTell(
     String classId,
     DateTime date,
     Map<String, AttendanceMark> marks,
   ) {
-    final before = register(classId, date)?.marks;
     bool worrying(AttendanceMark? mark) =>
         mark == AttendanceMark.late || mark == AttendanceMark.absent;
     return [
       for (final MapEntry(key: id, value: mark) in marks.entries)
-        if (before?[id] != mark && (worrying(mark) || worrying(before?[id])))
+        if (_lastHeard(id, date) case final heard
+            when heard != mark && (worrying(mark) || worrying(heard)))
           directory.student(id),
     ];
   }
 
+  /// What a family believes about a day: the register or, until it is taken,
+  /// what the front desk logged.
+  AttendanceMark? _lastHeard(String studentId, DateTime date) =>
+      markFor(studentId, date) ??
+      (arrivalOf(studentId, date) == null ? null : AttendanceMark.late);
+
   // Actions ------------------------------------------------------------------
 
+  /// Takes a register for the first time, and tells the families in [toTell].
   void take({
     required String classId,
     required DateTime date,
     required Map<String, AttendanceMark> marks,
     required String by,
   }) {
-    final before = _registers[_key(classId, date)];
-    final register = Register(
-      classId: classId,
-      date: dayOf(date),
-      marks: Map.unmodifiable(marks),
-      takenBy: by,
-      takenAt: now,
+    final told = toTell(classId, date, marks);
+    _save(
+      Register(
+        classId: classId,
+        date: dayOf(date),
+        marks: marks,
+        takenBy: by,
+        takenAt: now,
+      ),
     );
-    commit(() => _registers = {..._registers, _key(classId, date): register});
-    for (final entry in marks.entries) {
-      final changed = before?.marks[entry.key] != entry.value;
-      if (!changed) continue;
-      final student = directory.student(entry.key);
-      final (title, body) = switch (entry.value) {
-        AttendanceMark.absent => (
-          '${student.firstName} was marked absent',
-          'If this is a surprise, message the class teacher or call the office.',
-        ),
-        AttendanceMark.late => (
-          '${student.firstName} arrived late',
-          'The register shows a late arrival today.',
-        ),
-        _ => (null, null),
-      };
-      if (title == null) continue;
-      inbox.notify(
-        student.guardianIds,
-        kind: AlertKind.attendance,
-        title: title,
-        body: body!,
-        link: 'attendance:${student.id}',
+    for (final s in told) {
+      final mark = marks[s.id]!;
+      _tell(
+        s,
+        date,
+        mark,
+        mark == AttendanceMark.absent
+            ? 'If this is a surprise, message the class teacher or call the '
+                  'office.'
+            : '${directory.nameOf(by)} took the register.',
       );
     }
   }
@@ -244,35 +306,33 @@ class AttendanceStore extends SchoolStore {
     final before = register(classId, date);
     if (before == null) return;
     final told = toTell(classId, date, marks);
-    commit(
-      () => _registers = {
-        ..._registers,
-        _key(classId, date): Register(
-          classId: classId,
-          date: before.date,
-          marks: Map.unmodifiable(marks),
-          takenBy: before.takenBy,
-          takenAt: before.takenAt,
-        ),
-      },
-    );
+    _save(before.withMarks(marks));
+    for (final s in told) {
+      _tell(
+        s,
+        date,
+        marks[s.id]!,
+        '${directory.nameOf(by)} corrected the register.',
+      );
+    }
+  }
+
+  void _tell(Student s, DateTime date, AttendanceMark mark, String body) {
     final when = sameDay(date, now)
         ? 'today'
         : 'on ${_weekdays[date.weekday - 1]}';
-    for (final s in told) {
-      inbox.notify(
-        s.guardianIds,
-        kind: AlertKind.attendance,
-        title: switch (marks[s.id]!) {
-          AttendanceMark.present => '${s.firstName} was in school $when',
-          AttendanceMark.late => '${s.firstName} arrived late $when',
-          AttendanceMark.absent => '${s.firstName} was marked absent $when',
-          AttendanceMark.excused => '${s.firstName} was excused $when',
-        },
-        body: '${directory.nameOf(by)} corrected the register.',
-        link: 'attendance:${s.id}',
-      );
-    }
+    inbox.notify(
+      s.guardianIds,
+      kind: AlertKind.attendance,
+      title: switch (mark) {
+        AttendanceMark.present => '${s.firstName} was in school $when',
+        AttendanceMark.late => '${s.firstName} arrived late $when',
+        AttendanceMark.absent => '${s.firstName} was marked absent $when',
+        AttendanceMark.excused => '${s.firstName} was excused $when',
+      },
+      body: body,
+      link: 'attendance:${s.id}',
+    );
   }
 
   static const _weekdays = [
@@ -283,46 +343,82 @@ class AttendanceStore extends SchoolStore {
     'Friday',
   ];
 
-  /// Changes one mark on a register that has already been taken.
-  void setMark(
-    String studentId,
-    DateTime date,
-    AttendanceMark mark, {
-    required String by,
-  }) {
-    final classId = directory.student(studentId).classId;
-    final current = register(classId, date);
-    take(
-      classId: classId,
-      date: date,
-      marks: {...?current?.marks, studentId: mark},
-      by: by,
+  /// Keeps a register. Marks of students who have left the class since it was
+  /// taken stay on it, and nobody ends up with two marks for one day.
+  void _save(Register register) => commit(() {
+    final day = _registers[dayKey(register.date)] ?? const {};
+    _registers = {
+      ..._registers,
+      dayKey(register.date): {
+        for (final r in day.values)
+          if (r.classId != register.classId)
+            r.classId: r.withMarks({
+              for (final MapEntry(:key, :value) in r.marks.entries)
+                if (!register.marks.containsKey(key)) key: value,
+            }),
+        register.classId: register.withMarks({
+          ...?day[register.classId]?.marks,
+          ...register.marks,
+        }),
+      },
+    };
+  });
+
+  /// Changes one student's mark on a day whose register was taken. Tells
+  /// nobody.
+  void _setMark(String studentId, DateTime date, AttendanceMark mark) {
+    final student = directory.student(studentId);
+    if (_beforeJoining(student, date)) return;
+    final on = registerWith(studentId, date) ?? register(student.classId, date);
+    if (on != null) _save(on.withMarks({...on.marks, studentId: mark}));
+  }
+
+  /// Logs a student who came in after the bell and tells their family. A
+  /// register that has been taken now says late; one that has not will start
+  /// from there.
+  void logLate(String studentId, String reason) {
+    if (arrivalOf(studentId, now) != null) return;
+    commit(
+      () => _lates = [
+        LateArrival(
+          id: newId('late'),
+          studentId: studentId,
+          at: now,
+          reason: reason,
+        ),
+        ..._lates,
+      ],
+    );
+    _setMark(studentId, now, AttendanceMark.late);
+    final student = directory.student(studentId);
+    inbox.notify(
+      student.guardianIds,
+      kind: AlertKind.attendance,
+      title: '${student.firstName} arrived late',
+      body: reason,
+      link: 'attendance:$studentId',
     );
   }
 
-  /// Records permission to be away. Registers already taken are corrected too.
+  /// Records permission to be away. Days that already have a mark are
+  /// corrected, whatever it was, except one on which the front desk saw the
+  /// student come in: they were in school for part of it, and it stays late.
   void excuse(String studentId, DateTime from, DateTime to) {
-    final classId = directory.student(studentId).classId;
-    commit(() {
-      final days = {...?_excused[studentId]};
-      for (var d = dayOf(from); !d.isAfter(dayOf(to)); d = addDays(d, 1)) {
-        days.add(dayKey(d));
-        final saved = _registers[_key(classId, d)];
-        if (saved != null && saved.marks[studentId] == AttendanceMark.absent) {
-          _registers = {
-            ..._registers,
-            _key(classId, d): Register(
-              classId: classId,
-              date: saved.date,
-              marks: {...saved.marks, studentId: AttendanceMark.excused},
-              takenBy: saved.takenBy,
-              takenAt: saved.takenAt,
-            ),
-          };
-        }
+    commit(
+      () => _excused = {
+        ..._excused,
+        studentId: {
+          ...?_excused[studentId],
+          for (var d = dayOf(from); !d.isAfter(dayOf(to)); d = addDays(d, 1))
+            dayKey(d),
+        },
+      },
+    );
+    for (final d in schoolDays(from: from, to: to)) {
+      if (arrivalOf(studentId, d) == null) {
+        _setMark(studentId, d, AttendanceMark.excused);
       }
-      _excused = {..._excused, studentId: days};
-    });
+    }
   }
 
   @override
@@ -332,7 +428,11 @@ class AttendanceStore extends SchoolStore {
   Json toJson() => {
     'termStart': _termStart.toIso8601String(),
     'recordedFrom': _recordedFrom.toIso8601String(),
-    'registers': [for (final r in _registers.values) r.toJson()],
+    'registers': [
+      for (final day in _registers.values)
+        for (final r in day.values) r.toJson(),
+    ],
+    'lates': [for (final l in _lates) l.toJson()],
     'excused': {for (final e in _excused.entries) e.key: e.value.toList()},
   };
 
@@ -340,10 +440,8 @@ class AttendanceStore extends SchoolStore {
   void restore(Json json) => commit(() {
     _termStart = json.date('termStart');
     _recordedFrom = json.date('recordedFrom');
-    _registers = {
-      for (final r in json.list('registers', Register.fromJson))
-        _key(r.classId, r.date): r,
-    };
+    _registers = _byDay(json.list('registers', Register.fromJson));
+    _lates = json.list('lates', LateArrival.fromJson);
     _excused = {
       for (final e in json.object('excused').entries)
         e.key: (e.value! as List<Object?>).cast<String>().toSet(),

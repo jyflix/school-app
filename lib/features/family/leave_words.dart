@@ -43,8 +43,8 @@ class LeaveTag extends StatelessWidget implements Roomy {
 /// One thing a request would affect.
 typedef LeaveEffect = ({IconData icon, String text, Tone tone});
 
-/// What saying yes would mean: lessons to cover for a teacher; days already
-/// missed and exams in the way for a student.
+/// What saying yes would mean: lessons to cover for a teacher; marks it would
+/// change, days already missed and exams in the way for a student.
 List<LeaveEffect> leaveEffects(
   BuildContext context, {
   required Person person,
@@ -56,7 +56,13 @@ List<LeaveEffect> leaveEffects(
       !dayOf(d).isBefore(dayOf(from)) && !dayOf(d).isAfter(dayOf(to));
 
   if (person is Student) {
-    final summary = context.watch<AttendanceStore>().summary(person.id);
+    final attendance = context.watch<AttendanceStore>();
+    final summary = attendance.summary(person.id);
+    final here = attendance.daysInSchool(person.id, from, to);
+    final cameLate = here
+        .where((d) => attendance.arrivalOf(person.id, d) != null)
+        .toList();
+    final changes = here.length - cameLate.length;
     final missed = summary.absent + summary.excused;
     final exams = context
         .watch<ExamStore>()
@@ -64,6 +70,25 @@ List<LeaveEffect> leaveEffects(
         .where((e) => within(e.startsAt))
         .toList();
     return [
+      if (changes > 0)
+        (
+          icon: Symbols.how_to_reg_rounded,
+          text: here.length == 1
+              ? 'In school ${fmt.dayInline(here.single)}. Saying yes changes '
+                    'the register to excused.'
+              : 'The register says ${person.firstName} was in school on '
+                    '${Fmt.count(changes, 'day')}. Saying yes changes '
+                    '${changes == 1 ? 'it' : 'them'} to excused.',
+          tone: Tone.warn,
+        ),
+      for (final d in cameLate.take(1))
+        (
+          icon: Symbols.alarm_rounded,
+          text:
+              'Came in late ${fmt.dayInline(d)}, so that day stays late on the '
+              'register.',
+          tone: Tone.warn,
+        ),
       (
         icon: Symbols.event_available_rounded,
         text: missed == 0
