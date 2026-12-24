@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../map/bus_map.dart';
-import '../shared/large_text.dart';
+import '../shared/full_tag.dart';
 import '../shared/words.dart';
 import 'late_sheet.dart';
 import 'rider_tiles.dart';

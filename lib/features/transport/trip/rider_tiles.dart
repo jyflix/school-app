@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../app/people.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
-import '../shared/large_text.dart';
+import '../shared/full_tag.dart';
 import '../shared/words.dart';
 import 'stop_work.dart';
 

@@ -9,7 +9,7 @@ import '../../../data/data.dart';
 import '../check/past_checks.dart' show checkWords;
 import '../map/bus_map.dart';
 import '../map/bus_tracker.dart';
-import '../shared/large_text.dart';
+import '../shared/full_tag.dart';
 import '../shared/route_colors.dart';
 import '../shared/words.dart';
 import '../trip/stop_work.dart';

@@ -2,12 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 
-extension LargeText on BuildContext {
-  /// The phone is set to text so large that what usually stands side by side has
-  /// to go one below the other.
-  bool get largeText => MediaQuery.textScalerOf(this).scale(1) >= 1.3;
-}
-
 /// A [Tag] that is never cut short: with large text it becomes a line with an
 /// icon, which can wrap.
 class FullTag extends StatelessWidget {

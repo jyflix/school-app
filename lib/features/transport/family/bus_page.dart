@@ -6,7 +6,6 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../map/bus_tracker.dart';
 import '../shared/contact_row.dart';
-import '../shared/large_text.dart';
 import '../shared/plate.dart';
 import '../shared/route_map.dart';
 import '../shared/stop_line.dart';

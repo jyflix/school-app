@@ -7,7 +7,7 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../map/buses_painter.dart' show paintSchool;
 import '../map/map_ink.dart';
-import '../shared/large_text.dart';
+import '../shared/full_tag.dart';
 import '../shared/words.dart';
 import '../trip/rider_tiles.dart' show AllergyTag;
 import 'rider_sheet.dart';
