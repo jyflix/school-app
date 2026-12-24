@@ -53,11 +53,16 @@ class BigAnswer extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (ride.live)
-                    const Padding(
-                      padding: EdgeInsetsDirectional.only(end: 8),
-                      child: LiveDot(size: 10),
+                    Padding(
+                      // Beside the first line, however many there are.
+                      padding: EdgeInsetsDirectional.only(
+                        end: 8,
+                        top: MediaQuery.textScalerOf(context).scale(12) - 5,
+                      ),
+                      child: const LiveDot(size: 10),
                     ),
                   Expanded(
                     child: Swap(

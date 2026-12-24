@@ -53,9 +53,13 @@ class BigAction extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 2,
+                  maxLines: 3,
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
+                  // It is large to begin with. Growing further would only push the
+                  // end of a stop's name off the button.
+                  textScaler: MediaQuery.textScalerOf(context)
+                      .clamp(maxScaleFactor: 1.25),
                   style: context.type.title.copyWith(
                     color: onTap == null ? p.inkFaint : ink,
                     height: 1.15,

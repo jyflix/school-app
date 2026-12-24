@@ -47,6 +47,7 @@ class BusMap extends StatefulWidget {
     this.homes = const {},
     this.handle,
     this.insets = EdgeInsets.zero,
+    this.corner = Size.zero,
     this.radius = Corners.panel,
     this.caption = true,
     required this.label,
@@ -61,6 +62,9 @@ class BusMap extends StatefulWidget {
 
   /// Parts of the map covered by something else, such as the status bar.
   final EdgeInsets insets;
+
+  /// The top right corner, when a button sits there. Names keep out of it.
+  final Size corner;
   final double radius;
 
   /// Says that the position is simulated. Turn it off to place [Simulated]
@@ -213,7 +217,7 @@ class _BusMapState extends State<BusMap> with TickerProviderStateMixin {
       context.colors,
       scaler,
       widget.follow,
-      if (!widget.follow) widget.insets,
+      if (!widget.follow) ...[widget.insets, widget.corner],
       for (final b in widget.buses) ...[b.trip.routeId, b.trip.run],
       for (final h in widget.homes.entries) ...[h.key, h.value.id],
     ]);
@@ -227,6 +231,7 @@ class _BusMapState extends State<BusMap> with TickerProviderStateMixin {
         trips: [for (final b in widget.buses) b.trip],
         follow: widget.follow,
         homes: widget.homes,
+        corner: widget.corner,
         scaler: scaler,
       );
     }

@@ -71,6 +71,15 @@ void main() {
         final on = box.shift(-corner);
         expect(on.left >= 0 && on.top >= 0, isTrue);
         expect(on.right <= size.width && on.bottom <= size.height, isTrue);
+        // The button at the top right hides none of them.
+        expect(on.overlaps(_button(size)), isFalse);
+      }
+      if (follow) return;
+      // Nor does the line about the position cover a stop or the school.
+      for (final m in map.markers) {
+        final at = m - corner;
+        final covered = at.dx < 128 && at.dy > size.height - 28;
+        expect(covered, isFalse, reason: '$at in $size');
       }
     }
 
@@ -100,6 +109,7 @@ void main() {
           trips: trips,
           follow: follow,
           homes: homes,
+          corner: _button(size).size,
           scaler: TextScaler.linear(text),
         );
 
@@ -133,3 +143,6 @@ void main() {
     }
   });
 }
+
+/// Where a page puts the button that follows the bus.
+Rect _button(Size map) => Rect.fromLTWH(map.width - 62, 0, 62, 62);

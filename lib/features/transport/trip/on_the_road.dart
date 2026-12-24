@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../map/bus_map.dart';
+import '../shared/large_text.dart';
 import '../shared/words.dart';
 import 'late_sheet.dart';
 import 'rider_tiles.dart';
@@ -110,10 +111,13 @@ class OnTheRoad extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 10,
           children: [
-            Expanded(child: _Due(trip, work.stop)),
-            const SizedBox(width: 10),
+            _Due(trip, work.stop),
             AppButton(
               trip.delayMinutes > 0 ? 'Change' : 'Running late',
               icon: Symbols.schedule_rounded,
@@ -176,7 +180,11 @@ class _Due extends StatelessWidget {
         if (late != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Tag(late, icon: Symbols.schedule_rounded, tone: Tone.warn),
+            child: FullTag(
+              late,
+              icon: Symbols.schedule_rounded,
+              tone: Tone.warn,
+            ),
           ),
       ],
     );
@@ -237,17 +245,26 @@ class _Tally extends StatelessWidget {
         : (all ? 'Everyone is off' : '$done of ${expected.length} got off');
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 10,
+        runSpacing: 8,
         children: [
-          if (all) ...[
-            DrawnTick(color: p.goodText, size: 24),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Swap(
-              value: words,
-              child: Text(words, style: context.type.heading),
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (all) ...[
+                DrawnTick(color: p.goodText, size: 24),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Swap(
+                  value: words,
+                  child: Text(words, style: context.type.heading),
+                ),
+              ),
+            ],
           ),
           if (work.riders.length > 8 && !all)
             AppButton(

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../app/people.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../shared/large_text.dart';
 import '../shared/words.dart';
 import 'stop_work.dart';
 
@@ -142,6 +143,8 @@ class _RiderRow extends StatelessWidget {
     final done = work.done(rider);
     final away = work.boarding ? whyAway(context, work.trip, rider) : null;
     final name = rider.firstName;
+    final canStay = work.boarding && !done;
+    final large = context.largeText;
     final state =
         away ??
         (!done
@@ -204,6 +207,11 @@ class _RiderRow extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 5),
                             child: AllergyTag(rider),
                           ),
+                        if (canStay && large)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: _AwayButton(work: work, rider: rider),
+                          ),
                       ],
                     ),
                   ),
@@ -214,7 +222,7 @@ class _RiderRow extends StatelessWidget {
             ),
           ),
         ),
-        if (work.boarding && !done) ...[
+        if (canStay && !large) ...[
           const SizedBox(width: 6),
           _AwayButton(work: work, rider: rider),
         ],
@@ -357,7 +365,7 @@ class AllergyTag extends StatelessWidget {
   final Student rider;
 
   @override
-  Widget build(BuildContext context) => Tag(
+  Widget build(BuildContext context) => FullTag(
     'Allergy: ${Fmt.list([for (final a in rider.allergies) a.toLowerCase()])}',
     icon: Symbols.medical_information_rounded,
     tone: Tone.warn,

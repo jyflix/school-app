@@ -200,7 +200,7 @@ class Simulated extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: MapInk.of(context.colors).land.withValues(alpha: .86),
+      color: MapInk.of(context.colors).land,
       borderRadius: BorderRadius.circular(9),
     ),
     child: Padding(

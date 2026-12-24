@@ -27,7 +27,8 @@ class MapLayout {
   });
 
   /// Lays out [trips] in a map of [size]. [follow] is a map that moves with the
-  /// bus, which shows less of the town, larger. [homes] are the stops to flag.
+  /// bus, which shows less of the town, larger. [homes] are the stops to flag, and
+  /// [corner] is what a button covers at the top right.
   factory MapLayout.of(
     BuildContext context, {
     required Size size,
@@ -35,6 +36,7 @@ class MapLayout {
     required List<Trip> trips,
     required bool follow,
     required Map<String, Person> homes,
+    required Size corner,
     required TextScaler scaler,
   }) {
     final transport = context.read<TransportStore>();
@@ -78,10 +80,10 @@ class MapLayout {
       }
     }
 
-    final caption = Simulated.measure(context, scaler);
+    final words = Simulated.measure(context, scaler);
 
     /// Tries one zoom with the route moved [shift] pixels from the middle.
-    ({Placement? names, MapLayout Function() build}) attempt(
+    ({double cost, MapLayout Function() build}) attempt(
       double scale,
       Offset shift, {
       bool brief = false,
@@ -91,6 +93,14 @@ class MapLayout {
       // A map that moves has no edges to keep names inside.
       final view = follow ? null : (zoom.place(focus) - open.center) & size;
       final markers = [for (final s in spots) zoom.place(s.at)];
+      final caption = view == null
+          ? null
+          : Rect.fromLTWH(
+              view.left + 10,
+              view.bottom - insets.bottom - 8 - words.height,
+              words.width,
+              words.height,
+            ).inflate(3);
       final placed = placeLabels(
         [
           for (final (i, s) in spots.indexed)
@@ -122,18 +132,24 @@ class MapLayout {
         ],
         roadside: math.max(zoom.kerb, zoom.bus * .46) / 2 + 3.5,
         avoid: [
-          if (view != null)
-            Rect.fromLTWH(
-              view.left + 10,
-              view.bottom - insets.bottom - 8 - caption.height,
-              caption.width,
-              caption.height,
-            ).inflate(3),
+          if (view != null) ...[
+            Rect.fromLTRB(
+              view.right - corner.width,
+              view.top,
+              view.right,
+              view.top + corner.height,
+            ),
+          ],
+          ?caption,
         ],
         within: view == null ? null : insets.deflateRect(view).deflate(8),
       );
+      // A stop under the caption, or the school, is worse than any odd label.
+      final hidden = caption == null
+          ? 0
+          : markers.where((m) => distanceTo(caption, m) < zoom.stop).length;
       return (
-        names: placed,
+        cost: placed == null ? double.infinity : placed.cost + hidden * 150,
         build: () => MapLayout._(
           town: town,
           zoom: zoom,
@@ -152,7 +168,7 @@ class MapLayout {
     if (follow) {
       final scale = (size.width / 640).clamp(.56, .92);
       final full = attempt(scale, Offset.zero);
-      if (full.names != null) return full.build();
+      if (full.cost.isFinite) return full.build();
       return attempt(scale, Offset.zero, brief: true).build();
     }
 
@@ -172,14 +188,14 @@ class MapLayout {
           math.max(0, open.height - bounds.height * scale - 48) / 2,
         );
         var best = attempt(scale, Offset.zero, brief: brief);
-        var cost = best.names?.cost ?? double.infinity;
+        var cost = best.cost;
         if (cost < 14 * names.length) return best.build();
         for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
           for (final share in const [.5, 1.0]) {
             final shift = Offset(spare.width * dx, spare.height * dy) * share;
             if (shift.distance < 4) continue;
             final other = attempt(scale, shift, brief: brief);
-            final its = (other.names?.cost ?? double.infinity) + share * 12;
+            final its = other.cost + share * 12;
             if (its >= cost) continue;
             best = other;
             cost = its;
