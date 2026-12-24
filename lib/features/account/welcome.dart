@@ -157,24 +157,21 @@ class _WelcomePageState extends State<WelcomePage>
             Widget scene({required bool back}) => Positioned.fill(
               child: IgnorePointer(
                 child: RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: _drift,
-                    builder: (context, _) => CustomPaint(
-                      foregroundPainter: back
-                          ? _StopsPainter(arc, page, sky.ink, ready)
-                          : null,
-                      painter: SkyPainter(
-                        t: t,
-                        arc: arc,
-                        hill: hill,
-                        hillShade: shade,
-                        dark: brightness == Brightness.dark,
-                        breath: (_drift.value * 15) % 1,
-                        drift: (_drift.value + .52) % 1,
-                        sunRadius: _dragging ? 35 : 31,
-                        showSky: back,
-                        showHills: !back,
-                      ),
+                  child: CustomPaint(
+                    foregroundPainter: back
+                        ? _StopsPainter(arc, page, sky.ink, ready)
+                        : null,
+                    painter: SkyPainter(
+                      t: t,
+                      arc: arc,
+                      hill: hill,
+                      hillShade: shade,
+                      dark: brightness == Brightness.dark,
+                      drift: .52,
+                      air: back ? _drift : null,
+                      sunRadius: _dragging ? 35 : 31,
+                      showSky: back,
+                      showHills: !back,
                     ),
                   ),
                 ),

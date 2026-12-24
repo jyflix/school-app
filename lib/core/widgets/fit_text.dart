@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'roomy.dart';
+
 /// One line of text that gets a little smaller to fit, and is only cut short
 /// when that is not enough.
 class FitText extends StatelessWidget {
@@ -45,4 +47,51 @@ class FitText extends StatelessWidget {
       );
     },
   );
+}
+
+/// Text that wraps as usual. With large text it gets a little smaller when its
+/// longest word would otherwise be broken in two.
+class WholeWords extends StatelessWidget {
+  const WholeWords(
+    this.text, {
+    super.key,
+    this.style,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+  });
+
+  final String text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  @override
+  Widget build(BuildContext context) {
+    Text words(TextStyle? style) => Text(
+      text,
+      style: style,
+      textAlign: textAlign,
+      maxLines: maxLines,
+      overflow: overflow,
+    );
+    if (!context.largeText) return words(style);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final full = DefaultTextStyle.of(context).style.merge(style);
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: full),
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: Directionality.of(context),
+        )..layout();
+        final longest = painter.minIntrinsicWidth + 1;
+        painter.dispose();
+        if (longest <= box.maxWidth) return words(full);
+        return words(
+          full.copyWith(fontSize: full.fontSize! * box.maxWidth / longest),
+        );
+      },
+    );
+  }
 }

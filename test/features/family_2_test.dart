@@ -134,11 +134,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('refuses a time that has gone, or outside school hours', (
-      tester,
-    ) async {
+    testWidgets('refuses a time that has gone', (tester) async {
       useScreen(tester, const Size(390, 1300));
-      final school = demoSchool();
+      final (school, wait) = tickingSchool();
       await pumpPage(
         tester,
         school,
@@ -149,45 +147,29 @@ void main() {
       await _tap(tester, find.text('Make a gate pass'), wait: 1500);
       await _tap(tester, find.text('Doctor'));
 
-      Future<void> type(String hour, String minute, String half) async {
-        await _tap(tester, find.textContaining(RegExp(r'^\d+:\d\d [ap]m$')));
-        await _tap(tester, find.byIcon(Icons.keyboard_outlined));
-        final fields = find.descendant(
-          of: find.byType(Dialog),
-          matching: find.byType(TextField),
-        );
-        await tester.enterText(fields.at(0), hour);
-        await tester.enterText(fields.at(1), minute);
-        await _tap(tester, find.text(half));
-        await _tap(tester, find.text('OK'));
+      // It is 10:24, so the next five minutes are the earliest on offer.
+      final earlier = roundButton('Five minutes earlier');
+      while (tester.widget<RoundButton>(earlier).onTap != null) {
+        await tester.tap(earlier);
+        await tester.pump(const Duration(milliseconds: 100));
       }
+      expect(find.text('10:25 am'), findsOneWidget);
 
-      await type('9', '30', 'AM');
+      // The page stays open until that time has gone too.
+      wait(const Duration(minutes: 3));
+      await _tap(tester, find.text('Make a pass for Maya'));
       expect(
-        find.text('That time has passed. It is 10:24 am now.'),
+        find.text('That time has passed. It is 10:27 am now.'),
         findsOneWidget,
       );
-      await _tap(tester, find.text('Make a pass for Maya'));
       expect(school.frontDesk.passes(createdBy: Cast.anita), isEmpty);
       await shot(tester, 'pass-too-early');
 
-      await type('5', '15', 'PM');
-      expect(
-        find.text(
-          'School runs from 8:00 am to 2:40 pm. Pick a time in between.',
-        ),
-        findsOneWidget,
-      );
-      await _tap(tester, find.text('Make a pass for Maya'));
-      expect(school.frontDesk.passes(createdBy: Cast.anita), isEmpty);
-
-      // One step back brings it inside the day again.
-      await _tap(tester, roundButton('Five minutes earlier'));
-      expect(find.text('2:40 pm'), findsOneWidget);
+      await _tap(tester, roundButton('Five minutes later'));
       await _tap(tester, find.text('Make a pass for Maya'), wait: 1800);
       expect(
         school.frontDesk.passes(createdBy: Cast.anita).single.pickupAt,
-        DateTime(2026, 3, 17, 14, 40),
+        DateTime(2026, 3, 17, 10, 30),
       );
     });
 

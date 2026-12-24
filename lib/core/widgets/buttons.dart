@@ -108,7 +108,7 @@ class _AppButtonState extends State<AppButton>
         ? background
         : p.surface;
     final ink = enabled ? foreground : p.inkFaint;
-    final height = widget.small ? 42.0 : 54.0;
+    final height = widget.small ? 44.0 : 54.0;
     final style = context.type.label.copyWith(
       color: ink,
       fontSize: widget.small ? 15 : 16.5,

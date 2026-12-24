@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -84,24 +86,29 @@ class Section extends StatelessWidget {
         ? null
         : Pressable(
             onTap: onAction,
-            child: Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                cramped ? 0 : 12,
-                8,
-                0,
-                8,
-              ),
-              child: Text(
-                action!,
-                style: context.type.label.copyWith(
-                  color: context.colors.accent,
-                  fontSize: 15,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              padding: EdgeInsetsDirectional.only(start: cramped ? 0 : 12),
+              child: Align(
+                alignment: cramped
+                    ? AlignmentDirectional.centerStart
+                    : AlignmentDirectional.centerEnd,
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(
+                  action!,
+                  style: context.type.label.copyWith(
+                    color: context.colors.accent,
+                    fontSize: 15,
+                  ),
                 ),
               ),
             ),
           );
+    // A link is taller than the title, so it borrows from the space around.
+    final spare = link == null ? 0.0 : 4.0;
     return Padding(
-      padding: EdgeInsets.only(top: top),
+      padding: EdgeInsets.only(top: math.max(0, top - spare)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -122,7 +129,7 @@ class Section extends StatelessWidget {
                     ],
                   ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8 - spare),
           child,
         ],
       ),

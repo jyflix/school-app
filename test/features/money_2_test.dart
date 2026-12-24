@@ -402,10 +402,7 @@ void main() {
       await press('7B');
       expect(find.text('Choose when it is due'), findsOne);
       await press('Pick a day');
-      await tester.tap(find.text('27'));
-      await tester.pump();
-      await tester.tap(find.text('OK'));
-      await settle(tester, 600);
+      await chooseDay(tester, DateTime(2026, 3, 27));
 
       final students = [
         ...s.directory.studentsIn('7A'),

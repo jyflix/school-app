@@ -49,6 +49,7 @@ void main() {
         }
         check('ink on wash', p.ink, p.wash);
         check('inkSoft on wash', p.inkSoft, p.wash);
+        if (!p.isDark) check('accent on wash', p.accent, p.wash);
         expect(problems, isEmpty);
       });
     }

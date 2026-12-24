@@ -228,9 +228,7 @@ void main() {
       // The Monday the final exams start on is taken for 8B.
       await press(tester, find.text('8B'));
       await press(tester, find.text('Pick a day'));
-      await tester.tap(find.text('30'));
-      await tester.tap(find.text('OK'));
-      await settle(tester, 900);
+      await chooseDay(tester, DateTime(2026, 3, 30));
       expect(
         find.text(
           '8B already has Maths on Monday 30 March. Start after '
@@ -244,11 +242,7 @@ void main() {
 
       // A free day, for two classes and two subjects fewer.
       await press(tester, find.text('Mon 30 Mar'));
-      await tester.tap(find.byIcon(Icons.chevron_right));
-      await settle(tester, 500);
-      await tester.tap(find.text('8'));
-      await tester.tap(find.text('OK'));
-      await settle(tester, 900);
+      await chooseDay(tester, DateTime(2026, 4, 8));
       await press(tester, find.text('5A'));
       await press(tester, find.text('Spanish'));
       await press(tester, find.text('Computing'));
@@ -294,31 +288,17 @@ void main() {
       expect(find.text('3 h'), findsOneWidget);
       expect(find.textContaining('school ends at'), findsNothing);
 
-      Future<void> startAt(String hour) async {
+      Future<void> startAt(int hour) async {
         await press(tester, find.textContaining(RegExp(r'^\d+:00 [ap]m$')));
-        await tester.tap(find.byIcon(Icons.keyboard_outlined));
-        await settle(tester, 300);
-        await tester.enterText(
-          find
-              .descendant(
-                of: find.byType(TimePickerDialog),
-                matching: find.byType(TextField),
-              )
-              .first,
-          hour,
-        );
-        await tester.tap(find.text('PM'));
-        await settle(tester, 300);
-        await tester.tap(find.text('OK'));
-        await settle(tester, 900);
+        await chooseTime(tester, hour * 60);
       }
 
-      await startAt('1');
+      await startAt(13);
       expect(
         find.text('That would finish at 4:00 pm, and school ends at 2:40 pm.'),
         findsOneWidget,
       );
-      await startAt('5');
+      await startAt(17);
       expect(
         find.text('Start earlier, because school ends at 2:40 pm.'),
         findsOneWidget,

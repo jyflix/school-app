@@ -101,11 +101,23 @@ class TodayFrame extends StatelessWidget {
 }
 
 /// What the bell schedule says for a minute outside a lesson: before school, a
-/// break, or after the last bell.
+/// break, after the last bell, or a day without school.
 ///
 /// Every role's Today page falls back on this.
 DayMoment bellMoment(BuildContext context, int minute, {String? after}) {
   final fmt = context.fmt;
+  final next = nextSchoolDay(fmt.now);
+  final again = daysBetween(fmt.now, next) == 1
+      ? 'tomorrow'
+      : 'on ${fmt.dayInline(next)}';
+  if (!isSchoolDay(fmt.now)) {
+    return DayMoment(
+      eyebrow: fmt.weekday(fmt.now),
+      title: 'No school today',
+      detail: 'Back $again',
+      live: false,
+    );
+  }
   if (minute < TimetableStore.dayStart) {
     return DayMoment(
       eyebrow: 'Before school',
@@ -119,7 +131,7 @@ DayMoment bellMoment(BuildContext context, int minute, {String? after}) {
     return DayMoment(
       eyebrow: 'After school',
       title: 'School is out',
-      detail: after ?? 'See you tomorrow',
+      detail: after ?? 'See you $again',
       live: false,
     );
   }

@@ -135,6 +135,14 @@ class _LessonRow extends StatelessWidget {
         ? const Tag('Cover', tone: Tone.warn, icon: Symbols.swap_horiz_rounded)
         : null;
     final below = context.largeText;
+    final time = Text(
+      context.fmt.bell(lesson.period.start),
+      style: type.number.copyWith(
+        fontSize: 14.5,
+        fontWeight: FontWeight.w600,
+        color: quiet ? p.inkFaint : p.inkSoft,
+      ),
+    );
     final row = AnimatedContainer(
       duration: context.motion(Motion.base),
       curve: Motion.enter,
@@ -146,17 +154,11 @@ class _LessonRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: MediaQuery.textScalerOf(context).scale(50),
-            child: Text(
-              context.fmt.bell(lesson.period.start),
-              style: type.number.copyWith(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
-                color: quiet ? p.inkFaint : p.inkSoft,
-              ),
+          if (!context.cramped)
+            SizedBox(
+              width: MediaQuery.textScalerOf(context).scale(50),
+              child: time,
             ),
-          ),
           AnimatedOpacity(
             duration: context.motion(Motion.base),
             opacity: quiet ? .45 : 1,
@@ -167,6 +169,7 @@ class _LessonRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (context.cramped) time,
                 Text(
                   subject.name,
                   style: type.row.copyWith(color: quiet ? p.inkSoft : p.ink),

@@ -80,6 +80,7 @@ class SkyPainter extends CustomPainter {
     this.hillTop,
     this.breath = 0,
     this.drift = .3,
+    this.air,
     this.sunRadius = 25,
     this.dial = const [],
     this.dialOpacity = 1,
@@ -87,7 +88,7 @@ class SkyPainter extends CustomPainter {
     this.showClouds = true,
     this.showSky = true,
     this.showHills = true,
-  });
+  }) : super(repaint: air);
 
   final double t;
   final SunArc arc;
@@ -98,9 +99,15 @@ class SkyPainter extends CustomPainter {
   /// Top of the front hill at its centre. Defaults to just under the horizon.
   final double? hillTop;
 
-  /// Two slow loops, 0 to 1, that keep the rings and clouds moving.
+  /// Where the rings and the clouds are in two slow loops, 0 to 1.
   final double breath;
   final double drift;
+
+  /// Carries both on from there. It repaints the scene and nothing else.
+  final Animation<double>? air;
+
+  double get _breath => (breath + (air?.value ?? 0) * 15) % 1;
+  double get _drift => (drift + (air?.value ?? 0)) % 1;
 
   final double sunRadius;
   final List<DialSpan> dial;
@@ -148,7 +155,7 @@ class SkyPainter extends CustomPainter {
     canvas.drawColor(c.bands.last, BlendMode.src);
     final fill = Paint()..isAntiAlias = true;
     for (var i = rings.length - 1; i >= 0; i--) {
-      final wave = math.sin((breath + i * .17) * math.pi * 2) * .012;
+      final wave = math.sin((_breath + i * .17) * math.pi * 2) * .012;
       canvas.drawCircle(
         light,
         scale * rings[i] * (1 + wave),
@@ -196,7 +203,7 @@ class SkyPainter extends CustomPainter {
       final x = (i * .618034 + .13) % 1 * size.width;
       final y = (i * .754877 + .07) % 1 * arc.horizon * .96;
       final twinkle =
-          .55 + .45 * math.sin((breath * 2 + i * .21) * math.pi * 2);
+          .55 + .45 * math.sin((_breath * 2 + i * .21) * math.pi * 2);
       paint.color = Colors.white.withValues(alpha: c.night * twinkle * .85);
       canvas.drawCircle(Offset(x, y), i % 5 == 0 ? 1.7 : 1.05, paint);
     }
@@ -225,7 +232,7 @@ class SkyPainter extends CustomPainter {
     ];
     for (final (x, y, s, speed) in clouds) {
       final span = size.width + 160;
-      final dx = ((x + drift * speed) % 1) * span - 80;
+      final dx = ((x + _drift * speed) % 1) * span - 80;
       _cloud(canvas, Offset(dx, arc.top + height * y), s * 1.05, paint);
     }
   }
@@ -311,6 +318,7 @@ class SkyPainter extends CustomPainter {
       old.hillTop != hillTop ||
       old.breath != breath ||
       old.drift != drift ||
+      old.air != air ||
       old.dialOpacity != dialOpacity ||
       old.dial != dial ||
       old.sunRadius != sunRadius ||

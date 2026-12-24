@@ -75,11 +75,18 @@ class _ToastHostState extends State<ToastHost>
     with SingleTickerProviderStateMixin {
   _ToastData? _data;
 
-  /// In, hold, out, all on one controller so nothing outlives the widget.
-  late final _controller = AnimationController(vsync: this)
-    ..addStatusListener((s) {
-      if (s.isCompleted) setState(() => _data = null);
-    });
+  /// Where on [_controller] a toast starts to leave.
+  static const _leaves = .9;
+
+  /// In, hold, out, all on one controller so nothing outlives the widget. The
+  /// time to read a message stays the same when animations are turned off.
+  late final _controller =
+      AnimationController(
+        vsync: this,
+        animationBehavior: AnimationBehavior.preserve,
+      )..addStatusListener((s) {
+        if (s.isCompleted) setState(() => _data = null);
+      });
 
   void _show(_ToastData data) {
     setState(() => _data = data);
@@ -89,7 +96,9 @@ class _ToastHostState extends State<ToastHost>
   }
 
   void _dismiss() {
-    if (_data != null && _controller.value < .9) _controller.forward(from: .9);
+    if (_data != null && _controller.value < _leaves) {
+      _controller.forward(from: _leaves);
+    }
   }
 
   @override
@@ -186,6 +195,8 @@ class _ToastHostState extends State<ToastHost>
                 if (data.action != null)
                   Pressable(
                     onTap: () {
+                      // The second half of a double tap.
+                      if (_controller.value >= _leaves) return;
                       _dismiss();
                       data.onAction?.call();
                     },

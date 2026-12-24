@@ -6,7 +6,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 
 /// Picks the minute a child leaves, on a picture of their school day. Drag the
-/// door along the lessons, step with the buttons, or tap the time to type it.
+/// door along the lessons, or step with the buttons.
 class LeavingTime extends StatefulWidget {
   const LeavingTime({
     super.key,
@@ -58,15 +58,6 @@ class _LeavingTimeState extends State<LeavingTime> {
   void _stepBy(int minutes) =>
       widget.onChanged(_snap((widget.value + minutes).toDouble()));
 
-  Future<void> _type() async {
-    final at = widget.value;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: at ~/ 60, minute: at % 60),
-    );
-    if (picked != null) widget.onChanged(picked.hour * 60 + picked.minute);
-  }
-
   @override
   Widget build(BuildContext context) {
     final type = context.type;
@@ -87,16 +78,9 @@ class _LeavingTimeState extends State<LeavingTime> {
                   : () => _stepBy(-LeavingTime.step),
             ),
             Expanded(
-              child: Pressable(
-                onTap: _type,
-                label:
-                    'Leaving at ${context.fmt.minute(value)}. '
-                    'Tap to type a time',
-                excludeChildSemantics: true,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(context.fmt.minute(value), style: type.figure),
-                ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(context.fmt.minute(value), style: type.figure),
               ),
             ),
             RoundButton(

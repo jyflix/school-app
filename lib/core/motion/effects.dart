@@ -444,14 +444,29 @@ class Loop extends StatefulWidget {
   const Loop({
     super.key,
     required this.period,
-    required this.builder,
+    required Widget Function(BuildContext context, double t, Widget? child)
+    this.builder,
     this.child,
     this.rest = 0,
-  });
+  }) : painter = null,
+       size = Size.zero;
+
+  /// For something drawn. It only repaints, so nothing around it is laid out
+  /// again on every frame. Hand the animation to [CustomPainter.repaint].
+  const Loop.paint({
+    super.key,
+    required this.period,
+    required CustomPainter Function(Animation<double> t) this.painter,
+    required this.size,
+    this.rest = 0,
+  }) : builder = null,
+       child = null;
 
   final Duration period;
-  final Widget Function(BuildContext context, double t, Widget? child) builder;
+  final Widget Function(BuildContext context, double t, Widget? child)? builder;
   final Widget? child;
+  final CustomPainter Function(Animation<double> t)? painter;
+  final Size size;
 
   /// The value to hold when motion is off.
   final double rest;
@@ -491,12 +506,19 @@ class _LoopState extends State<Loop> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    child: widget.child,
-    builder: (context, child) =>
-        widget.builder(context, _controller.value, child),
-  );
+  Widget build(BuildContext context) {
+    if (widget.painter case final painter?) {
+      return RepaintBoundary(
+        child: CustomPaint(size: widget.size, painter: painter(_controller)),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) =>
+          widget.builder!(context, _controller.value, child),
+    );
+  }
 }
 
 /// The small beating dot that marks something as live.
@@ -510,29 +532,27 @@ class LiveDot extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = this.color ?? context.colors.sun;
     return ExcludeSemantics(
-      child: Loop(
+      child: Loop.paint(
         period: const Duration(milliseconds: 1800),
         rest: 1,
-        builder: (context, t, _) => CustomPaint(
-          size: Size.square(size),
-          painter: _LivePainter(t, color),
-        ),
+        size: Size.square(size),
+        painter: (t) => _LivePainter(t, color),
       ),
     );
   }
 }
 
 class _LivePainter extends CustomPainter {
-  const _LivePainter(this.t, this.color);
+  const _LivePainter(this.t, this.color) : super(repaint: t);
 
-  final double t;
+  final Animation<double> t;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final r = size.shortestSide / 2;
-    final eased = Curves.easeOut.transform(t);
+    final eased = Curves.easeOut.transform(t.value);
     canvas
       ..drawCircle(
         center,

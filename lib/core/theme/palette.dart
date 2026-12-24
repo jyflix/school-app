@@ -226,7 +226,7 @@ Color roleAccent(Role role, Brightness brightness) {
   final light = brightness == Brightness.light;
   return switch (role) {
     Role.student => light ? const Color(0xFF1F5FE0) : const Color(0xFF8AB4FF),
-    Role.parent => light ? const Color(0xFFC4432E) : const Color(0xFFFF9C87),
+    Role.parent => light ? const Color(0xFFBC3F2B) : const Color(0xFFFF9C87),
     Role.teacher => light ? const Color(0xFF0A7B57) : const Color(0xFF5FD6A8),
     Role.admin => light ? const Color(0xFF5A3FC0) : const Color(0xFFB9A5FF),
     Role.accountant =>

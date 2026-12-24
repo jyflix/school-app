@@ -38,54 +38,60 @@ class MoodPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    return Row(
-      children: [
-        for (final (i, w) in moodWeather.indexed)
-          Expanded(
-            child: Pressable(
-              onTap: () => onPick(i + 1),
-              selected: level == i + 1,
-              label: w.name,
-              excludeChildSemantics: true,
-              dip: .88,
-              child: Column(
-                children: [
-                  AnimatedScale(
-                    scale: level == i + 1 ? 1.08 : 1,
-                    duration: context.motion(Motion.slow),
-                    curve: Motion.pop,
-                    child: AnimatedContainer(
-                      duration: context.motion(Motion.base),
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: level == i + 1 ? p.sun : p.surface,
-                        shape: BoxShape.circle,
-                      ),
-                      child: FillIcon(
-                        w.icon,
-                        size: 28,
-                        fill: level == i + 1 ? 1 : 0,
-                        color: level == i + 1 ? p.onSun : p.inkSoft,
+    // Five names side by side leave no room for very large text.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: Row(
+        children: [
+          for (final (i, w) in moodWeather.indexed)
+            Expanded(
+              child: Pressable(
+                onTap: () => onPick(i + 1),
+                selected: level == i + 1,
+                label: w.name,
+                excludeChildSemantics: true,
+                dip: .88,
+                child: Column(
+                  children: [
+                    AnimatedScale(
+                      scale: level == i + 1 ? 1.08 : 1,
+                      duration: context.motion(Motion.slow),
+                      curve: Motion.pop,
+                      child: AnimatedContainer(
+                        duration: context.motion(Motion.base),
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: level == i + 1 ? p.sun : p.surface,
+                          shape: BoxShape.circle,
+                        ),
+                        child: FillIcon(
+                          w.icon,
+                          size: 28,
+                          fill: level == i + 1 ? 1 : 0,
+                          color: level == i + 1 ? p.onSun : p.inkSoft,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    w.name,
-                    maxLines: 1,
-                    style: context.type.caption.copyWith(
-                      color: level == i + 1 ? p.ink : p.inkFaint,
-                      fontWeight: level == i + 1
-                          ? FontWeight.w700
-                          : FontWeight.w500,
+                    const SizedBox(height: 7),
+                    Text(
+                      w.name,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: context.type.caption.copyWith(
+                        color: level == i + 1 ? p.ink : p.inkFaint,
+                        fontWeight: level == i + 1
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

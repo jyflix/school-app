@@ -50,6 +50,7 @@ class PageFrame extends StatelessWidget {
   final Widget? floating;
   final ScrollController? controller;
 
+  static const _titleLines = 3;
   static const _subtitleLines = 4;
 
   /// The side padding that centres content on wide screens.
@@ -73,15 +74,15 @@ class PageFrame extends StatelessWidget {
     final side = margin(context);
     final canPop = ModalRoute.canPopOf(context) ?? false;
 
-    // The title may wrap, so measure it to know how tall the header is. With
-    // large text a long word would be broken in two, so it shrinks instead.
+    // The title may wrap, so measure it to know how tall the header is. It
+    // shrinks when large text would break a word in two or need a fourth line.
     final width = math.max(80.0, media.size.width - side * 2);
     var titleStyle = type.display;
     final painter = TextPainter(
       text: TextSpan(text: title, style: titleStyle),
       textDirection: Directionality.of(context),
       textScaler: media.textScaler,
-      maxLines: 3,
+      maxLines: _titleLines,
     )..layout();
     final longestWord = painter.minIntrinsicWidth;
     if (longestWord > width) {
@@ -91,6 +92,12 @@ class PageFrame extends StatelessWidget {
       painter.text = TextSpan(text: title, style: titleStyle);
     }
     painter.layout(maxWidth: width);
+    while (painter.didExceedMaxLines && titleStyle.fontSize! > 18) {
+      titleStyle = titleStyle.copyWith(fontSize: titleStyle.fontSize! - 1.5);
+      painter
+        ..text = TextSpan(text: title, style: titleStyle)
+        ..layout(maxWidth: width);
+    }
     final small = TextPainter(
       text: TextSpan(text: subtitle ?? '', style: type.small),
       textDirection: Directionality.of(context),
@@ -276,7 +283,12 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(title, style: titleStyle, maxLines: 3),
+                        child: Text(
+                          title,
+                          style: titleStyle,
+                          maxLines: PageFrame._titleLines,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 5),

@@ -314,20 +314,13 @@ void main() {
       await settle(tester);
       await _tap(tester, find.text('Offer times'), wait: 1300);
 
-      Future<void> type(String field, String hour, String minute) async {
+      Future<void> pick(String field, int hour, int minute) async {
         await _tap(tester, find.text(field));
-        await _tap(tester, find.byIcon(Icons.keyboard_outlined));
-        final fields = find.descendant(
-          of: find.byType(Dialog),
-          matching: find.byType(TextField),
-        );
-        await tester.enterText(fields.at(0), hour);
-        await tester.enterText(fields.at(1), minute);
-        await _tap(tester, find.text('OK'));
+        await chooseTime(tester, hour * 60 + minute);
       }
 
       // To, before From.
-      await type('4:00 pm', '2', '50');
+      await pick('4:00 pm', 14, 50);
       expect(
         find.text('The end has to be later than the start.'),
         findsOneWidget,
@@ -336,7 +329,7 @@ void main() {
       expect(school.family.slots(teacherId: Cast.okafor), hasLength(12));
       await shot(tester, 'offer-refused');
 
-      await type('2:50 pm', '3', '45');
+      await pick('2:50 pm', 15, 45);
       await _tap(tester, find.text('15 min'));
       expect(find.text('3 new times on your sheet'), findsOneWidget);
       await _tap(tester, find.text('Offer 3 times'), wait: 1500);

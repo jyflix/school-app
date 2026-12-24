@@ -324,9 +324,7 @@ void main() {
       );
       await settle(tester, 500);
       await _tap(tester, find.text('Pick a day'), wait: 900);
-      await tester.tap(find.text('26').first);
-      await settle(tester, 300);
-      await _tap(tester, find.text('OK'), wait: 900);
+      await chooseDay(tester, DateTime(2026, 3, 26));
       await shot(tester, 'new-slip-preview');
       await _tap(tester, find.text('Send to 20 parents'), wait: 1500);
 

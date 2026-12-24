@@ -126,11 +126,7 @@ class _TodayState extends State<_Today> {
           ),
         ),
         const SizedBox(height: 18),
-        // Five names share one line, so they can only grow a little.
-        MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.15,
-          child: MoodPicker(level: level, onPick: _pick),
-        ),
+        MoodPicker(level: level, onPick: _pick),
         Unfold(
           open: level != null,
           child: Padding(

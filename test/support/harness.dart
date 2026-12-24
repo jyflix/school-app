@@ -43,6 +43,12 @@ Future<void> pumpPage(
   double textScale = 1,
   bool calm = false,
 }) async {
+  if (calm) {
+    // What Android's "Remove animations" does to every controller.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  }
   if (!school.session.isSignedIn) {
     school.session.signInAs(Cast.demoFor[role]!);
   }
@@ -89,3 +95,32 @@ Finder roundButton(String label) => find.byWidgetPredicate(
   (w) => w is RoundButton && w.label == label,
   description: 'round button "$label"',
 );
+
+/// Picks a day in the calendar sheet that is open.
+Future<void> chooseDay(WidgetTester tester, DateTime day) async {
+  final grid = find.byType(MonthGrid).last;
+  for (var tries = 0; tries < 24; tries++) {
+    final month = tester.widget<MonthGrid>(grid).month;
+    final by = (day.year - month.year) * 12 + day.month - month.month;
+    if (by == 0) break;
+    final arrow = roundButton(by > 0 ? 'Next month' : 'Previous month');
+    await tester.tap(arrow.last);
+    await settle(tester, 700);
+  }
+  await tester.tap(
+    find.descendant(of: grid, matching: find.text('${day.day}')),
+  );
+  await settle(tester, 900);
+}
+
+/// Picks a time in the sheet that is open, by tapping the sky where the sun
+/// stands at that [minute] of the day.
+Future<void> chooseTime(WidgetTester tester, int minute) async {
+  final sky = tester.getRect(find.byType(TimeSky));
+  await tester.tapAt(
+    sky.topLeft + Offset(TimeSky.xOf(minute, sky.width), sky.height * .4),
+  );
+  await settle(tester, 500);
+  await tester.tap(find.textContaining(RegExp(r'^Choose \d')).last);
+  await settle(tester, 900);
+}

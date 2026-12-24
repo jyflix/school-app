@@ -7,6 +7,7 @@ import '../motion/pressable.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import 'fit_text.dart';
+import 'pickers.dart';
 
 /// A text field with its label above it.
 class AppField extends StatelessWidget {
@@ -314,7 +315,7 @@ class ChoicePill extends StatelessWidget {
       child: AnimatedContainer(
         duration: context.motion(Motion.base),
         curve: Motion.enter,
-        constraints: const BoxConstraints(minHeight: 42),
+        constraints: const BoxConstraints(minHeight: 44),
         padding: EdgeInsetsDirectional.fromSTEB(
           icon == null ? 16 : 12,
           9,
@@ -403,7 +404,7 @@ class Segments<T> extends StatelessWidget {
                     dip: .96,
                     radius: 12,
                     child: Container(
-                      constraints: const BoxConstraints(minHeight: 40),
+                      constraints: const BoxConstraints(minHeight: 44),
                       alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -546,13 +547,13 @@ class DateField extends StatelessWidget {
       while (!allowed(initial)) {
         initial = DateTime(initial.year, initial.month, initial.day + 1);
       }
-      final picked = await showDatePicker(
-        context: context,
-        initialDate: initial,
-        firstDate: from,
-        lastDate: last ?? DateTime(now.year + 2),
-        currentDate: now,
-        selectableDayPredicate: allowed,
+      final picked = await pickDay(
+        context,
+        title: label,
+        value: initial,
+        first: from,
+        last: last ?? DateTime(now.year + 2),
+        schoolDaysOnly: schoolDaysOnly,
       );
       if (picked != null) onChanged(picked);
     },
@@ -579,12 +580,12 @@ class TimeField extends StatelessWidget {
     hint: 'Pick a time',
     icon: Symbols.schedule_rounded,
     onTap: () async {
-      final start = value ?? 12 * 60;
-      final picked = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay(hour: start ~/ 60, minute: start % 60),
+      final picked = await pickTime(
+        context,
+        title: label,
+        value: value ?? 12 * 60,
       );
-      if (picked != null) onChanged(picked.hour * 60 + picked.minute);
+      if (picked != null) onChanged(picked);
     },
   );
 }

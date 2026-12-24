@@ -88,10 +88,6 @@ class _GatePassFormState extends State<GatePassForm> {
 
   String? _timeProblem(SchoolClock clock) {
     final fmt = context.fmt;
-    if (_minute < _dayStart || _minute > _dayEnd) {
-      return 'School runs from ${fmt.minute(_dayStart)} to '
-          '${fmt.minute(_dayEnd)}. Pick a time in between.';
-    }
     if (sameDay(_day, clock.today) && _minute <= clock.minuteOfDay) {
       return 'That time has passed. It is ${fmt.minute(clock.minuteOfDay)} now.';
     }

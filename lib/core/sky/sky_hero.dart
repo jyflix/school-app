@@ -278,11 +278,15 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
 
   void _step(int direction) {
     // Screen readers move the sun one stop at a time.
-    final minute = _dial.minuteAt(_sun.value);
-    final at = _dial.stops.indexWhere(
-      (s) => minute >= s.start && minute < s.end,
+    int stopAt(int minute) =>
+        _dial.stops.indexWhere((s) => minute >= s.start && minute < s.end);
+    final next = (stopAt(_dial.minuteAt(_sun.value)) + direction).clamp(
+      0,
+      _dial.stops.length - 1,
     );
-    final next = (at + direction).clamp(0, _dial.stops.length - 1);
+    if (next == stopAt(context.read<SchoolClock>().minuteOfDay)) {
+      return _release();
+    }
     setState(() => _dragging = true);
     _sun.value = _dial.positionOf(_dial.stops[next].start + 1);
     widget.hero.scrubbing?.value = _dial.stops[next].start + 1;
@@ -367,22 +371,18 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                 children: [
                   Positioned.fill(
                     child: RepaintBoundary(
-                      child: AnimatedBuilder(
-                        animation: _drift,
-                        builder: (context, _) => CustomPaint(
-                          painter: SkyPainter(
-                            t: t,
-                            arc: arc,
-                            hill: p.hill,
-                            hillShade: p.hillShade,
-                            dark: p.isDark,
-                            hillTop: hillTop,
-                            breath: (_drift.value * 15) % 1,
-                            drift: (_drift.value + .3) % 1,
-                            sunRadius: _dragging ? 29 : 25,
-                            dial: _dial.spans,
-                            dialOpacity: open,
-                          ),
+                      child: CustomPaint(
+                        painter: SkyPainter(
+                          t: t,
+                          arc: arc,
+                          hill: p.hill,
+                          hillShade: p.hillShade,
+                          dark: p.isDark,
+                          hillTop: hillTop,
+                          air: _drift,
+                          sunRadius: _dragging ? 29 : 25,
+                          dial: _dial.spans,
+                          dialOpacity: open,
                         ),
                       ),
                     ),
@@ -476,6 +476,10 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     decreasedValue: 'Earlier',
     onIncrease: () => _step(1),
     onDecrease: () => _step(-1),
+    // Moving on to something else lets go of the sun.
+    onDidLoseAccessibilityFocus: () {
+      if (_dragging) _release();
+    },
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       dragStartBehavior: DragStartBehavior.down,

@@ -110,7 +110,7 @@ class RoleStrip extends StatelessWidget {
                             live: person.id == session.me.id,
                           ),
                           const SizedBox(height: 6),
-                          Text(
+                          WholeWords(
                             person.role.label,
                             textAlign: TextAlign.center,
                             maxLines: 2,

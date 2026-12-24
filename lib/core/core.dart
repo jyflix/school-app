@@ -27,6 +27,7 @@ export 'widgets/meters.dart';
 export 'widgets/page_frame.dart';
 export 'widgets/paper.dart';
 export 'widgets/pen.dart';
+export 'widgets/pickers.dart';
 export 'widgets/roomy.dart';
 export 'widgets/slide_action.dart';
 export 'widgets/surfaces.dart';

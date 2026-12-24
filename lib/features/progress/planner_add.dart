@@ -27,14 +27,14 @@ class DayChips extends StatelessWidget {
       value: other ? 2 : days,
       onChanged: (v) async {
         if (v < 2) return onChanged(addDays(today, v));
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: days < 0 ? today : value,
-          firstDate: today,
-          lastDate: DateTime(today.year + 1, today.month, today.day),
-          currentDate: today,
+        final picked = await pickDay(
+          context,
+          title: 'Pick a day',
+          value: days < 0 ? today : value,
+          first: today,
+          last: DateTime(today.year + 1, today.month, today.day),
         );
-        if (picked != null) onChanged(dayOf(picked));
+        if (picked != null) onChanged(picked);
       },
     );
   }
