@@ -46,6 +46,10 @@ int daysBetween(DateTime from, DateTime to) => DateTime.utc(
 
 bool isSchoolDay(DateTime t) => t.weekday <= DateTime.friday;
 
+/// `Monday` to `Friday`, by [DateTime.weekday].
+String weekdayName(int weekday) =>
+    const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][weekday - 1];
+
 /// Monday to Friday of the week [t] falls in. At a weekend, of the week ahead.
 List<DateTime> schoolWeek(DateTime t) {
   final day = dayOf(t);

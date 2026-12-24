@@ -94,8 +94,9 @@ class _Lead extends StatelessWidget {
     final came = months.fold(0, (sum, m) => sum + m.fees);
     final went = months.fold(0, (sum, m) => sum + m.out);
     final finance = context.watch<FinanceStore>();
-    final waiting = finance.unpaidStaff(fmt.now);
-    final due = waiting.fold(0, (sum, s) => sum + s.monthlyPay);
+    final unpaid = finance.unpaidMonths();
+    final due = [for (final m in unpaid) ...finance.unpaidStaff(m)]
+        .fold(0, (sum, s) => sum + s.monthlyPay);
     return MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,7 +109,7 @@ class _Lead extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${fmt.money(came)} came in and ${fmt.money(went)} went out.'
-            '${due == 0 ? '' : ' ${months.last.name} pay, ${fmt.money(due)}, '
+            '${due == 0 ? '' : ' Pay for ${Fmt.list([for (final m in unpaid) fmt.month(m).split(' ').first])}, ${fmt.money(due)}, '
                       'has not gone out yet.'}',
             style: context.type.body.copyWith(color: p.inkSoft),
           ),

@@ -9,6 +9,7 @@ import '../../data/data.dart';
 import 'applicants.dart';
 import 'cover_plan.dart';
 import 'school_now.dart';
+import 'week_owner.dart';
 
 /// The principal's day: the school as it is now, then whatever needs a
 /// decision, then who is away, who is visiting and what has been paid.
@@ -93,9 +94,12 @@ class _Decisions extends StatelessWidget {
     final timetable = context.watch<TimetableStore>();
     final directory = context.watch<DirectoryStore>();
 
-    final open = [
-      for (final c in coversAhead(timetable, clock))
-        if (!c.isAssigned) c,
+    final open = coversOpen(timetable);
+    final behind = timetable.lessonsLeftBehind;
+    final gone = {for (final l in behind) l.teacherId}.toList();
+    final alone = [
+      for (final c in directory.classes)
+        if (classTeacher(directory, c) == null) c,
     ];
     final leave = [...context.watch<LeaveStore>().pendingFor(me.id)]
       ..sort((a, b) => a.from.compareTo(b.from));
@@ -123,6 +127,28 @@ class _Decisions extends StatelessWidget {
               ? fmt.minute(TimetableStore.periodForSlot(next.slot).start)
               : null,
           feature: Feature.cover,
+        ),
+      if (behind.isNotEmpty)
+        _Decision(
+          count: behind.length,
+          title: behind.length == 1
+              ? 'lesson a week needs a new teacher'
+              : 'lessons a week need a new teacher',
+          detail: _left(directory, gone),
+          feature: Feature.timetable,
+          arg: gone.first,
+        ),
+      if (alone.isNotEmpty)
+        _Decision(
+          count: alone.length,
+          title: alone.length == 1
+              ? 'class needs a class teacher'
+              : 'classes need a class teacher',
+          detail:
+              '${Fmt.list([for (final c in alone) c.id])}. '
+              '${_left(directory, {for (final c in alone) c.homeroomTeacherId})}',
+          feature: Feature.school,
+          arg: 'classes',
         ),
       if (leave.isNotEmpty)
         _Decision(
@@ -177,6 +203,11 @@ class _Decisions extends StatelessWidget {
   }
 }
 
+/// `Mr Costa has left`.
+String _left(DirectoryStore directory, Iterable<String> ids) =>
+    '${Fmt.list([for (final id in ids) directory.nameOf(id)])} '
+    '${ids.length == 1 ? 'has' : 'have'} left';
+
 /// One line that starts with how many: `2 requests for time off`.
 class _Decision extends StatelessWidget {
   const _Decision({
@@ -184,6 +215,7 @@ class _Decision extends StatelessWidget {
     required this.title,
     required this.detail,
     required this.feature,
+    this.arg,
     this.by,
   });
 
@@ -192,6 +224,9 @@ class _Decision extends StatelessWidget {
   final String detail;
   final Feature feature;
 
+  /// What to open there.
+  final String? arg;
+
   /// The time it has to be settled by, when that is today.
   final String? by;
 
@@ -199,8 +234,12 @@ class _Decision extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
+    final due = by == null
+        ? null
+        : Tag(by!, icon: Symbols.schedule_rounded, tone: Tone.warn);
+    final below = context.largeText || context.cramped;
     return Pressable(
-      onTap: () => context.open(feature),
+      onTap: () => context.open(feature, arg: arg),
       dip: .985,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 9),
@@ -228,15 +267,17 @@ class _Decision extends StatelessWidget {
                   Text(
                     detail,
                     style: type.small,
-                    maxLines: 2,
+                    maxLines: below ? 4 : 2,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (below && due != null)
+                    Padding(padding: const EdgeInsets.only(top: 6), child: due),
                 ],
               ),
             ),
             const SizedBox(width: 10),
-            if (by case final time?)
-              Tag(time, icon: Symbols.schedule_rounded, tone: Tone.warn)
+            if (due != null && !below)
+              due
             else
               Icon(Symbols.chevron_right_rounded, color: p.inkFaint, size: 22),
           ],
@@ -287,7 +328,7 @@ class _Away extends StatelessWidget {
         .where((r) => r.personId == s.id && r.covers(today))
         .firstOrNull;
     final covers = [
-      for (final c in timetable.covers)
+      for (final c in coversAhead(timetable))
         if (c.absentTeacherId == s.id && sameDay(c.date, today)) c,
     ];
     final open = covers.where((c) => !c.isAssigned).length;

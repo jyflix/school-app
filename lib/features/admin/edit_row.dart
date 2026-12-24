@@ -3,6 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 
+/// An address that may break before the @ and after a dot when it is too long
+/// for one line, rather than in the middle of a word.
+String breakable(String email) =>
+    email.replaceAll('.', '.\u200B').replaceFirst('@', '\u200B@');
+
 /// Something written down that can be changed where it stands: tap the row and
 /// it turns into a field.
 class EditRow extends StatefulWidget {
@@ -91,6 +96,10 @@ class _EditRowState extends State<EditRow> {
               title: widget.value.isEmpty
                   ? 'Not set'
                   : widget.shown ?? widget.value,
+              // An address has to fit in two lines.
+              titleStyle: widget.shown != null && context.cramped
+                  ? context.type.row.copyWith(fontSize: 13.5)
+                  : null,
               subtitle: widget.label,
               trailing: _saved
                   ? DrawnTick(color: p.good)

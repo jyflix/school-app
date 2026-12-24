@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'chart_plan.dart';
 import 'week_owner.dart';
 
 /// What someone did in the lesson editor: saved a change, or asked to swap the
@@ -28,8 +27,8 @@ Future<LessonEdit?> showLessonEditor(BuildContext context, Lesson lesson) {
     context,
     title: '${weekdayName(lesson.weekday)}, ${period.label.toLowerCase()}',
     message:
-        'What Grade ${lesson.classId} has then, every week. The class and '
-        'their families are told when you save.',
+        'What Grade ${lesson.classId} has then, every week. The class, their '
+        'families and the teachers are told when you save.',
     builder: (_) => _LessonEditor(lesson),
   );
 }
@@ -199,9 +198,7 @@ class _LessonEditorState extends State<_LessonEditor> {
           onPressed: changed
               ? () {
                   Haptic.success(context);
-                  timetable
-                    ..setLesson(next)
-                    ..realignCovers();
+                  timetable.setLesson(next);
                   Navigator.pop(context, LessonSaved(next));
                 }
               : null,

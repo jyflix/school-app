@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -169,6 +171,10 @@ class _TwoWeeks extends StatelessWidget {
         labels: [for (final d in days) '${d.day}'],
         series: series,
         format: format,
+        // In fours, so the axis never lands on half a student.
+        high:
+            4.0 *
+            (series.single.values.nonNulls.fold(1.0, math.max) / 4).ceil(),
         height: 170,
         highlight: sameDay(days.last, today) ? days.length - 1 : null,
       ),

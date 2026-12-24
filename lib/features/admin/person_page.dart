@@ -75,7 +75,7 @@ class PersonPage extends StatelessWidget {
                 title: directory.classById(s.classId).label,
                 subtitle:
                     'Roll number ${s.roll}, with '
-                    '${directory.homeroomTeacherOf(s.id).displayName}',
+                    '${classTeacherName(directory, directory.classById(s.classId))}',
                 trailing: AppButton(
                   'Change',
                   kind: ButtonKind.plain,
@@ -315,10 +315,7 @@ class _Contact extends StatelessWidget {
           EditRow(
             label: 'Email, used to sign in',
             value: person.email,
-            // Lets a long address break before the @ and after a dot.
-            shown: person.email
-                .replaceAll('.', '.\u200B')
-                .replaceFirst('@', '\u200B@'),
+            shown: breakable(person.email),
             icon: Symbols.mail_rounded,
             keyboard: TextInputType.emailAddress,
             problem: (t) => _emailProblem(directory, t),
@@ -371,7 +368,7 @@ class _Leave extends StatelessWidget {
           icon: Symbols.door_open_rounded,
           action: 'Bring them back',
           onAction: () {
-            bringBack(context.read<DirectoryStore>(), person);
+            bringBack(context, person);
             Haptic.success(context);
           },
         ),

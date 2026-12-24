@@ -49,10 +49,12 @@ class AdmissionsStore extends SchoolStore {
     );
   }
 
+  /// Moves an applicant to a stage. Someone who has a class is a student, so
+  /// they stay where they are.
   void move(String id, AdmissionStage stage) => commit(
     () => _applicants = replaceWhere(
       _applicants,
-      (a) => a.id == id,
+      (a) => a.id == id && a.stage != AdmissionStage.enrolled,
       (a) => a.copyWith(stage: stage),
     ),
   );
@@ -69,9 +71,11 @@ class AdmissionsStore extends SchoolStore {
   void remove(String id) =>
       commit(() => _applicants = _applicants.where((a) => a.id != id).toList());
 
-  /// Turns an applicant into a student in [classId].
-  Student enrol(String id, String classId) {
-    final a = _applicants.firstWhere((a) => a.id == id);
+  /// Turns an applicant into a student in [classId]. Null when they are one
+  /// already, or have been taken off the list.
+  Student? enrol(String id, String classId) {
+    final a = _applicants.where((a) => a.id == id).firstOrNull;
+    if (a == null || a.stage == AdmissionStage.enrolled) return null;
     final student = directory.enrol(
       name: a.name,
       classId: classId,
@@ -79,8 +83,9 @@ class AdmissionsStore extends SchoolStore {
       guardianPhone: a.phone,
     );
     move(id, AdmissionStage.enrolled);
+    final teacher = directory.classById(classId).homeroomTeacherId;
     inbox.notify(
-      [directory.classById(classId).homeroomTeacherId],
+      [if (directory.person(teacher).active) teacher],
       kind: AlertKind.notice,
       title: '${a.name} is joining $classId',
       body: 'A new student for your class.',

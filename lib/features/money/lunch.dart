@@ -151,15 +151,20 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
     final student = widget.student;
     final today = context.select((SchoolClock c) => c.today);
     // Rebuilds when lunch starts, which is when today's orders close.
-    final served = context.select(
-      (SchoolClock c) => c.minuteOfDay >= lunchStart,
-    );
-    final open = isSchoolDay(today) && !served ? today : nextSchoolDay(today);
-    final week = schoolWeek(open);
-    final day = week.contains(_day) ? _day! : open;
+    context.select((SchoolClock c) => canteen.isOpen(c.today));
+    // A lunch the child must not eat comes before choosing the next one.
+    final unsafe = switch (canteen.orderFor(student.id, today)) {
+      final o? => canteen.clashes(o).isNotEmpty,
+      null => false,
+    };
+    final first = canteen.isOpen(today) || unsafe
+        ? today
+        : nextSchoolDay(today);
+    final week = schoolWeek(first);
+    final day = week.contains(_day) ? _day! : first;
 
     final order = canteen.orderFor(student.id, day);
-    final can = day.isAfter(today) || (day == open && order == null);
+    final can = canteen.isOpen(day);
     final tray =
         (can ? _drafts[(student.id, day)] : null) ??
         order?.dishIds ??
@@ -182,7 +187,7 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
             day: day,
             order: order,
             canChange: can,
-            closed: day == today && served,
+            closed: day == today && !can,
             dishes: [for (final id in tray) canteen.dish(id)],
             tray: Tray(
               dishes: [for (final id in tray) canteen.dish(id)],
@@ -205,7 +210,10 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
                 _day = dayOf(d);
                 _hops.clear();
               }),
-              marked: (d) => canteen.orderFor(student.id, d) != null,
+              marked: (d) => switch (canteen.orderFor(student.id, d)) {
+                final o? => canteen.clashes(o).isEmpty,
+                null => false,
+              },
             ),
             _DayNote(
               day,
@@ -264,8 +272,11 @@ class _DayNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = context.fmt;
     final text = switch ((today, ordered)) {
-      (true, _) =>
-        'Order by ${fmt.minute(lunchStart)}. It cannot be changed afterwards.',
+      (true, false) =>
+        'Order by ${fmt.minute(CanteenStore.closesAt)}. You can change it '
+            'until then.',
+      (true, true) =>
+        'Change or cancel it by ${fmt.minute(CanteenStore.closesAt)}.',
       (_, true) => 'Change or cancel it any time before ${fmt.dayInline(day)}.',
       _ => null,
     };
@@ -279,8 +290,3 @@ class _DayNote extends StatelessWidget {
     );
   }
 }
-
-/// When lunch is served. Orders for the day close then.
-final lunchStart = TimetableStore.bells
-    .firstWhere((b) => b.kind == PeriodKind.lunch)
-    .start;

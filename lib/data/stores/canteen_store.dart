@@ -1,7 +1,13 @@
+import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
+import 'timetable_store.dart';
+
+/// A dish and what is in it that someone must not have.
+typedef DishClash = ({Dish dish, List<String> allergens});
 
 /// The lunch menu, orders and each student's canteen wallet.
 class CanteenStore extends SchoolStore {
@@ -26,6 +32,11 @@ class CanteenStore extends SchoolStore {
   /// Below this, parents are nudged to top up.
   static const lowBalance = 500;
 
+  /// When lunch is served, in minutes of the day. Orders for the day close then.
+  static final closesAt = TimetableStore.bells
+      .firstWhere((b) => b.kind == PeriodKind.lunch)
+      .start;
+
   List<MealOrder> _orders;
   List<WalletEntry> _wallet;
 
@@ -43,6 +54,21 @@ class CanteenStore extends SchoolStore {
         (a) => dish.contains.any((c) => c.toLowerCase() == a.toLowerCase()),
       )
       .toList();
+
+  /// What a student must not have in something already ordered. Allergies can
+  /// be added after the order.
+  List<DishClash> clashes(MealOrder order) => [
+    for (final id in order.dishIds)
+      if (conflicts(dish(id), order.studentId) case final found
+          when found.isNotEmpty)
+        (dish: dish(id), allergens: found),
+  ];
+
+  /// Whether lunch for a date can still be ordered, changed or cancelled.
+  bool isOpen(DateTime date) =>
+      isSchoolDay(date) &&
+      (dayOf(date).isAfter(clock.today) ||
+          (sameDay(date, clock.today) && clock.minuteOfDay < closesAt));
 
   int balance(String studentId) => _wallet
       .where((w) => w.studentId == studentId)
@@ -80,6 +106,7 @@ class CanteenStore extends SchoolStore {
   /// ordering.
   String? order(String studentId, DateTime date, List<String> dishIds) {
     if (dishIds.isEmpty) return 'Pick at least one dish';
+    if (!isOpen(date)) return 'Orders for that day have closed';
     for (final id in dishIds) {
       final unsafe = conflicts(dish(id), studentId);
       if (unsafe.isEmpty) continue;
@@ -88,7 +115,8 @@ class CanteenStore extends SchoolStore {
     }
     final total = dishIds.fold(0, (sum, id) => sum + dish(id).price);
     final previous = orderFor(studentId, date);
-    if (balance(studentId) + (previous?.total ?? 0) < total) {
+    final before = balance(studentId);
+    if (before + (previous?.total ?? 0) < total) {
       return 'Not enough in the wallet';
     }
     commit(() {
@@ -113,7 +141,8 @@ class CanteenStore extends SchoolStore {
         ),
       ];
     });
-    if (balance(studentId) < lowBalance) {
+    // Said once, not with every order from then on.
+    if (before >= lowBalance && balance(studentId) < lowBalance) {
       final s = directory.student(studentId);
       inbox.notify(
         s.guardianIds,
@@ -121,18 +150,156 @@ class CanteenStore extends SchoolStore {
         title: "${s.firstName}'s lunch wallet is low",
         body: 'Top up so lunch is covered tomorrow.',
         link: 'canteen:$studentId',
+        about: _walletOf(studentId),
       );
     }
     return null;
   }
 
-  void cancelOrder(String orderId) {
+  /// Cancels a lunch and pays it back. False once orders for it have closed.
+  bool cancelOrder(String orderId) {
     final o = _orders.where((o) => o.id == orderId).firstOrNull;
-    if (o == null) return;
+    if (o == null || !isOpen(o.date)) return false;
+    _cancel([o]);
+    return true;
+  }
+
+  /// Cancels every lunch a student has coming that is still open.
+  void cancelAhead(String studentId) => _cancel([
+    for (final o in _orders)
+      if (o.studentId == studentId && isOpen(o.date)) o,
+  ]);
+
+  void _cancel(List<MealOrder> orders) {
     commit(() {
-      _refund(o);
-      _orders = _orders.where((x) => x.id != orderId).toList();
+      orders.forEach(_refund);
+      _orders = _orders.where((o) => !orders.contains(o)).toList();
     });
+    for (final o in orders) {
+      _walletFilled(o.studentId);
+    }
+  }
+
+  /// Looks again at what a student has ordered from today on. Called when their
+  /// allergies change.
+  ///
+  /// A lunch they must not have is cancelled and paid back. Once orders have
+  /// closed it is on its way to a plate, so the family and the front desk are
+  /// told instead.
+  void recheck(String studentId) {
+    final student = directory.student(studentId);
+    final cancelled = <MealOrder>[];
+    for (final o in _orders) {
+      if (o.studentId != studentId || o.date.isBefore(clock.today)) continue;
+      if (clashes(o).isEmpty) {
+        inbox.withdraw(o.id);
+      } else if (isOpen(o.date)) {
+        cancelled.add(o);
+      } else {
+        _warn(student, o);
+      }
+    }
+    if (cancelled.isEmpty) return;
+    cancelled.sort((a, b) => a.date.compareTo(b.date));
+    final days = _list([
+      for (final o in cancelled) DateFormat('EEEE d MMMM').format(o.date),
+    ]);
+    final what = _allergens(cancelled.expand(clashes));
+    _cancel(cancelled);
+    final one = cancelled.length == 1;
+    for (final (ids, title) in [
+      (
+        student.guardianIds,
+        one
+            ? "${student.firstName}'s lunch was cancelled"
+            : '${cancelled.length} lunches for ${student.firstName} were '
+                  'cancelled',
+      ),
+      (
+        [studentId],
+        one
+            ? 'Your lunch was cancelled'
+            : '${cancelled.length} of your lunches were cancelled',
+      ),
+    ]) {
+      inbox.notify(
+        ids,
+        kind: AlertKind.health,
+        title: title,
+        body:
+            'What was ordered for $days contains $what. The money is back in '
+            'the wallet, so you can choose something else.',
+        link: ids.contains(studentId) ? 'canteen' : 'canteen:$studentId',
+      );
+    }
+  }
+
+  void _warn(Student student, MealOrder order) {
+    final found = clashes(order);
+    final name = student.firstName;
+    final what =
+        '${_list([for (final c in found) c.dish.name])} '
+        '${found.length == 1 ? 'contains' : 'contain'} ${_allergens(found)}';
+    final desk = directory.firstWithRole(Role.frontDesk).id;
+    if (inbox
+        .forPerson(desk)
+        .any((a) => a.about == order.id && a.body.startsWith(what))) {
+      return;
+    }
+    inbox.withdraw(order.id);
+    for (final (ids, title, body, link) in [
+      (
+        student.guardianIds,
+        "Check $name's lunch today",
+        '$what, which $name is allergic to. Orders have closed, so speak to '
+            'the front desk.',
+        'canteen:${student.id}',
+      ),
+      (
+        [student.id],
+        'Do not eat the lunch you ordered',
+        '$what, which you are allergic to. Ask at the front desk for '
+            'something else.',
+        'canteen',
+      ),
+      (
+        [desk],
+        "Stop ${student.name}'s lunch today",
+        '$what, which $name in ${student.classId} is allergic to. It was '
+            'ordered before the school knew.',
+        'canteen',
+      ),
+    ]) {
+      inbox.notify(
+        ids,
+        kind: AlertKind.health,
+        title: title,
+        body: body,
+        link: link,
+        about: order.id,
+      );
+    }
+  }
+
+  static String _allergens(Iterable<DishClash> clashes) => _list(
+    {
+      for (final c in clashes)
+        for (final a in c.allergens) a.toLowerCase(),
+    }.toList(),
+  );
+
+  /// `a`, `a and b`, `a, b and c`.
+  static String _list(List<String> items) => items.length < 2
+      ? items.join()
+      : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
+
+  static String _walletOf(String studentId) => 'wallet/$studentId';
+
+  /// Takes back that a wallet is low, once it is not.
+  void _walletFilled(String studentId) {
+    if (balance(studentId) >= lowBalance) {
+      inbox.withdraw(_walletOf(studentId));
+    }
   }
 
   void _refund(MealOrder o) => _wallet = [
@@ -157,6 +324,7 @@ class CanteenStore extends SchoolStore {
         ),
       ],
     );
+    _walletFilled(studentId);
     inbox.notify(
       [studentId],
       kind: AlertKind.fee,

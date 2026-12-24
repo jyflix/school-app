@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -59,16 +61,7 @@ class SchoolSign extends StatelessWidget {
                     ),
                     child: Column(
                       children: [
-                        Text(
-                          name.isEmpty ? ' ' : name,
-                          textAlign: TextAlign.center,
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.display.copyWith(
-                            color: Colors.white,
-                            fontSize: 27,
-                          ),
-                        ),
+                        _Name(name),
                         if (motto.isNotEmpty) ...[
                           const SizedBox(height: 7),
                           Text(
@@ -88,6 +81,38 @@ class SchoolSign extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The name of the school, small enough for its longest word to stay whole.
+class _Name extends StatelessWidget {
+  const _Name(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final style = context.type.display.copyWith(
+        color: Colors.white,
+        fontSize: 27,
+      );
+      final painter = TextPainter(
+        text: TextSpan(text: name, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final fit = (box.maxWidth - 1) / math.max(1, painter.minIntrinsicWidth);
+      painter.dispose();
+      return Text(
+        name.isEmpty ? ' ' : name,
+        textAlign: TextAlign.center,
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
+        // A made-up word as long as the sign is still cut, not shrunk away.
+        style: style.copyWith(fontSize: 27 * fit.clamp(.45, 1)),
+      );
+    },
+  );
 }
 
 /// Two posts and a bar for the board to hang from, with the grounds behind.

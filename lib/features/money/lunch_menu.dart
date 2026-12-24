@@ -82,6 +82,12 @@ String containsLine(Dish dish) => dish.contains.isEmpty
     : 'Contains '
           '${Fmt.list([for (final c in dish.contains) c.toLowerCase()])}';
 
+/// `Satay noodles contains peanuts`.
+String clashLine(List<DishClash> clashes) =>
+    '${Fmt.list([for (final c in clashes) c.dish.name])} '
+    '${clashes.length == 1 ? 'contains' : 'contain'} '
+    '${Fmt.list({for (final c in clashes) ...c.allergens.map((a) => a.toLowerCase())}.toList())}';
+
 class _DishRow extends StatefulWidget {
   const _DishRow(
     this.dish, {

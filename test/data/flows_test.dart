@@ -442,7 +442,7 @@ void main() {
 
   test('an applicant becomes a student with a parent account', () {
     final before = s.directory.studentsIn('8A').length;
-    final student = s.admissions.enrol('app-7', '8A');
+    final student = s.admissions.enrol('app-7', '8A')!;
     expect(s.directory.studentsIn('8A'), hasLength(before + 1));
     expect(student.roll, before + 1);
     final parent = s.directory.guardiansOf(student.id).single;

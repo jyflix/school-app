@@ -41,6 +41,18 @@ List<Staff> teachersWithLessons(
     if (s.role == Role.teacher || timetable.teachingLoad(s.id).isNotEmpty) s,
 ]..sort((a, b) => a.lastName.compareTo(b.lastName));
 
+/// Who looks after a class, or null while the last one has left and nobody has
+/// taken over.
+Staff? classTeacher(DirectoryStore directory, SchoolClass c) =>
+    switch (directory.find(c.homeroomTeacherId)) {
+      final Staff s when s.active => s,
+      _ => null,
+    };
+
+/// Their name, or that there is nobody.
+String classTeacherName(DirectoryStore directory, SchoolClass c) =>
+    classTeacher(directory, c)?.displayName ?? 'no class teacher';
+
 /// How many lessons someone teaches in a normal week.
 int lessonsAWeek(TimetableStore timetable, String teacherId) => [
   for (var day = DateTime.monday; day <= DateTime.friday; day++)
@@ -173,8 +185,7 @@ class _OwnerListState extends State<_OwnerList> {
               for (final c in directory.classes)
                 RowTile(
                   title: c.label,
-                  subtitle:
-                      '${c.room}, ${directory.nameOf(c.homeroomTeacherId)}',
+                  subtitle: '${c.room}, ${classTeacherName(directory, c)}',
                   trailing: widget.current == WeekOwner.ofClass(c.id)
                       ? tick
                       : const SizedBox.shrink(),

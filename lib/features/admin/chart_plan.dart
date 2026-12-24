@@ -6,10 +6,6 @@ import '../../data/data.dart';
 /// counted from 1.
 typedef Spot = ({int column, int slot});
 
-/// `Monday` for 1, up to `Friday` for 5.
-String weekdayName(int weekday) =>
-    const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][weekday - 1];
-
 /// A lesson and where it hangs on the wall chart.
 @immutable
 class ChartLesson {

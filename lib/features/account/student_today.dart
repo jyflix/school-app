@@ -184,6 +184,13 @@ class _Later extends StatelessWidget {
             subtitle: order == null
                 ? '${canteen.menuOn(today).length} things on the menu'
                 : 'Ordered for 11:40',
+            trailing: order != null && canteen.clashes(order).isNotEmpty
+                ? const Tag(
+                    'Allergy',
+                    icon: Symbols.warning_rounded,
+                    tone: Tone.bad,
+                  )
+                : null,
             onTap: () => context.open(Feature.canteen),
           ),
           for (final c in clubs)

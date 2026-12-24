@@ -1,0 +1,120 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_app/data/data.dart';
+
+import '../support/school.dart';
+
+void main() {
+  List<AppAlert> about(School s, String id, String words) => [
+    for (final a in s.inbox.forPerson(id))
+      if (a.title.contains(words)) a,
+  ];
+
+  void allergies(School s, String id, List<String> now) {
+    s.directory.updatePerson(s.directory.student(id).copyWith(allergies: now));
+    s.canteen.recheck(id);
+  }
+
+  /// Something on the menu with an allergen in it, ordered for Maya.
+  Dish orderFor(School s, DateTime day) {
+    final dish = s.canteen
+        .menuOn(day)
+        .firstWhere(
+          (d) =>
+              d.contains.isNotEmpty &&
+              s.canteen.conflicts(d, Cast.maya).isEmpty,
+        );
+    expect(s.canteen.order(Cast.maya, day, [dish.id]), isNull);
+    return dish;
+  }
+
+  test(
+    'a new allergy cancels the lunches it rules out, and pays them back',
+    () {
+      final s = demoSchool();
+      final today = s.clock.today;
+      final before = s.canteen.balance(Cast.maya);
+      final dish = orderFor(s, today);
+      orderFor(s, nextSchoolDay(today));
+      allergies(s, Cast.maya, [dish.contains.first]);
+
+      expect(s.canteen.orderFor(Cast.maya, today), isNull);
+      expect(about(s, Cast.anita, "Maya's lunch was cancelled").length, 1);
+      expect(about(s, Cast.maya, 'Your lunch was cancelled').length, 1);
+      expect(about(s, Cast.mbeki, 'Maya'), isEmpty);
+      final left = s.canteen.orderFor(Cast.maya, nextSchoolDay(today));
+      expect(s.canteen.balance(Cast.maya), before - (left?.total ?? 0));
+    },
+  );
+
+  test('a lunch the child may still eat is left alone', () {
+    final s = demoSchool();
+    orderFor(s, s.clock.today);
+    final unread = s.inbox.unread(Cast.anita);
+    allergies(s, Cast.maya, ['Bee stings']);
+    expect(s.canteen.orderFor(Cast.maya, s.clock.today), isNotNull);
+    expect(s.inbox.unread(Cast.anita), unread);
+  });
+
+  test('once orders have closed, the family and the front desk are told', () {
+    final (s, pass) = tickingSchool();
+    final dish = orderFor(s, s.clock.today);
+    final paid = s.canteen.balance(Cast.maya);
+    pass(const Duration(hours: 1, minutes: 20));
+    allergies(s, Cast.maya, [dish.contains.first]);
+
+    final order = s.canteen.orderFor(Cast.maya, s.clock.today)!;
+    expect(s.canteen.clashes(order).single.dish, dish);
+    expect(s.canteen.balance(Cast.maya), paid);
+    for (final id in [Cast.anita, Cast.maya, Cast.mbeki]) {
+      expect(s.inbox.forPerson(id).first.about, order.id);
+    }
+    // Saving the same allergies again says nothing new.
+    s.inbox.markAllRead(Cast.anita);
+    allergies(s, Cast.maya, [dish.contains.first, 'Bee stings']);
+    expect(s.inbox.unread(Cast.anita), 0);
+    // It was a mistake, so the warning goes.
+    allergies(s, Cast.maya, []);
+    expect(s.inbox.forPerson(Cast.anita).first.about, isNot(order.id));
+    expect(s.inbox.forPerson(Cast.mbeki).first.about, isNot(order.id));
+  });
+
+  test("today's lunch can be changed and cancelled until orders close", () {
+    final (s, pass) = tickingSchool();
+    final today = s.clock.today;
+    final before = s.canteen.balance(Cast.maya);
+    final menu = s.canteen.menuOn(today);
+    expect(s.canteen.order(Cast.maya, today, [menu[0].id]), isNull);
+    expect(s.canteen.order(Cast.maya, today, [menu[4].id]), isNull);
+    s.canteen.cancelOrder(s.canteen.orderFor(Cast.maya, today)!.id);
+    expect(s.canteen.balance(Cast.maya), before);
+
+    expect(s.canteen.order(Cast.maya, today, [menu[0].id]), isNull);
+    pass(const Duration(hours: 1, minutes: 16));
+    expect(s.canteen.order(Cast.maya, today, [menu[4].id]), isNotNull);
+    final order = s.canteen.orderFor(Cast.maya, today)!;
+    s.canteen.cancelOrder(order.id);
+    expect(s.canteen.orderFor(Cast.maya, today)?.dishIds, [menu[0].id]);
+    expect(s.canteen.balance(Cast.maya), before - order.total);
+  });
+
+  test('a wallet that runs low is mentioned once', () {
+    final s = demoSchool();
+    final today = s.clock.today;
+    final menu = s.canteen.menuOn(today);
+    // Orders until little is left.
+    var day = today;
+    while (s.canteen.balance(Cast.maya) >= CanteenStore.lowBalance) {
+      s.canteen.order(Cast.maya, day, [
+        s.canteen
+            .menuOn(day)
+            .firstWhere((d) => s.canteen.conflicts(d, Cast.maya).isEmpty)
+            .id,
+      ]);
+      day = nextSchoolDay(day);
+    }
+    expect(about(s, Cast.anita, 'wallet is low'), hasLength(1));
+    s.canteen.order(Cast.maya, today, [menu.last.id]);
+    s.canteen.topUp(Cast.maya, 5000, by: Cast.anita);
+    expect(about(s, Cast.anita, 'wallet is low'), isEmpty);
+  });
+}

@@ -5,6 +5,7 @@ import '../../app/child_switch.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'chart_plan.dart';
+import 'cover_plan.dart';
 import 'edit_bar.dart';
 import 'lesson_editor.dart';
 import 'lesson_sheet.dart';
@@ -36,8 +37,24 @@ class _TimetablePageState extends State<TimetablePage> {
   ChartLesson? _picked;
   EditNote _note = EditNote.hint;
 
-  /// The two lessons that changed places last, for Undo.
-  (Lesson, Lesson)? _swapped;
+  @override
+  void initState() {
+    super.initState();
+    // News about one child's class opens on that child.
+    if (widget.arg == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final session = context.read<SessionStore>();
+      if (session.role != Role.parent) return;
+      final children = context.read<DirectoryStore>().childrenOf(session.me.id);
+      if (session.focusStudent.classId == widget.arg) return;
+      final child = children.where((c) => c.classId == widget.arg).firstOrNull;
+      if (child != null) session.pickChild(child.id);
+    });
+  }
+
+  /// Whether two lessons have just changed places, for Undo.
+  bool _swapped = false;
 
   /// Null when there is nobody to show.
   WeekOwner? _owner(SessionStore session, DirectoryStore directory) {
@@ -59,7 +76,7 @@ class _TimetablePageState extends State<TimetablePage> {
     _editing = true;
     _view = ChartView.week;
     _picked = null;
-    _swapped = null;
+    _swapped = false;
     _note = EditNote.hint;
   });
 
@@ -70,7 +87,7 @@ class _TimetablePageState extends State<TimetablePage> {
 
   void _say(EditNote note) => setState(() {
     _note = note;
-    _swapped = null;
+    _swapped = false;
   });
 
   Lesson? _lessonAt(Lesson lesson, Spot to) => context
@@ -84,19 +101,25 @@ class _TimetablePageState extends State<TimetablePage> {
     final a = from.lesson;
     final b = _lessonAt(a, to);
     if (b == null) return 'Grade ${a.classId} has no lesson then.';
-    for (final (who, there) in [(a, b), (b, a)]) {
-      final busy = timetable.clash(
-        who.teacherId,
-        there.weekday,
-        there.slot,
-        except: who.classId,
-      );
-      if (busy != null) {
-        return '${directory.nameOf(who.teacherId)} teaches $busy on '
-            '${weekdayName(there.weekday)}, lesson ${there.slot}.';
-      }
-    }
-    return null;
+    return switch (timetable.swapClash(a, b)) {
+      null => null,
+      (:final lesson, :final there, :final room, :final classId) =>
+        room
+            ? '${lesson.room} is taken by $classId on '
+                  '${weekdayName(there.weekday)}, lesson ${there.slot}.'
+            : '${directory.nameOf(lesson.teacherId)} teaches $classId on '
+                  '${weekdayName(there.weekday)}, lesson ${there.slot}.',
+    };
+  }
+
+  /// How many lessons are still looking for a stand-in.
+  int get _uncovered => coversOpen(context.read<TimetableStore>()).length;
+
+  /// What a change did to cover, when it left someone without a teacher.
+  String _coverNews(int before) {
+    final more = _uncovered - before;
+    if (more <= 0) return '';
+    return ' ${Fmt.count(more, 'lesson needs', 'lessons need')} cover now.';
   }
 
   bool _move(ChartLesson from, Spot to) {
@@ -108,31 +131,22 @@ class _TimetablePageState extends State<TimetablePage> {
       _say(EditNote.refused(reason ?? 'There is nothing to swap with.'));
       return false;
     }
-    final busy = timetable.swap(a, b);
-    if (busy != null) {
-      _say(EditNote.refused('$busy is already teaching then.'));
-      return false;
-    }
-    timetable.realignCovers();
+    final open = _uncovered;
+    timetable.swap(a, b);
     setState(() {
       _picked = null;
-      _swapped = (a, b);
+      _swapped = true;
       _note = EditNote.done(
         '${DirectoryStore.subject(a.subjectId).name} and '
-        '${DirectoryStore.subject(b.subjectId).name} have changed places.',
+        '${DirectoryStore.subject(b.subjectId).name} have changed places.'
+        '${_coverNews(open)}',
       );
     });
     return true;
   }
 
   void _undo() {
-    final (a, b) = _swapped!;
-    final timetable = context.read<TimetableStore>();
-    final nowA = timetable.lesson(a.classId, a.weekday, a.slot)!;
-    final nowB = timetable.lesson(b.classId, b.weekday, b.slot)!;
-    timetable
-      ..swap(nowA, nowB)
-      ..realignCovers();
+    context.read<TimetableStore>().undoSwap();
     _say(const EditNote.done('Put back as it was.'));
   }
 
@@ -162,6 +176,7 @@ class _TimetablePageState extends State<TimetablePage> {
   }
 
   Future<void> _edit(ChartLesson lesson) async {
+    final open = _uncovered;
     final result = await showLessonEditor(context, lesson.lesson);
     if (!mounted) return;
     switch (result) {
@@ -170,13 +185,14 @@ class _TimetablePageState extends State<TimetablePage> {
           EditNote.done(
             '${weekdayName(l.weekday)}, lesson ${l.slot} is now '
             '${DirectoryStore.subject(l.subjectId).name} with '
-            '${context.read<DirectoryStore>().nameOf(l.teacherId)}.',
+            '${context.read<DirectoryStore>().nameOf(l.teacherId)}.'
+            '${_coverNews(open)}',
           ),
         );
       case LessonSwap():
         setState(() {
           _picked = lesson;
-          _swapped = null;
+          _swapped = false;
           _note = EditNote.ready(
             'Tap the lesson to swap with '
             '${DirectoryStore.subject(lesson.lesson.subjectId).name}. Faded '
@@ -239,7 +255,7 @@ class _TimetablePageState extends State<TimetablePage> {
               onDone: _stopEditing,
               action: _picked != null
                   ? 'Cancel'
-                  : _swapped != null
+                  : _swapped && timetable.canUndoSwap
                   ? 'Undo'
                   : null,
               onAction: _picked != null
@@ -260,7 +276,7 @@ class _TimetablePageState extends State<TimetablePage> {
               onChanged: (o) => setState(() {
                 _chosen = o;
                 _picked = null;
-                _swapped = null;
+                _swapped = false;
                 _note = EditNote.hint;
               }),
             ),

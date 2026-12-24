@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
@@ -17,6 +19,13 @@ final class DayLesson {
   bool get needsCover => cover != null && !cover!.isAssigned;
 }
 
+/// Days a teacher has off.
+typedef Absence = ({String teacherId, DateTime from, DateTime to, String note});
+
+/// Why two lessons of a class cannot change places: the teacher or the room
+/// [lesson] needs is with [classId] at the time [there] is.
+typedef SwapClash = ({Lesson lesson, Lesson there, bool room, String classId});
+
 /// The bell schedule, the weekly timetable and stand-in teachers.
 class TimetableStore extends SchoolStore {
   TimetableStore(
@@ -30,6 +39,9 @@ class TimetableStore extends SchoolStore {
 
   final DirectoryStore directory;
   final InboxStore inbox;
+
+  /// Who has time off. [LeaveStore] knows, and says so here.
+  Iterable<Absence> Function() absences = () => const [];
 
   static const slots = 7;
   static const dayStart = 8 * 60;
@@ -119,7 +131,66 @@ class TimetableStore extends SchoolStore {
   Map<String, Lesson> _lessons;
   List<Cover> _covers;
 
-  List<Cover> get covers => List.unmodifiable(_covers);
+  /// The last swap, for as long as the timetable is just as it left it.
+  _Swap? _lastSwap;
+
+  /// Every lesson with a stand-in or in need of one. Nobody has to open cover
+  /// for a teacher who has left: until their lessons are given to someone else,
+  /// those of this week, or of the next once this one is over, are here.
+  List<Cover> get covers {
+    final today = clock.today;
+    final last = schoolWeek(nextSchoolDay(today)).last;
+    final left = lessonsLeftBehind;
+    return [
+      ..._covers,
+      if (left.isNotEmpty)
+        for (var d = today; !d.isAfter(last); d = addDays(d, 1))
+          for (final l in left)
+            if (l.weekday == d.weekday && _stored(d, l.classId, l.slot) == null)
+              ?_leftOpen(l, d),
+    ];
+  }
+
+  /// Lessons still in the name of someone who has left, in the order of the
+  /// week.
+  List<Lesson> get lessonsLeftBehind =>
+      _lessons.values.where((l) => _hasLeft(l.teacherId)).toList()..sort(
+        (a, b) => a.weekday != b.weekday
+            ? a.weekday - b.weekday
+            : a.slot != b.slot
+            ? a.slot - b.slot
+            : a.classId.compareTo(b.classId),
+      );
+
+  bool _hasLeft(String personId) =>
+      !(directory.find(personId)?.active ?? false);
+
+  /// Whether a teacher is off on a date, or has left.
+  bool isAway(String teacherId, DateTime date) =>
+      _hasLeft(teacherId) ||
+      absences().any(
+        (a) =>
+            a.teacherId == teacherId &&
+            !dayOf(date).isBefore(dayOf(a.from)) &&
+            !dayOf(date).isAfter(dayOf(a.to)),
+      );
+
+  /// Whether a lesson has yet to end.
+  bool isAhead(DateTime date, int slot) =>
+      dayOf(date).isAfter(clock.today) ||
+      (sameDay(date, clock.today) &&
+          periodForSlot(slot).end > clock.minuteOfDay);
+
+  /// Cover for a lesson whose teacher has left, or null when it is over.
+  Cover? _leftOpen(Lesson l, DateTime date) => !isAhead(date, l.slot)
+      ? null
+      : Cover(
+          id: 'left-${dayKey(date)}-${l.classId}-${l.slot}',
+          date: dayOf(date),
+          classId: l.classId,
+          slot: l.slot,
+          absentTeacherId: l.teacherId,
+        );
 
   Lesson? lesson(String classId, int weekday, int slot) =>
       _lessons['$classId-$weekday-$slot'];
@@ -141,6 +212,12 @@ class TimetableStore extends SchoolStore {
         ..sort((a, b) => a.slot.compareTo(b.slot));
 
   Cover? coverFor(DateTime date, String classId, int slot) {
+    if (_stored(date, classId, slot) case final cover?) return cover;
+    final l = lesson(classId, date.weekday, slot);
+    return l != null && _hasLeft(l.teacherId) ? _leftOpen(l, date) : null;
+  }
+
+  Cover? _stored(DateTime date, String classId, int slot) {
     for (final c in _covers) {
       if (c.slot == slot && c.classId == classId && sameDay(c.date, date)) {
         return c;
@@ -215,19 +292,12 @@ class TimetableStore extends SchoolStore {
       .firstOrNull
       ?.teacherId;
 
-  /// Teachers with nothing in a slot on a date, so they could cover it.
-  List<Staff> freeTeachers(DateTime date, int slot) {
-    final away = {
-      for (final c in _covers)
-        if (sameDay(c.date, date)) c.absentTeacherId,
-    };
-    return directory.teachers
-        .where((t) => !away.contains(t.id))
-        .where(
-          (t) => teacherDay(t.id, date).every((l) => l.lesson.slot != slot),
-        )
-        .toList();
-  }
+  /// Teachers who are in and have nothing in a slot on a date, so they could
+  /// cover it.
+  List<Staff> freeTeachers(DateTime date, int slot) => directory.teachers
+      .where((t) => !isAway(t.id, date))
+      .where((t) => teacherDay(t.id, date).every((l) => l.lesson.slot != slot))
+      .toList();
 
   /// The class a teacher would be double-booked with, or null when free.
   String? clash(String teacherId, int weekday, int slot, {String? except}) =>
@@ -242,20 +312,83 @@ class TimetableStore extends SchoolStore {
           .firstOrNull
           ?.classId;
 
-  // Actions ------------------------------------------------------------------
+  /// The class that has a room at a time, or null when it is empty.
+  String? _inRoom(String room, int weekday, int slot, {String? except}) =>
+      _lessons.values
+          .where(
+            (l) =>
+                l.room == room &&
+                l.weekday == weekday &&
+                l.slot == slot &&
+                l.classId != except,
+          )
+          .firstOrNull
+          ?.classId;
 
-  void setLesson(Lesson lesson) {
-    commit(() => _lessons = {..._lessons, lesson.key: lesson});
-    _tellClass(lesson.classId, 'Timetable changed', _describe(lesson));
+  /// Why two lessons of one class cannot change places, or null when they can.
+  SwapClash? swapClash(Lesson a, Lesson b) {
+    for (final (l, there) in [(a, b), (b, a)]) {
+      final taught = clash(
+        l.teacherId,
+        there.weekday,
+        there.slot,
+        except: l.classId,
+      );
+      final used = _inRoom(
+        l.room,
+        there.weekday,
+        there.slot,
+        except: l.classId,
+      );
+      if (taught ?? used case final other?) {
+        return (lesson: l, there: there, room: taught == null, classId: other);
+      }
+    }
+    return null;
   }
 
-  /// Swaps the subject, teacher and room of two slots in one class. Returns the
-  /// name of a teacher who would be double-booked, or null when it worked.
-  String? swap(Lesson a, Lesson b) {
-    final aMoved = clash(a.teacherId, b.weekday, b.slot, except: a.classId);
-    final bMoved = clash(b.teacherId, a.weekday, a.slot, except: b.classId);
-    if (aMoved != null) return directory.nameOf(a.teacherId);
-    if (bMoved != null) return directory.nameOf(b.teacherId);
+  // Actions ------------------------------------------------------------------
+
+  /// Gives one lesson another subject, teacher or room, every week.
+  void setLesson(Lesson lesson) {
+    final old = _lessons[lesson.key]!;
+    if (old.subjectId == lesson.subjectId &&
+        old.teacherId == lesson.teacherId &&
+        old.room == lesson.room) {
+      return;
+    }
+    commit(() => _lessons = {..._lessons, lesson.key: lesson});
+    realignCovers();
+    final subject = DirectoryStore.subject(lesson.subjectId).name;
+    final when = _when(lesson);
+    final teacher = directory.nameOf(lesson.teacherId);
+    _tellClass(
+      lesson.classId,
+      '$when is now $subject with $teacher in ${lesson.room}.',
+    );
+    if (old.teacherId == lesson.teacherId) {
+      return _tellTeacher(
+        lesson.teacherId,
+        'Your ${lesson.classId} lesson has changed',
+        '$when is now $subject in ${lesson.room}.',
+      );
+    }
+    _tellTeacher(
+      old.teacherId,
+      'You no longer teach ${lesson.classId} on $when',
+      '$teacher has the lesson from now on.',
+    );
+    _tellTeacher(
+      lesson.teacherId,
+      'You have a new lesson with ${lesson.classId}',
+      '$subject on $when, in ${lesson.room}.',
+    );
+  }
+
+  /// Swaps the subject, teacher and room of two slots in one class. Returns why
+  /// it cannot, or null when it worked.
+  SwapClash? swap(Lesson a, Lesson b) {
+    if (swapClash(a, b) case final clash?) return clash;
     final newA = b.copyWith(
       subjectId: a.subjectId,
       teacherId: a.teacherId,
@@ -266,97 +399,204 @@ class TimetableStore extends SchoolStore {
       teacherId: b.teacherId,
       room: b.room,
     );
+    final lessons = _lessons, covers = _covers;
     commit(() => _lessons = {..._lessons, newA.key: newA, newB.key: newB});
-    _tellClass(
-      a.classId,
-      'Timetable changed',
-      '${DirectoryStore.subject(a.subjectId).name} and '
-          '${DirectoryStore.subject(b.subjectId).name} have swapped places.',
+    realignCovers();
+    final about = newId('swap');
+    _lastSwap = _Swap(
+      about: about,
+      before: (lessons, covers),
+      after: (_lessons, _covers),
     );
+
+    String now(Lesson l) =>
+        '${DirectoryStore.subject(l.subjectId).name} is now '
+        '${_when(l)}, in ${l.room}.';
+    _tellClass(a.classId, '${now(newA)} ${now(newB)}', about: about);
+    for (final teacher in {a.teacherId, b.teacherId}) {
+      final theirs = [
+        for (final l in [newA, newB])
+          if (l.teacherId == teacher) l,
+      ];
+      _tellTeacher(
+        teacher,
+        theirs.length == 1
+            ? 'Your ${a.classId} lesson has moved'
+            : 'Your ${a.classId} lessons have moved',
+        theirs.map(now).join(' '),
+        about: about,
+      );
+    }
     return null;
   }
 
-  /// Opens a cover slot for every lesson [teacherId] will miss.
-  int openCovers(String teacherId, DateTime from, DateTime to, String note) {
-    final opened = <Cover>[];
-    for (var d = dayOf(from); !d.isAfter(dayOf(to)); d = addDays(d, 1)) {
-      for (final l in weekly(teacherId: teacherId, weekday: d.weekday)) {
-        if (coverFor(d, l.classId, l.slot) != null) continue;
-        opened.add(
-          Cover(
-            id: newId('cov'),
-            date: d,
-            classId: l.classId,
-            slot: l.slot,
-            absentTeacherId: teacherId,
-            note: note,
-          ),
-        );
+  /// Whether [undoSwap] would put things back exactly as they were. It would not
+  /// once anything else in the timetable has changed.
+  bool get canUndoSwap => switch (_lastSwap?.after) {
+    (final lessons, final covers) =>
+      identical(lessons, _lessons) && identical(covers, _covers),
+    null => false,
+  };
+
+  /// Takes back the last swap, the news about it, and what it did to cover.
+  void undoSwap() {
+    if (!canUndoSwap) return;
+    final _Swap(:about, before: (lessons, covers)) = _lastSwap!;
+    final gone = _covers;
+    commit(() {
+      _lessons = lessons;
+      _covers = covers;
+      _lastSwap = null;
+    });
+    inbox.withdraw(about);
+    // Whoever lost a lesson to cover has it again.
+    for (final c in covers) {
+      if (!c.isAssigned || gone.any((g) => identical(g, c))) continue;
+      _tellStandIn(c, c.coverTeacherId!, taking: true);
+    }
+  }
+
+  /// Brings cover in line with who is away and what they teach. Called whenever
+  /// either has changed.
+  ///
+  /// Everyone who is away gets cover for each lesson still to come. Cover that
+  /// is no longer needed goes, and a stand-in who cannot take a lesson after
+  /// all gives it back.
+  void realignCovers() {
+    bool needed(Cover c) =>
+        lesson(c.classId, c.date.weekday, c.slot)?.teacherId ==
+            c.absentTeacherId &&
+        isAway(c.absentTeacherId, c.date);
+    bool canTake(String teacherId, Cover c) =>
+        !isAway(teacherId, c.date) &&
+        weekly(
+          teacherId: teacherId,
+          weekday: c.date.weekday,
+        ).every((l) => l.slot != c.slot);
+
+    final next = <Cover>[], released = <Cover>[];
+    for (final c in _covers) {
+      final standIn = c.coverTeacherId;
+      if (!isAhead(c.date, c.slot)) {
+        next.add(c);
+        continue;
+      }
+      final keep = needed(c);
+      final taken = standIn != null && keep && canTake(standIn, c);
+      if (standIn != null && !taken) released.add(c);
+      if (keep) next.add(standIn != null && !taken ? c.assign(null) : c);
+    }
+    final fresh = <Cover>[];
+    for (final a in absences()) {
+      final from = a.from.isBefore(clock.today) ? clock.today : dayOf(a.from);
+      for (var d = from; !d.isAfter(dayOf(a.to)); d = addDays(d, 1)) {
+        for (final l in weekly(teacherId: a.teacherId, weekday: d.weekday)) {
+          if (!isAhead(d, l.slot)) continue;
+          bool same(Cover c) =>
+              c.slot == l.slot && c.classId == l.classId && sameDay(c.date, d);
+          if (next.any(same) || fresh.any(same)) continue;
+          fresh.add(
+            Cover(
+              id: newId('cov'),
+              date: d,
+              classId: l.classId,
+              slot: l.slot,
+              absentTeacherId: a.teacherId,
+              note: a.note,
+            ),
+          );
+        }
       }
     }
-    if (opened.isNotEmpty) commit(() => _covers = [..._covers, ...opened]);
-    return opened.length;
-  }
-
-  /// Brings cover back in line after lessons have moved: it follows the teacher
-  /// who is away. Lessons they no longer have are dropped, and any that moved
-  /// need someone again.
-  void realignCovers() {
-    bool ahead(Cover c) => !c.date.isBefore(clock.today);
-    final away = {
-      for (final c in _covers)
-        if (ahead(c)) (c.absentTeacherId, c.date, c.note),
-    };
-    final kept = [
-      for (final c in _covers)
-        if (!ahead(c) ||
-            lesson(c.classId, c.date.weekday, c.slot)?.teacherId ==
-                c.absentTeacherId)
-          c,
-    ];
-    if (kept.length != _covers.length) commit(() => _covers = kept);
-    for (final (teacher, date, note) in away) {
-      openCovers(teacher, date, date, note);
+    if (next.length != _covers.length ||
+        released.isNotEmpty ||
+        fresh.isNotEmpty) {
+      commit(() => _covers = [...next, ...fresh]);
+    }
+    for (final c in released) {
+      _tellStandIn(c, c.coverTeacherId!, taking: false);
     }
   }
 
+  /// Gives a lesson to a stand-in, or to nobody. Both the new one and whoever
+  /// had it before are told.
   void assignCover(String coverId, String? teacherId) {
-    final cover = _covers.firstWhere((c) => c.id == coverId);
+    final cover = covers.where((c) => c.id == coverId).firstOrNull;
+    final before = cover?.coverTeacherId;
+    if (cover == null || before == teacherId) return;
+    final next = cover.assign(teacherId);
     commit(
-      () => _covers = replaceWhere(
-        _covers,
-        (c) => c.id == coverId,
-        (c) => c.assign(teacherId),
-      ),
+      () => _covers = _covers.any((c) => c.id == coverId)
+          ? replaceWhere(_covers, (c) => c.id == coverId, (_) => next)
+          : [..._covers, next],
     );
-    if (teacherId == null) return;
-    final period = periodForSlot(cover.slot);
+    if (before != null) _tellStandIn(next, before, taking: false);
+    if (teacherId != null) _tellStandIn(next, teacherId, taking: true);
+  }
+
+  /// Each stand-in keeps one message about a lesson: the latest.
+  void _tellStandIn(Cover c, String teacherId, {required bool taking}) {
+    final about = '${c.id}/$teacherId';
+    inbox.withdraw(about);
+    final when =
+        '${periodForSlot(c.slot).label} on '
+        '${DateFormat('EEEE d MMMM').format(c.date)}';
+    final other = c.coverTeacherId;
+    _tellTeacher(
+      teacherId,
+      taking
+          ? 'You are covering ${c.classId}'
+          : 'You are no longer covering ${c.classId}',
+      taking
+          ? '$when for ${directory.nameOf(c.absentTeacherId)}. Thank you.'
+          : other == null || other == teacherId
+          ? '$when is no longer yours to take.'
+          : '$when is with ${directory.nameOf(other)} now.',
+      about: about,
+    );
+  }
+
+  void _tellTeacher(
+    String teacherId,
+    String title,
+    String body, {
+    String? about,
+  }) {
+    if (_hasLeft(teacherId)) return;
     inbox.notify(
       [teacherId],
       kind: AlertKind.notice,
-      title: 'You are covering ${cover.classId}',
-      body:
-          '${period.label} for ${directory.nameOf(cover.absentTeacherId)}. '
-          'Thank you.',
+      title: title,
+      body: body,
       link: 'timetable',
+      about: about,
     );
   }
 
-  void _tellClass(String classId, String title, String body) => inbox.notify(
-    [
-      for (final p in directory.reach(Audience(classIds: {classId})))
-        if (!p.role.isStaff) p.id,
-    ],
-    kind: AlertKind.notice,
-    title: title,
-    body: body,
-    link: 'timetable',
-  );
+  void _tellClass(String classId, String body, {String? about}) {
+    final reached = directory.reach(Audience(classIds: {classId}));
+    // A parent may have children in other classes, so theirs names this one.
+    for (final (role, title, link) in [
+      (Role.student, 'Timetable changed', 'timetable'),
+      (Role.parent, 'Timetable changed for $classId', 'timetable:$classId'),
+    ]) {
+      inbox.notify(
+        [
+          for (final p in reached)
+            if (p.role == role) p.id,
+        ],
+        kind: AlertKind.notice,
+        title: title,
+        body: body,
+        link: link,
+        about: about,
+      );
+    }
+  }
 
-  String _describe(Lesson l) =>
-      '${DirectoryStore.subject(l.subjectId).name} with '
-      '${directory.nameOf(l.teacherId)} is now '
-      '${periodForSlot(l.slot).label.toLowerCase()} in ${l.room}.';
+  /// `Tuesday, lesson 3`.
+  static String _when(Lesson l) =>
+      '${weekdayName(l.weekday)}, lesson ${l.slot}';
 
   @override
   String get key => 'timetable';
@@ -369,9 +609,21 @@ class TimetableStore extends SchoolStore {
 
   @override
   void restore(Json json) => commit(() {
+    _lastSwap = null;
     _lessons = {
       for (final l in json.list('lessons', Lesson.fromJson)) l.key: l,
     };
     _covers = json.list('covers', Cover.fromJson);
   });
+}
+
+typedef _Week = (Map<String, Lesson> lessons, List<Cover> covers);
+
+/// A swap that can still be taken back, and what its news is filed under.
+final class _Swap {
+  const _Swap({required this.about, required this.before, required this.after});
+
+  final String about;
+  final _Week before;
+  final _Week after;
 }

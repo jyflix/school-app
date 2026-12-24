@@ -47,13 +47,17 @@ List<Candidate> candidatesFor(TimetableStore timetable, Cover cover) {
 }
 
 /// Lessons from now on that were handed over, soonest first.
-List<Cover> coversAhead(TimetableStore timetable, SchoolClock clock) => [
+List<Cover> coversAhead(TimetableStore timetable) => [
   for (final c in timetable.covers)
-    if (c.date.isAfter(clock.today) ||
-        (sameDay(c.date, clock.today) &&
-            TimetableStore.periodForSlot(c.slot).end > clock.minuteOfDay))
+    if (timetable.isAhead(c.date, c.slot))
       if (lessonOf(timetable, c) != null) c,
 ]..sort(bySlot);
+
+/// Those of [coversAhead] that still need someone.
+List<Cover> coversOpen(TimetableStore timetable) => [
+  for (final c in coversAhead(timetable))
+    if (!c.isAssigned) c,
+];
 
 int bySlot(Cover a, Cover b) {
   final day = a.date.compareTo(b.date);

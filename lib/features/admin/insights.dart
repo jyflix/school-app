@@ -17,7 +17,8 @@ class InsightsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final today = context.select((SchoolClock c) => c.today);
-    final weeks = weeksInSchool(context.watch<AttendanceStore>());
+    final attendance = context.watch<AttendanceStore>();
+    final weeks = weeksInSchool(attendance);
     final exams = context.watch<ExamStore>();
     final published = exams.published;
     final latest = published.lastOrNull;
@@ -65,7 +66,7 @@ class InsightsPage extends StatelessWidget {
         ),
         Question(
           'Are fees coming in?',
-          finding: feesFinding(finance, context.fmt),
+          finding: feesFinding(finance, attendance.termStart, context.fmt),
           mini: MiniChart.parts([
             [for (final m in fees) m.billed.toDouble()],
             [for (final m in fees) m.paid.toDouble()],

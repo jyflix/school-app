@@ -5,30 +5,12 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'week_owner.dart';
 
-/// Roles the rest of the app always needs someone in: requests, tickets, fees
-/// and fines are sent to them.
-const _neverEmpty = {
-  Role.admin,
-  Role.accountant,
-  Role.librarian,
-  Role.frontDesk,
-};
-
 /// Why someone cannot be marked as left yet, or null when they can.
 String? reasonToStay(DirectoryStore directory, Person person, String meId) {
   if (person.id == meId) {
     return 'This is you, so someone else has to mark you as left.';
   }
   switch (person) {
-    case Staff s when _neverEmpty.contains(s.role):
-      final others = directory.staffMembers.where(
-        (o) => o.role == s.role && o.id != s.id,
-      );
-      return others.isNotEmpty
-          ? null
-          : '${s.displayName} is the only '
-                '${s.role == Role.frontDesk ? 'person at the front desk' : s.role.label.toLowerCase()}. '
-                'Add someone else before they leave.';
     case Guardian g:
       final children = directory.childrenOf(g.id);
       final alone = [
@@ -54,10 +36,22 @@ List<Guardian> _goingToo(DirectoryStore directory, Student student) => [
 Future<bool> markAsLeft(BuildContext context, Person person) async {
   final directory = context.read<DirectoryStore>();
   final timetable = context.read<TimetableStore>();
+  final leave = context.read<LeaveStore>();
+  final canteen = context.read<CanteenStore>();
   final parents = person is Student
       ? _goingToo(directory, person)
       : const <Guardian>[];
   final lessons = lessonsAWeek(timetable, person.id);
+  final lastOffice =
+      person is Staff &&
+      const {
+        Role.accountant,
+        Role.librarian,
+        Role.frontDesk,
+      }.contains(person.role) &&
+      !directory.staffMembers.any(
+        (s) => s.role == person.role && s.id != person.id,
+      );
   final leads = [
     for (final c in directory.classes)
       if (c.homeroomTeacherId == person.id) c.id,
@@ -72,10 +66,13 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
         '${Fmt.list([for (final g in parents) g.name])} '
             '${parents.length == 1 ? 'has' : 'have'} no other child here, so '
             'they are marked as left too.',
+      if (lastOffice)
+        'Nobody else has this job. Until someone does, messages for the '
+            '${person.role.label.toLowerCase()} come to you.',
       if (leads.isNotEmpty) '${Fmt.list(leads)} will need a new class teacher.',
       if (lessons > 0)
         'Their ${Fmt.count(lessons, 'lesson')} a week '
-            '${lessons == 1 ? 'stays' : 'stay'} in their name until you give '
+            '${lessons == 1 ? 'needs' : 'need'} cover until you give '
             '${lessons == 1 ? 'it' : 'them'} to someone else.',
     ].join('\n\n'),
     action: 'Mark as left',
@@ -86,11 +83,24 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
   for (final g in parents) {
     directory.setActive(g.id, active: false);
   }
+  timetable.realignCovers();
+  // Nor is lunch cooked for them. What was paid goes back to the wallet.
+  if (person is Student) canteen.cancelAhead(person.id);
+  // Nobody has to decide about time off for someone who has gone.
+  for (final asker in {
+    person.id,
+    if (person is Student) ...person.guardianIds,
+  }) {
+    for (final r in leave.madeBy(asker)) {
+      if (r.personId == person.id) leave.withdraw(r.id);
+    }
+  }
   return true;
 }
 
 /// Undoes [markAsLeft], along with any parent who went with a student.
-void bringBack(DirectoryStore directory, Person person) {
+void bringBack(BuildContext context, Person person) {
+  final directory = context.read<DirectoryStore>();
   directory.setActive(person.id, active: true);
   if (person case Student s) {
     for (final id in s.guardianIds) {
@@ -99,4 +109,5 @@ void bringBack(DirectoryStore directory, Person person) {
       }
     }
   }
+  context.read<TimetableStore>().realignCovers();
 }

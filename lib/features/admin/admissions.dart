@@ -61,6 +61,8 @@ class _AdmissionsPageState extends State<AdmissionsPage> {
       '${a.name} moved to ${to.label}',
       action: 'Undo',
       onAction: () {
+        // They may have been moved on again, or taken off the list.
+        if (!store.at(to).any((x) => x.id == a.id)) return;
         store.move(a.id, from);
         if (!mounted) return;
         _path.currentState?.travel(faceOf(a), from: to, to: from);

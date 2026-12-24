@@ -91,8 +91,13 @@ class _InvoicesPageState extends State<InvoicesPage> {
       for (final b in shown)
         if (picked?.contains(b.id) ?? false) b,
     ];
+    // Nobody is reminded of the same bill twice in a day.
+    final fresh = [
+      for (final b in chosen)
+        if (!finance.wasReminded(b)) b,
+    ];
     final families = {
-      for (final b in chosen) ...directory.student(b.studentId).guardianIds,
+      for (final b in fresh) ...directory.student(b.studentId).guardianIds,
     }.length;
     final canRemind = _filter != InvoiceState.paid && shown.isNotEmpty;
 
@@ -141,9 +146,11 @@ class _InvoicesPageState extends State<InvoicesPage> {
               main: AppButton(
                 chosen.isEmpty
                     ? 'Remind'
+                    : fresh.isEmpty
+                    ? 'Reminded today'
                     : 'Remind ${Fmt.count(families, 'parent')}',
                 wide: true,
-                onPressed: chosen.isEmpty ? null : () => _remind(chosen),
+                onPressed: fresh.isEmpty ? null : () => _remind(fresh),
               ),
             ),
       slivers: [

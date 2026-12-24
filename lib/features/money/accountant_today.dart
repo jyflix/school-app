@@ -16,16 +16,16 @@ class AccountantToday extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceStore>();
-    final today = context.select((SchoolClock c) => c.today);
+    context.select((SchoolClock c) => c.today);
     final late = finance.overdue;
-    final waiting = finance.unpaidStaff(today);
+    final due = finance.unpaidMonths().firstOrNull;
     return TodayFrame(
       momentAt: (minute) => bellMoment(context, minute),
       children: [
         const SizedBox(height: 22),
         const _Figures(),
         if (late.isNotEmpty) _Late(late),
-        if (waiting.isNotEmpty) _Payday(waiting),
+        if (due != null) _Payday(due),
         const _CameIn(),
       ],
     );
@@ -81,8 +81,7 @@ class _Late extends StatelessWidget {
     // Those not reminded yet today.
     final quiet = [
       for (final b in bills)
-        if (b.remindedAt case final at when at == null || !sameDay(at, fmt.now))
-          b,
+        if (!context.read<FinanceStore>().wasReminded(b)) b,
     ];
     final parents = {
       for (final b in quiet) ...directory.student(b.studentId).guardianIds,
@@ -141,26 +140,31 @@ class _Late extends StatelessWidget {
   }
 }
 
-/// Shown while anyone is still to be paid this month.
+/// The oldest month anyone is still to be paid for.
 class _Payday extends StatelessWidget {
-  const _Payday(this.waiting);
+  const _Payday(this.month);
 
-  final List<Staff> waiting;
+  final DateTime month;
 
   @override
   Widget build(BuildContext context) {
     final finance = context.read<FinanceStore>();
     final fmt = context.fmt;
+    final waiting = finance.unpaidStaff(month);
     final net = waiting.fold(
       0,
-      (sum, s) => sum + finance.preview(s, fmt.now).net,
+      (sum, s) => sum + finance.preview(s, month).net,
     );
+    final over = !DateTime(month.year, month.month + 1).isAfter(fmt.now);
     return Section(
-      title: '${fmt.month(fmt.now)} pay',
+      title: '${fmt.month(month)} pay',
       child: RowTile(
         leading: IconMark(Feature.payroll.icon, quiet: true),
         title: Fmt.count(waiting.length, 'person to pay', 'people to pay'),
         subtitle: '${fmt.money(net)} in all',
+        trailing: over
+            ? const Tag('Late', icon: Symbols.schedule_rounded, tone: Tone.warn)
+            : null,
         onTap: () => context.open(Feature.payroll),
       ),
     );
