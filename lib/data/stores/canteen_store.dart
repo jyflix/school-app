@@ -57,6 +57,12 @@ class CanteenStore extends SchoolStore {
       .where((o) => o.studentId == studentId && sameDay(o.date, date))
       .firstOrNull;
 
+  /// Everyone's orders for a date.
+  List<MealOrder> ordersOn(DateTime date) => [
+    for (final o in _orders)
+      if (sameDay(o.date, date)) o,
+  ];
+
   /// How many of each dish the kitchen needs on a date.
   Map<Dish, int> kitchenCount(DateTime date) {
     final counts = <Dish, int>{};

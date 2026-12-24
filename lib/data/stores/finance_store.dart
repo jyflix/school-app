@@ -54,6 +54,16 @@ class FinanceStore extends SchoolStore {
       _invoices.values.fold(0, (sum, i) => sum + (i.isPaid ? 0 : i.balance));
   int get billed => _invoices.values.fold(0, (sum, i) => sum + i.total);
 
+  /// What the bills sent since [start] add up to, and how much of that has come
+  /// in.
+  ({int billed, int paid}) billedSince(DateTime start) {
+    final recent = _invoices.values.where((i) => !i.issuedOn.isBefore(start));
+    return (
+      billed: recent.fold(0, (sum, i) => sum + i.total),
+      paid: recent.fold(0, (sum, i) => sum + i.paid),
+    );
+  }
+
   // Payments -----------------------------------------------------------------
 
   /// Newest first.
@@ -249,6 +259,12 @@ class FinanceStore extends SchoolStore {
   List<Payslip> payslipsFor(String staffId) =>
       _payslips.where((p) => p.staffId == staffId).toList()
         ..sort((a, b) => b.month.compareTo(a.month));
+
+  /// Everyone's payslips for one month.
+  List<Payslip> payslipsIn(DateTime month) => [
+    for (final p in _payslips)
+      if (p.month.year == month.year && p.month.month == month.month) p,
+  ];
 
   bool isPaid(String staffId, DateTime month) => _payslips.any(
     (p) =>
