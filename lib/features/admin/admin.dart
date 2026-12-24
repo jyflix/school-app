@@ -1,25 +1,22 @@
-import 'package:material_ui/material_ui.dart';
-
 import '../../app/nav.dart';
-import '../../app/today_frame.dart';
-import '../../core/core.dart';
+import 'admissions.dart';
+import 'applicant_page.dart';
+import 'cover.dart';
+import 'insights.dart';
+import 'people.dart';
+import 'person_page.dart';
+import 'school.dart';
+import 'timetable.dart';
 
-class AdminToday extends StatelessWidget {
-  const AdminToday({super.key});
-
-  @override
-  Widget build(BuildContext context) => TodayFrame(
-    momentAt: (minute) => bellMoment(context, minute),
-    children: const [],
-  );
-}
+export 'today.dart' show AdminToday;
 
 /// Pages for this part of the app.
 final adminPages = <Feature, PageBuilder>{
-  Feature.people: (arg) => PageFrame(title: Feature.people.title),
-  Feature.insights: (arg) => PageFrame(title: Feature.insights.title),
-  Feature.admissions: (arg) => PageFrame(title: Feature.admissions.title),
-  Feature.timetable: (arg) => PageFrame(title: Feature.timetable.title),
-  Feature.cover: (arg) => PageFrame(title: Feature.cover.title),
-  Feature.school: (arg) => PageFrame(title: Feature.school.title),
+  Feature.people: (arg) => arg == null ? const PeoplePage() : PersonPage(arg),
+  Feature.insights: (_) => const InsightsPage(),
+  Feature.admissions: (arg) =>
+      arg == null ? const AdmissionsPage() : ApplicantPage(arg),
+  Feature.timetable: (arg) => TimetablePage(arg: arg),
+  Feature.cover: (_) => const CoverPage(),
+  Feature.school: (_) => const SchoolPage(),
 };

@@ -65,6 +65,10 @@ class AdmissionsStore extends SchoolStore {
     ),
   );
 
+  /// Takes a family off the list when they no longer want a place.
+  void remove(String id) =>
+      commit(() => _applicants = _applicants.where((a) => a.id != id).toList());
+
   /// Turns an applicant into a student in [classId].
   Student enrol(String id, String classId) {
     final a = _applicants.firstWhere((a) => a.id == id);
