@@ -98,7 +98,9 @@ class _Actions extends StatelessWidget {
       AppButton(
         'Check a pass',
         kind: ButtonKind.soft,
-        onPressed: () => context.open(Feature.passes),
+        // A page of its own, since the tab may have been left on the list.
+        onPressed: () =>
+            context.push(const PassesPage(), name: Feature.passes.name),
       ),
     ];
     return Padding(
@@ -134,7 +136,8 @@ class _PickUps extends StatelessWidget {
     return Section(
       title: 'Leaving early today',
       action: 'All passes',
-      onAction: () => context.open(Feature.passes),
+      onAction: () =>
+          context.push(const PassesPage(list: true), name: Feature.passes.name),
       child: passes.isEmpty
           ? Text(
               'Nobody so far. Gate passes for today show here.',

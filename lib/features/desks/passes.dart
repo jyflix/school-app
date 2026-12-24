@@ -13,14 +13,17 @@ import 'pass_ticket.dart';
 
 /// Gate passes: check the code someone shows, or see who is expected.
 class PassesPage extends StatefulWidget {
-  const PassesPage({super.key});
+  const PassesPage({super.key, this.list = false});
+
+  /// Starts on who is expected instead of the code.
+  final bool list;
 
   @override
   State<PassesPage> createState() => _PassesPageState();
 }
 
 class _PassesPageState extends State<PassesPage> {
-  bool _list = false;
+  late bool _list = widget.list;
 
   @override
   Widget build(BuildContext context) {
