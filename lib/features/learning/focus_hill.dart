@@ -83,6 +83,10 @@ class FocusHill extends StatelessWidget {
 
   static const lengths = [15, 25, 45];
 
+  /// Keeps the time in one place while what is under it changes.
+  static Widget _fromTheTop(Widget? current, List<Widget> old) =>
+      Stack(alignment: Alignment.topCenter, children: [...old, ?current]);
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) => SingleChildScrollView(
@@ -97,6 +101,7 @@ class FocusHill extends StatelessWidget {
           ),
           child: AnimatedSwitcher(
             duration: context.motion(Motion.slow),
+            layoutBuilder: _fromTheTop,
             child: stage == FocusStage.done
                 ? _Done(
                     key: const ValueKey('done'),
@@ -135,6 +140,7 @@ class FocusHill extends StatelessWidget {
         const SizedBox(height: 22),
         AnimatedSwitcher(
           duration: context.motion(Motion.base),
+          layoutBuilder: _fromTheTop,
           child: choosing ? _choices(context) : _controls(context),
         ),
       ],

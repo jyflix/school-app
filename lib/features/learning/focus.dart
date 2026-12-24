@@ -59,8 +59,7 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
 
   /// Where the sun is on its way across the day.
   double get _t => switch (_stage) {
-    FocusStage.running ||
-    FocusStage.paused => _noon + (1 - _noon) * _timer.share,
+    FocusStage.running || FocusStage.paused => sunAt(_timer.share),
     _ => lerpDouble(
       _glideFrom,
       _glideTo,

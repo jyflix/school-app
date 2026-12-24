@@ -7,8 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'card_face.dart';
-import 'held_card.dart';
+import 'card_flight.dart';
 import 'card_pile.dart';
+import 'held_card.dart';
 
 /// A stack of flashcards to work through by hand.
 ///
@@ -65,7 +66,7 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
   );
 
   final _drag = ValueNotifier(Offset.zero);
-  final _flights = <_Flight>[];
+  final _flights = <CardFlight>[];
   Offset _letGoAt = Offset.zero;
   Size _area = Size.zero;
 
@@ -82,11 +83,15 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
   /// screen for a moment while the page moves on, and must not show it twice.
   Object? _gone;
 
+  /// For a card let go too early.
   static const _elastic = SpringDescription(
     mass: 1,
     stiffness: 360,
     damping: 25,
   );
+
+  /// For a card called back, which must not swing past to the other side.
+  static const _firm = SpringDescription(mass: 1, stiffness: 190, damping: 28);
 
   /// How far sideways a card has to be dragged to count.
   double get _enough => math.min(110, _area.width * .27);
@@ -120,6 +125,22 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
     _home.stop();
     _lean = 1;
     _send(known: known, speed: Offset.zero, pushed: true);
+  }
+
+  /// Takes back a card that was sorted. It returns from the side it left by, or
+  /// from wherever it is when it has not landed yet.
+  void bringBack(Object tag, {required bool known}) {
+    final flying = _flights.where((f) => f.tag == tag).firstOrNull;
+    final from =
+        flying?.offset ?? Offset((known ? 1 : -1) * _area.width * 1.1, 24);
+    flying?.controller.stop();
+    if (flying != null) _land(flying);
+    Haptic.tick(context);
+    _gone = null;
+    _lean = 1;
+    _rise.value = 1;
+    _drag.value = from;
+    _goHome(_firm);
   }
 
   /// Riffles the cards and calls [swap] to change their order half way.
@@ -160,20 +181,24 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
   }
 
   void _springBack(Offset speed) {
+    final at = _drag.value;
+    // The part of the finger's speed that points home.
+    final towards = at == Offset.zero
+        ? 0.0
+        : -(speed.dx * at.dx + speed.dy * at.dy) / at.distanceSquared;
+    _goHome(_elastic, towards.clamp(-12.0, 12.0));
+  }
+
+  /// Runs the top card back to the middle of the stack.
+  void _goHome(SpringDescription spring, [double speed = 0]) {
     _letGoAt = _drag.value;
     if (context.calm || _letGoAt == Offset.zero) {
       _drag.value = Offset.zero;
       return;
     }
-    // The part of the finger's speed that points home.
-    final towards =
-        -(speed.dx * _letGoAt.dx + speed.dy * _letGoAt.dy) /
-        _letGoAt.distanceSquared;
     _home
       ..value = 0
-      ..animateWith(
-        SpringSimulation(_elastic, 0, 1, towards.clamp(-12.0, 12.0)),
-      );
+      ..animateWith(SpringSimulation(spring, 0, 1, speed));
   }
 
   void _send({
@@ -192,11 +217,10 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
         from.dy + (pushed ? 20 : (speed.dy * .16).clamp(-160, 160)),
       );
       final pace = speed.dx.abs().clamp(1500, 4200);
-      final flight = _Flight(
+      final flight = CardFlight(
         tag: top.tag,
         card: top.card,
         turned: widget.turned,
-        known: known,
         from: from,
         to: to,
         lean: _lean,
@@ -224,7 +248,7 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
     widget.onSort(known: known);
   }
 
-  void _land(_Flight flight) {
+  void _land(CardFlight flight) {
     setState(() => _flights.remove(flight));
     // The card is still on screen until this frame is drawn.
     WidgetsBinding.instance.addPostFrameCallback(
@@ -272,7 +296,14 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
               if (widget.cards.firstOrNull case final top?
                   when top.tag != _gone)
                 _top(size),
-              for (final f in _flights) _flying(f, size),
+              for (final f in _flights)
+                FlyingCard(
+                  f,
+                  key: ValueKey((f.tag, 'gone')),
+                  subjectId: widget.subjectId,
+                  enough: _enough,
+                  size: size,
+                ),
             ],
           ),
         ),
@@ -362,49 +393,4 @@ class CardStackState extends State<CardStack> with TickerProviderStateMixin {
       },
     );
   }
-
-  Widget _flying(_Flight f, Size size) => AnimatedBuilder(
-    key: ValueKey((f.tag, 'gone')),
-    animation: f.controller,
-    child: IgnorePointer(
-      child: ExcludeSemantics(
-        child: CardFace(f.card, widget.subjectId, back: f.turned),
-      ),
-    ),
-    builder: (context, child) {
-      final t = f.curve.transform(f.controller.value);
-      return HeldCard(
-        offset: Offset.lerp(f.from, f.to, t)!,
-        lean: f.lean,
-        enough: _enough,
-        size: size,
-        child: child!,
-      );
-    },
-  );
-}
-
-/// A card that has been let go and is on its way off the screen.
-class _Flight {
-  const _Flight({
-    required this.tag,
-    required this.card,
-    required this.turned,
-    required this.known,
-    required this.from,
-    required this.to,
-    required this.lean,
-    required this.curve,
-    required this.controller,
-  });
-
-  final Object tag;
-  final FlashCard card;
-  final bool turned;
-  final bool known;
-  final Offset from;
-  final Offset to;
-  final double lean;
-  final Curve curve;
-  final AnimationController controller;
 }
