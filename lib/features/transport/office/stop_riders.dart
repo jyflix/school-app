@@ -1,0 +1,64 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../app/nav.dart';
+import '../../../app/people.dart';
+import '../../../core/core.dart';
+import '../../../data/data.dart';
+import '../shared/words.dart';
+
+/// Who uses a stop, and how each of them stands on this run.
+Future<void> showStopRiders(BuildContext context, Trip trip, BusStop stop) =>
+    showSheet<void>(
+      context,
+      title: stop.name,
+      message: '${trip.run.title}, ${context.fmt.minute(dueAt(trip, stop))}',
+      builder: (_) => _StopRiders(trip, stop),
+    );
+
+class _StopRiders extends StatelessWidget {
+  const _StopRiders(this.shown, this.stop);
+
+  final Trip shown;
+  final BusStop stop;
+
+  @override
+  Widget build(BuildContext context) {
+    watchAway(context);
+    final transport = context.watch<TransportStore>();
+    final trip = transport.trip(shown.routeId, shown.run, date: shown.date);
+    return Rows(
+      indent: 58,
+      children: [
+        for (final s in transport.riders(trip.routeId, stopId: stop.id))
+          PersonTile(
+            s,
+            trailing: _standing(context, trip, s),
+            onTap: () {
+              final navigator = Navigator.of(context);
+              final page = navigator.context;
+              navigator.pop();
+              page.open(Feature.studentProfile, arg: s.id);
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget? _standing(BuildContext context, Trip trip, Student rider) {
+    if (trip.dropped.contains(rider.id)) {
+      return Tag(
+        trip.run == TripRun.morning ? 'At school' : 'Got off',
+        icon: Symbols.check_rounded,
+        tone: Tone.good,
+      );
+    }
+    if (trip.boarded.contains(rider.id)) {
+      return const Tag('On the bus', tone: Tone.live);
+    }
+    return switch (whyAway(context, trip, rider)) {
+      final why? => Tag(why),
+      null => null,
+    };
+  }
+}

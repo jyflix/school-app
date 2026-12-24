@@ -1,0 +1,264 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/core.dart';
+import '../../../data/data.dart';
+import '../map/bus_map.dart';
+import '../shared/words.dart';
+import 'late_sheet.dart';
+import 'rider_tiles.dart';
+import 'seat_check.dart';
+import 'stop_work.dart';
+
+/// Under the map during a run: the stop, in the largest type on the page, and
+/// who gets on or off there.
+class OnTheRoad extends StatelessWidget {
+  const OnTheRoad({
+    super.key,
+    required this.trip,
+    required this.map,
+    required this.seatsChecked,
+    required this.onSeatsChecked,
+  });
+
+  final Trip trip;
+  final BusMapHandle map;
+  final bool seatsChecked;
+  final VoidCallback onSeatsChecked;
+
+  /// Ticks a rider, and sends their picture hopping onto the bus or off it.
+  void _tick(BuildContext context, Student rider, {int place = 0}) {
+    final transport = context.read<TransportStore>();
+    final now = transport.trip(trip.routeId, trip.run);
+    final work = StopWork.of(context, now);
+    final hops = !work.done(rider);
+    final picture = rectOf(PictureKey(rider.id));
+    final bus = map.busRect;
+    work.boarding
+        ? transport.tickOn(now, rider.id)
+        : transport.tickOff(now, rider.id);
+    if (!hops || bus == null || picture == null) return;
+    _hop(
+      context,
+      rider,
+      from: work.boarding ? picture : bus,
+      to: work.boarding ? bus : picture,
+      place: place,
+    );
+  }
+
+  /// The hop itself. It always runs from the page's own context, which outlives
+  /// the button that was pressed.
+  Future<void> _hop(
+    BuildContext context,
+    Student rider, {
+    required Rect from,
+    required Rect to,
+    required int place,
+  }) async {
+    await flyTo(
+      context,
+      from: from,
+      to: to,
+      lift: 96,
+      // One behind the other when several go at once.
+      duration: Duration(milliseconds: 620 + place * 90),
+      child: Avatar(rider, size: 56),
+    );
+    if (!context.mounted) return;
+    Haptic.tick(context);
+    map.bob();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    watchAway(context);
+    final transport = context.watch<TransportStore>();
+    final type = context.type;
+    final p = context.colors;
+    final work = StopWork.of(context, trip);
+    final minutes = transport.minutesTo(trip, work.stop.id);
+    final last = transport.isLastStop(trip);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            if (trip.moving) ...[const LiveDot(), const SizedBox(width: 8)],
+            Text(
+              trip.moving ? 'Next stop' : 'Now at',
+              style: type.heading.copyWith(color: p.inkSoft),
+            ),
+            const Spacer(),
+            if (trip.moving && minutes != null)
+              Odometer(
+                Fmt.minutes(minutes),
+                style: type.heading.copyWith(color: p.ink),
+              ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Semantics(
+          header: true,
+          child: Swap(
+            value: work.stop.id,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(work.stop.name, maxLines: 1, style: type.hero),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _Due(trip, work.stop)),
+            const SizedBox(width: 10),
+            AppButton(
+              trip.delayMinutes > 0 ? 'Change' : 'Running late',
+              icon: Symbols.schedule_rounded,
+              kind: ButtonKind.soft,
+              onPressed: () => reportLate(context, trip),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        if (trip.moving)
+          _WhoIsNext(work)
+        else ...[
+          if (work.riders.isNotEmpty) ...[
+            _Tally(
+              work,
+              onAll: () {
+                for (final (i, s) in work.missing(context).indexed) {
+                  _tick(context, s, place: i);
+                }
+              },
+            ),
+            const SizedBox(height: 6),
+            RidersHere(work: work, onTick: (s) => _tick(context, s)),
+          ] else if (!last)
+            Text('Nobody gets off here today.', style: type.body),
+          if (last) ...[
+            const SizedBox(height: 14),
+            SeatCheck(
+              seats: transport.route(trip.routeId).capacity,
+              // In the morning everyone walks off at school together.
+              stillOn: trip.run == TripRun.morning
+                  ? const []
+                  : onBoard(transport, trip),
+              checked: seatsChecked,
+              onCheck: onSeatsChecked,
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class _Due extends StatelessWidget {
+  const _Due(this.trip, this.stop);
+
+  final Trip trip;
+  final BusStop stop;
+
+  @override
+  Widget build(BuildContext context) {
+    final late = delayWords(trip);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Due ${context.fmt.minute(dueAt(trip, stop))}',
+          style: context.type.heading,
+        ),
+        if (late != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Tag(late, icon: Symbols.schedule_rounded, tone: Tone.warn),
+          ),
+      ],
+    );
+  }
+}
+
+/// While driving there is nothing to tick, so this only says who to look for.
+class _WhoIsNext extends StatelessWidget {
+  const _WhoIsNext(this.work);
+
+  final StopWork work;
+
+  @override
+  Widget build(BuildContext context) {
+    final expected = work.expected(context);
+    final school = !work.boarding && work.trip.run == TripRun.morning;
+    final n = expected.length;
+    return Row(
+      children: [
+        if (expected.isNotEmpty) ...[
+          AvatarStack([...expected], size: 46, max: 5),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: Text(
+            school
+                ? 'Everyone gets off here'
+                : n == 0
+                ? 'Nobody to stop for'
+                : work.boarding
+                ? '$n to pick up'
+                : '$n to drop off',
+            style: context.type.heading,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// How many of the riders here have been ticked.
+class _Tally extends StatelessWidget {
+  const _Tally(this.work, {required this.onAll});
+
+  final StopWork work;
+
+  /// Ticks a whole busload at once.
+  final VoidCallback onAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.colors;
+    final expected = work.expected(context);
+    final done = work.doneCount;
+    final all = done >= expected.length;
+    final words = work.boarding
+        ? (all ? 'Everyone is on' : '$done of ${expected.length} on the bus')
+        : (all ? 'Everyone is off' : '$done of ${expected.length} got off');
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          if (all) ...[
+            DrawnTick(color: p.goodText, size: 24),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Swap(
+              value: words,
+              child: Text(words, style: context.type.heading),
+            ),
+          ),
+          if (work.riders.length > 8 && !all)
+            AppButton(
+              'Everyone is on',
+              small: true,
+              kind: ButtonKind.soft,
+              icon: Symbols.done_all_rounded,
+              onPressed: onAll,
+            ),
+        ],
+      ),
+    );
+  }
+}

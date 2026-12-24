@@ -37,6 +37,9 @@ class TransportStore extends SchoolStore {
   Map<String, Trip> _trips;
   List<VehicleCheck> _checks;
 
+  /// When riders were ticked on and off. See [tickOn] and [tickOff].
+  Map<String, DateTime> _ticks = {};
+
   BusRoute route(String id) => routes.firstWhere((r) => r.id == id);
   BusRoute? routeOfDriver(String driverId) =>
       routes.where((r) => r.driverId == driverId).firstOrNull;
@@ -191,12 +194,83 @@ class TransportStore extends SchoolStore {
     );
   }
 
+  /// [toggleBoarded], and remembers when.
+  void tickOn(Trip t, String studentId) {
+    _noteTime(_tickKey(t, studentId, 'on'));
+    toggleBoarded(t, studentId);
+  }
+
+  /// [toggleDropped], and remembers when.
+  void tickOff(Trip t, String studentId) {
+    _noteTime(_tickKey(t, studentId, 'off'));
+    toggleDropped(t, studentId);
+  }
+
+  /// When a rider got on. Null when they have not, or nobody noted the time.
+  DateTime? gotOnAt(Trip t, String studentId) => t.boarded.contains(studentId)
+      ? _ticks[_tickKey(t, studentId, 'on')]
+      : null;
+
+  /// When a rider got off. In the morning that is when the bus reached school.
+  DateTime? gotOffAt(Trip t, String studentId) => !t.dropped.contains(studentId)
+      ? null
+      : t.run == TripRun.morning
+      ? t.finishedAt
+      : _ticks[_tickKey(t, studentId, 'off')];
+
+  String _tickKey(Trip t, String studentId, String way) =>
+      '${t.id}/$studentId/$way';
+
+  /// Only today's times are worth keeping.
+  void _noteTime(String key) => _ticks = {
+    for (final e in _ticks.entries)
+      if (sameDay(e.value, now)) e.key: e.value,
+    key: now,
+  };
+
   /// Marks a rider as not travelling on this trip.
   void toggleSkipped(Trip t, String studentId) {
     final next = {...t.skipped};
     if (!next.remove(studentId)) next.add(studentId);
     _save(
       t.copyWith(skipped: next, boarded: {...t.boarded}..remove(studentId)),
+    );
+  }
+
+  /// Marks riders who were not at the stop, and tells their families.
+  void leaveWithout(Trip t, Iterable<String> studentIds) {
+    if (studentIds.isEmpty) return;
+    _save(t.copyWith(skipped: {...t.skipped, ...studentIds}));
+    for (final id in studentIds) {
+      final s = directory.student(id);
+      _tellGuardians(
+        [s],
+        title: 'The bus left without ${s.firstName}',
+        body: '${s.firstName} was not at ${currentStop(t).name}.',
+        routeId: t.routeId,
+      );
+    }
+  }
+
+  /// A family says whether their child is taking this bus. The driver is told.
+  void setTravelling(
+    Trip t,
+    String studentId, {
+    required bool travelling,
+    required String by,
+  }) {
+    if (t.skipped.contains(studentId) != travelling) return;
+    toggleSkipped(t, studentId);
+    final name = directory.nameOf(studentId);
+    final run = t.run == TripRun.morning ? 'this morning' : 'this afternoon';
+    inbox.notify(
+      [route(t.routeId).driverId],
+      kind: AlertKind.bus,
+      title: travelling
+          ? '$name is taking the bus after all'
+          : '$name is not taking the bus',
+      body: 'For the run $run, from ${directory.nameOf(by)}.',
+      link: 'riders',
     );
   }
 
@@ -298,11 +372,14 @@ class TransportStore extends SchoolStore {
   Json toJson() => {
     'trips': [for (final t in _trips.values) t.toJson()],
     'checks': [for (final c in _checks) c.toJson()],
+    'ticks': {for (final e in _ticks.entries) e.key: e.value.toIso8601String()},
   };
 
   @override
   void restore(Json json) => commit(() {
     _trips = {for (final t in json.list('trips', Trip.fromJson)) t.id: t};
     _checks = json.list('checks', VehicleCheck.fromJson);
+    final ticks = json.object('ticks');
+    _ticks = {for (final id in ticks.keys) id: ticks.date(id)};
   });
 }
