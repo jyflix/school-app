@@ -254,7 +254,7 @@ void main() {
       await settle(tester, 900);
       expect(shown(tester, Cast.maya), maya + 5);
       expect(shown(tester, 'stu-145'), lena + 5);
-      expect(s.inbox.forPerson(Cast.maya).first.title, '+5 for Maya');
+      expect(s.inbox.forPerson(Cast.maya).first.title, '+5 for you');
       expect(find.text('Maya and Lena got 5 points each'), findsOneWidget);
       await shot(tester, 'merits-3-given');
 
