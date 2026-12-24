@@ -75,7 +75,15 @@ SHOTS=/tmp/shots flutter test test/features
 
 ## Before you publish it
 
-- Android builds are signed with the debug key. Add your own in `android/app/build.gradle.kts`.
+- Android release builds use the debug key until you add your own. Create `android/key.properties` (git ignores it) with these four lines:
+
+  ```properties
+  storeFile=/full/path/to/your.jks
+  storePassword=...
+  keyAlias=...
+  keyPassword=...
+  ```
+
 - The app's id is `app.sundial.school_app` on Android and `app.sundial.schoolApp` on iOS. Change both to a name you own.
 - The icon is drawn by `tool/make_icons.py`. Change its colours or shapes there and run it again.
 

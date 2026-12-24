@@ -149,8 +149,7 @@ class RowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.type;
     final p = context.colors;
-    final below =
-        trailing is Roomy && MediaQuery.textScalerOf(context).scale(1) >= 1.25;
+    final below = trailing is Roomy && context.largeText;
     final row = Padding(
       padding: padding,
       child: ConstrainedBox(
@@ -358,7 +357,8 @@ class IconMark extends StatelessWidget {
   }
 }
 
-/// Label and value pairs, one per line.
+/// Label and value pairs, one per line. A value too long to sit beside its
+/// label goes under it.
 class Facts extends StatelessWidget {
   const Facts(this.items, {super.key});
 
@@ -371,27 +371,15 @@ class Facts extends StatelessWidget {
         MergeSemantics(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              spacing: 18,
+              overflowSpacing: 3,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 1.5),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.widthOf(context) * .4,
-                    ),
-                    child: Text(label, style: context.type.small),
-                  ),
-                ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.end,
-                    style: context.type.row.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                Text(label, style: context.type.small),
+                Text(
+                  value,
+                  style: context.type.row.copyWith(fontWeight: FontWeight.w500),
                 ),
               ],
             ),

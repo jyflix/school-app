@@ -128,6 +128,7 @@ class _AppButtonState extends State<AppButton>
             style: style,
             maxLines: 2,
             textAlign: TextAlign.center,
+            textWidthBasis: TextWidthBasis.longestLine,
             overflow: TextOverflow.ellipsis,
           ),
         ),

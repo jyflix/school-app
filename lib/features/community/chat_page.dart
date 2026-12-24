@@ -95,6 +95,12 @@ class _ThreadTile extends StatelessWidget {
         : thread.isGroup
         ? '${context.read<DirectoryStore>().nameOf(m.senderId)}: '
         : '';
+    final when = m == null
+        ? null
+        : Text(context.fmt.ago(m.sentAt), style: type.caption);
+    final count = unread > 0 ? CountDot(unread) : null;
+    // With large text the time and the count get a line of their own.
+    final roomy = context.largeText;
     return Pressable(
       onTap: () => context.open(Feature.chat, arg: thread.id),
       dip: .985,
@@ -124,9 +130,9 @@ class _ThreadTile extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (m != null) ...[
+                      if (!roomy && when != null) ...[
                         const SizedBox(width: 10),
-                        Text(context.fmt.ago(m.sentAt), style: type.caption),
+                        when,
                       ],
                     ],
                   ),
@@ -146,12 +152,17 @@ class _ThreadTile extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (unread > 0) ...[
+                      if (!roomy && count != null) ...[
                         const SizedBox(width: 10),
-                        CountDot(unread),
+                        count,
                       ],
                     ],
                   ),
+                  if (roomy)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(spacing: 10, children: [?when, ?count]),
+                    ),
                 ],
               ),
             ),

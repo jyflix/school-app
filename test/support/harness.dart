@@ -63,7 +63,10 @@ Future<void> pumpPage(
             textScaler: TextScaler.linear(textScale),
             disableAnimations: calm,
           ),
-          child: ToastHost(child: child!),
+          child: DefaultTextStyle(
+            style: context.type.body,
+            child: ToastHost(child: child!),
+          ),
         ),
         home: page,
       ),

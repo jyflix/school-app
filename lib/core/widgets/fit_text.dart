@@ -6,16 +6,18 @@ class FitText extends StatelessWidget {
   const FitText(
     this.text, {
     super.key,
-    required this.style,
+    this.style,
     this.smallest = .7,
+    this.textAlign,
     this.textScaler,
   });
 
   final String text;
-  final TextStyle style;
+  final TextStyle? style;
 
   /// How far the text may shrink, as a share of its size.
   final double smallest;
+  final TextAlign? textAlign;
 
   /// Replaces the phone's own text size.
   final TextScaler? textScaler;
@@ -24,11 +26,9 @@ class FitText extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final scaler = textScaler ?? MediaQuery.textScalerOf(context);
+      final full = DefaultTextStyle.of(context).style.merge(style);
       final painter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: DefaultTextStyle.of(context).style.merge(style),
-        ),
+        text: TextSpan(text: text, style: full),
         textScaler: scaler,
         textDirection: Directionality.of(context),
         maxLines: 1,
@@ -39,8 +39,9 @@ class FitText extends StatelessWidget {
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+        textAlign: textAlign,
         textScaler: scaler,
-        style: style.copyWith(fontSize: style.fontSize! * fit),
+        style: full.copyWith(fontSize: full.fontSize! * fit),
       );
     },
   );

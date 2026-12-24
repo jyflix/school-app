@@ -6,6 +6,7 @@ import '../motion/motion.dart';
 import '../motion/pressable.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
+import 'fit_text.dart';
 
 /// A text field with its label above it.
 class AppField extends StatelessWidget {
@@ -414,10 +415,9 @@ class Segments<T> extends StatelessWidget {
                           fontSize: 15,
                           color: v == value ? p.onAccent : p.inkSoft,
                         ),
-                        child: Text(
+                        child: FitText(
                           text,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          smallest: .65,
                           textAlign: TextAlign.center,
                         ),
                       ),

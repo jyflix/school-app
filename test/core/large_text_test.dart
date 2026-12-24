@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/core/core.dart';
@@ -73,5 +74,53 @@ void main() {
     await show(tester, line('Good morning, Maximiliana', 120), 1);
     expect(sizeOf('Good morning, Maximiliana'), closeTo(21, .01));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long word in a title shrinks and is never split', (
+    tester,
+  ) async {
+    useScreen(tester, Screens.small);
+    await pumpPage(
+      tester,
+      demoSchool(),
+      const PageFrame(title: 'Notifications', children: [Text('Hello')]),
+      role: Role.student,
+      textScale: 1.6,
+    );
+    await settle(tester);
+    final title = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('Notifications').first,
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(
+      title.size.height,
+      lessThan(title.text.style!.fontSize! * 1.6 * 1.6),
+      reason: 'one line, not two',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long fact goes under its label, a short one beside it', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      const Facts([
+        ('Shelf', 'C2'),
+        ('The school', 'Made up. Larkfield and everyone in it are invented.'),
+      ]),
+      1,
+    );
+    expect(
+      tester.getCenter(find.text('C2')).dy,
+      closeTo(tester.getCenter(find.text('Shelf')).dy, 3),
+    );
+    expect(tester.getTopRight(find.text('C2')).dx, closeTo(320, 1));
+    expect(
+      tester.getTopLeft(find.textContaining('Made up')).dy,
+      greaterThan(tester.getBottomLeft(find.text('The school')).dy),
+    );
   });
 }

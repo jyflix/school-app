@@ -112,7 +112,12 @@ class _Themed extends StatelessWidget {
               disableAnimations:
                   media.disableAnimations || session.reduceMotion,
             ),
-            child: Awake(child: ToastHost(child: child!)),
+            // Things that fly above the pages have no Material around them, so
+            // this is where their text gets its style.
+            child: DefaultTextStyle(
+              style: context.type.body,
+              child: Awake(child: ToastHost(child: child!)),
+            ),
           );
         },
         home: me == null ? const WelcomePage() : const RoleShell(),

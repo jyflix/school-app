@@ -98,25 +98,7 @@ class _AlertTile extends StatelessWidget {
                 )
               : null,
           subtitle: alert.body,
-          trailing: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(context.fmt.time(alert.at), style: context.type.caption),
-              const SizedBox(height: 6),
-              AnimatedScale(
-                scale: alert.read ? 0 : 1,
-                duration: context.motion(Motion.base),
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: p.accent,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          trailing: _When(alert),
           onTap: () {
             inbox.markRead(alert.id);
             if (alert.link case final link?) context.openLink(link);
@@ -125,6 +107,38 @@ class _AlertTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The time it came, and a dot while it is unread.
+class _When extends StatelessWidget implements Roomy {
+  const _When(this.alert);
+
+  final AppAlert alert;
+
+  @override
+  Widget build(BuildContext context) => Flex(
+    direction: context.largeText ? Axis.horizontal : Axis.vertical,
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: context.largeText
+        ? CrossAxisAlignment.center
+        : CrossAxisAlignment.end,
+    spacing: context.largeText ? 9 : 6,
+    children: [
+      Text(context.fmt.time(alert.at), style: context.type.caption),
+      AnimatedScale(
+        scale: alert.read ? 0 : 1,
+        duration: context.motion(Motion.base),
+        child: Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(
+            color: context.colors.accent,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _Bin extends StatelessWidget {

@@ -30,7 +30,7 @@ class PageFrame extends StatelessWidget {
 
   final String title;
 
-  /// One line under the large title.
+  /// A line or two under the large title.
   final String? subtitle;
   final List<Widget> actions;
 
@@ -49,6 +49,8 @@ class PageFrame extends StatelessWidget {
   /// A round action floating in the corner of a tab.
   final Widget? floating;
   final ScrollController? controller;
+
+  static const _subtitleLines = 4;
 
   /// The side padding that centres content on wide screens.
   static double margin(BuildContext context) => math.max(
@@ -71,19 +73,30 @@ class PageFrame extends StatelessWidget {
     final side = margin(context);
     final canPop = ModalRoute.canPopOf(context) ?? false;
 
-    // The title may wrap, so measure it to know how tall the header is.
+    // The title may wrap, so measure it to know how tall the header is. With
+    // large text a long word would be broken in two, so it shrinks instead.
+    final width = math.max(80.0, media.size.width - side * 2);
+    var titleStyle = type.display;
     final painter = TextPainter(
-      text: TextSpan(text: title, style: type.display),
+      text: TextSpan(text: title, style: titleStyle),
       textDirection: Directionality.of(context),
       textScaler: media.textScaler,
       maxLines: 3,
-    )..layout(maxWidth: math.max(80, media.size.width - side * 2));
+    )..layout();
+    final longestWord = painter.minIntrinsicWidth;
+    if (longestWord > width) {
+      titleStyle = titleStyle.copyWith(
+        fontSize: titleStyle.fontSize! * (width - 1) / longestWord,
+      );
+      painter.text = TextSpan(text: title, style: titleStyle);
+    }
+    painter.layout(maxWidth: width);
     final small = TextPainter(
       text: TextSpan(text: subtitle ?? '', style: type.small),
       textDirection: Directionality.of(context),
       textScaler: media.textScaler,
-      maxLines: 2,
-    )..layout(maxWidth: math.max(80, media.size.width - side * 2));
+      maxLines: _subtitleLines,
+    )..layout(maxWidth: width);
     final titleHeight =
         painter.height + (subtitle == null ? 0 : small.height + 5) + 14;
     painter.dispose();
@@ -110,6 +123,7 @@ class PageFrame extends StatelessWidget {
                             pinned: true,
                             delegate: _TitleDelegate(
                               title: title,
+                              titleStyle: titleStyle,
                               subtitle: subtitle,
                               actions: actions,
                               inset: media.padding.top,
@@ -150,12 +164,17 @@ class PageFrame extends StatelessWidget {
                   ),
                   if (floating != null)
                     PositionedDirectional(
-                      end: side,
-                      bottom: 16 + media.padding.bottom,
-                      child: Reveal(
-                        order: 6,
-                        from: const Offset(0, 60),
-                        child: floating!,
+                      start: side,
+                      end: side - FloatingAction.ring,
+                      bottom: 16 - FloatingAction.ring + media.padding.bottom,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        heightFactor: 1,
+                        child: Reveal(
+                          order: 6,
+                          from: const Offset(0, 60),
+                          child: floating!,
+                        ),
                       ),
                     ),
                 ],
@@ -190,6 +209,7 @@ class PageFrame extends StatelessWidget {
 class _TitleDelegate extends SliverPersistentHeaderDelegate {
   const _TitleDelegate({
     required this.title,
+    required this.titleStyle,
     required this.subtitle,
     required this.actions,
     required this.inset,
@@ -201,6 +221,7 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
   });
 
   final String title;
+  final TextStyle titleStyle;
   final String? subtitle;
   final List<Widget> actions;
   final double inset;
@@ -255,11 +276,15 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(title, style: type.display, maxLines: 3),
+                        child: Text(title, style: titleStyle, maxLines: 3),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 5),
-                        Text(subtitle!, style: type.small, maxLines: 2),
+                        Text(
+                          subtitle!,
+                          style: type.small,
+                          maxLines: PageFrame._subtitleLines,
+                        ),
                       ],
                     ],
                   ),
@@ -333,7 +358,8 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_TitleDelegate old) => true;
 }
 
-/// The round-cornered action that floats over a tab.
+/// The round-cornered action that floats over a tab. A ring in the page's own
+/// colour keeps it apart from what scrolls underneath.
 class FloatingAction extends StatelessWidget {
   const FloatingAction(
     this.label, {
@@ -342,6 +368,8 @@ class FloatingAction extends StatelessWidget {
     required this.onTap,
   });
 
+  static const ring = 5.0;
+
   final String label;
   final IconData icon;
   final VoidCallback onTap;
@@ -349,15 +377,12 @@ class FloatingAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(18),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: .18),
-          blurRadius: 18,
-          offset: const Offset(0, 6),
-        ),
-      ],
+      color: context.colors.canvas,
+      borderRadius: BorderRadius.circular(Corners.tile + ring),
     ),
-    child: AppButton(label, icon: icon, onPressed: onTap),
+    child: Padding(
+      padding: const EdgeInsets.all(ring),
+      child: AppButton(label, icon: icon, onPressed: onTap),
+    ),
   );
 }
