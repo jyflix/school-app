@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
-import 'map_ink.dart';
 import 'map_layout.dart';
 import 'place_labels.dart';
 
@@ -175,43 +174,21 @@ class NamesPainter extends CustomPainter {
       old.names != names || old.places != places || old.palette != palette;
 }
 
-/// Says, once and quietly, that nobody is really being tracked.
+/// Says, once and quietly, that nobody is really being tracked. It goes next to a
+/// map rather than on it, where it would sooner or later cover a stop.
 class Simulated extends StatelessWidget {
   const Simulated({super.key});
 
-  static const _words = 'Simulated position';
-  static const _padding = EdgeInsets.symmetric(horizontal: 7, vertical: 3);
-
-  static TextStyle _style(BuildContext context) => context.type.caption
-      .copyWith(fontSize: 11.5, height: 1.2, color: context.colors.inkSoft);
-
-  /// The space it takes up at [scaler].
-  static Size measure(BuildContext context, TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(text: _words, style: _style(context)),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout();
-    final size = _padding.inflateSize(painter.size);
-    painter.dispose();
-    return size;
-  }
-
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: MapInk.of(context.colors).land,
-      borderRadius: BorderRadius.circular(9),
-    ),
-    child: Padding(
-      padding: _padding,
-      child: Text(
-        _words,
-        maxLines: 1,
-        textScaler: MediaQuery.textScalerOf(context)
-            .clamp(maxScaleFactor: MapLayout.maxText),
-        style: _style(context),
-      ),
+  Widget build(BuildContext context) => Text(
+    'Simulated position',
+    maxLines: 1,
+    textScaler: MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: MapLayout.maxText),
+    style: context.type.caption.copyWith(
+      fontSize: 11.5,
+      height: 1.2,
+      color: context.colors.inkSoft,
     ),
   );
 }

@@ -126,6 +126,24 @@ void main() {
     });
   });
 
+  test('a child nobody came to collect is expected on the bus again', () {
+    final (s, advance) = tickingSchool(DateTime(2026, 3, 17, 13));
+    final t = s.transport;
+    final child = rider(s);
+    s.frontDesk.createPass(
+      studentId: child.id,
+      createdBy: child.guardianIds.first,
+      pickupBy: 'Rosa',
+      relation: 'Aunt',
+      pickupAt: s.clock.now.add(const Duration(minutes: 30)),
+      reason: 'Dentist',
+    );
+    String? why() => t.whyAway(t.trip('north', TripRun.afternoon), child);
+    expect(why(), 'Being collected');
+    advance(const Duration(minutes: 100));
+    expect(why(), isNull);
+  });
+
   group('when the bus comes', () {
     test('a delay reported on the road moves the minutes', () {
       final (s, _) = tickingSchool(DateTime(2026, 3, 17, 6, 58));
@@ -224,6 +242,32 @@ void main() {
       t.reportDelay(now(), 0, '');
       expect(late(), isEmpty);
       expect(titles(s, Cast.anita).first, 'The bus is back on time');
+    });
+
+    test('that is taken back reaches whoever read an earlier word of it', () {
+      final (s, _) = tickingSchool(DateTime(2026, 3, 17, 14, 52));
+      final t = s.transport..start('north', TripRun.afternoon);
+      Trip now() => t.trip('north', TripRun.afternoon);
+      t.reportDelay(now(), 15, 'Traffic');
+      s.inbox.markAllRead(Cast.anita);
+      t
+        ..reportDelay(now(), 10, 'Traffic')
+        ..reportDelay(now(), 0, '');
+      expect(titles(s, Cast.anita).first, 'The bus is back on time');
+    });
+
+    test('that the bus left without a child goes when the child is on it', () {
+      final (s, _) = tickingSchool(DateTime(2026, 3, 17, 14, 52));
+      final t = s.transport..start('north', TripRun.afternoon);
+      Trip now() => t.trip('north', TripRun.afternoon);
+      t.leaveWithout(now(), [Cast.maya]);
+      expect(titles(s, Cast.anita).first, 'The bus left without Maya');
+      t.tickOn(now(), Cast.maya);
+      expect(titles(s, Cast.anita).first, 'Maya is on the bus');
+      expect(
+        titles(s, Cast.anita),
+        isNot(contains('The bus left without Maya')),
+      );
     });
 
     test('of a child the driver leaves off the run reaches the family', () {

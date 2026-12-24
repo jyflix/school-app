@@ -67,8 +67,8 @@ class BusMap extends StatefulWidget {
   final Size corner;
   final double radius;
 
-  /// Says that the position is simulated. Turn it off to place [Simulated]
-  /// somewhere else on the page.
+  /// Says underneath that the position is simulated. On the map it would sooner
+  /// or later cover a stop. Turn it off to place [Simulated] somewhere else.
   final bool caption;
 
   /// What screen readers say in place of the picture.
@@ -261,44 +261,41 @@ class _BusMapState extends State<BusMap> with TickerProviderStateMixin {
       image: true,
       label: widget.label,
       child: ExcludeSemantics(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(widget.radius),
-          child: ColoredBox(
-            color: land,
-            child: LayoutBuilder(
-              builder: (context, box) {
-                _size = box.biggest;
-                final layout = _arrange(context, _size);
-                final layer = layout.zoom.layer;
-                return Stack(
-                  children: [
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      width: layer.width,
-                      height: layer.height,
-                      child: AnimatedBuilder(
-                        animation: Listenable.merge([
-                          _zoom,
-                          _lead,
-                          if (widget.follow) widget.buses.first.motion,
-                        ]),
-                        builder: (context, child) => Transform(
-                          transform: _transform(layout),
-                          child: child,
-                        ),
-                        child: _layers(layout, p),
-                      ),
-                    ),
-                    if (widget.caption)
+        child: _Captioned(
+          show: widget.caption,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(widget.radius),
+            child: ColoredBox(
+              color: land,
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  _size = box.biggest;
+                  final layout = _arrange(context, _size);
+                  final layer = layout.zoom.layer;
+                  return Stack(
+                    children: [
                       Positioned(
-                        left: 10,
-                        bottom: 8 + widget.insets.bottom,
-                        child: const Simulated(),
+                        left: 0,
+                        top: 0,
+                        width: layer.width,
+                        height: layer.height,
+                        child: AnimatedBuilder(
+                          animation: Listenable.merge([
+                            _zoom,
+                            _lead,
+                            if (widget.follow) widget.buses.first.motion,
+                          ]),
+                          builder: (context, child) => Transform(
+                            transform: _transform(layout),
+                            child: child,
+                          ),
+                          child: _layers(layout, p),
+                        ),
                       ),
-                  ],
-                );
-              },
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -373,4 +370,27 @@ class _BusMapState extends State<BusMap> with TickerProviderStateMixin {
   Color? _quiet(Palette p, Color? color) => color == null
       ? null
       : Color.lerp(MapInk.of(p).land, color, p.isDark ? .5 : .42);
+}
+
+/// A map with [Simulated] under it, in the height the map was given.
+class _Captioned extends StatelessWidget {
+  const _Captioned({required this.show, required this.child});
+
+  final bool show;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => show
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: child),
+            const SizedBox(height: 4),
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Simulated(),
+            ),
+          ],
+        )
+      : child;
 }

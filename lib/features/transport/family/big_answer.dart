@@ -96,8 +96,7 @@ class BigAnswer extends StatelessWidget {
   /// What the timetable says, so the delay makes sense.
   String _usual(BuildContext context) {
     final goal = ride.goal;
-    final planned = ride.morning ? goal.morning : goal.afternoon;
-    return 'Usually at ${goal.name} at ${context.fmt.minute(planned)}.';
+    return 'Usually at ${goal.name} at ${context.fmt.minute(goal.minuteOn(ride.trip.run))}.';
   }
 }
 

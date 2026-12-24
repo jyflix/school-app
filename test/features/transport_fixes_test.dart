@@ -6,6 +6,8 @@ import 'package:school_app/data/data.dart';
 import 'package:school_app/features/admin/admin.dart';
 import 'package:school_app/features/desks/desks.dart';
 import 'package:school_app/features/family/family.dart';
+import 'package:school_app/features/transport/map/bus_map.dart';
+import 'package:school_app/features/transport/map/map_names.dart';
 import 'package:school_app/features/transport/transport.dart';
 
 import '../support/harness.dart';
@@ -151,6 +153,44 @@ void main() {
     expect(now().moving, isFalse);
   });
 
+  testWidgets('the words about the position never cover the map', (
+    tester,
+  ) async {
+    final school = demoSchool();
+    Future<void> check(Widget page, String who, Finder shown) async {
+      useScreen(tester, Screens.small);
+      school.session.signInAs(who);
+      await pumpPage(
+        tester,
+        school,
+        KeyedSubtree(key: UniqueKey(), child: page),
+        textScale: 1.6,
+      );
+      await settle(tester);
+      final words = tester.getRect(find.byType(Simulated));
+      final map = tester.getRect(shown.first);
+      expect(words.overlaps(map), isFalse);
+    }
+
+    await check(
+      _page(.bus),
+      Cast.anita,
+      find.descendant(
+        of: find.byType(BusMap),
+        matching: find.byType(ClipRRect),
+      ),
+    );
+    // The picture behind this one is larger than what shows of it.
+    await check(
+      _page(.trip),
+      Cast.nowak,
+      find.descendant(
+        of: find.byType(SliverPersistentHeader),
+        matching: find.byType(ClipRect),
+      ),
+    );
+  });
+
   testWidgets('riders do not come in again each time they are scrolled to', (
     tester,
   ) async {
@@ -261,6 +301,24 @@ void main() {
         await _today(tester, school, child: child);
         expect(find.text('7:47'), findsOneWidget, reason: child);
       }
+    });
+
+    testWidgets('sees when a child who came late came in', (tester) async {
+      // Nobody had driven the bus yet when the day began.
+      final (school, advance) = tickingSchool(DateTime(2026, 3, 17, 7));
+      advance(const Duration(hours: 2, minutes: 12));
+      school.frontDesk.logLate(Cast.leo, 'Overslept');
+      await _today(tester, school, child: Cast.leo);
+      expect(find.text('9:12'), findsOneWidget);
+    });
+
+    testWidgets('is reminded of a club that meets while the bus leaves', (
+      tester,
+    ) async {
+      // Leo has football on a Friday.
+      final (school, _) = tickingSchool(DateTime(2026, 3, 20, 13));
+      await _today(tester, school, child: Cast.leo, height: 3000);
+      expect(find.textContaining('unless Leo stays for'), findsOneWidget);
     });
 
     testWidgets('sees notices for the child they have picked', (tester) async {

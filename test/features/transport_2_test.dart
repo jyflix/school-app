@@ -74,13 +74,6 @@ void main() {
         // The button at the top right hides none of them.
         expect(on.overlaps(_button(size)), isFalse);
       }
-      if (follow) return;
-      // Nor does the line about the position cover a stop or the school.
-      for (final m in map.markers) {
-        final at = m - corner;
-        final covered = at.dx < 128 && at.dy > size.height - 28;
-        expect(covered, isFalse, reason: '$at in $size');
-      }
     }
 
     const sizes = [

@@ -14,10 +14,11 @@ class AfterRun extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    watchAway(context);
     final transport = context.watch<TransportStore>();
     final type = context.type;
     final p = context.colors;
-    final riders = transport.riders(trip.routeId);
+    final riders = transport.ridersOf(trip);
     final travelled = [
       for (final s in riders)
         if (trip.boarded.contains(s.id)) s,
@@ -81,10 +82,10 @@ class AfterRun extends StatelessWidget {
                   RowTile(
                     leading: Avatar(s),
                     title: s.name,
-                    subtitle: transport
-                        .route(trip.routeId)
-                        .stop(s.stopId)
-                        ?.name,
+                    subtitle: [
+                      ?transport.route(trip.routeId).stop(s.stopId)?.name,
+                      ?transport.whyAway(trip, s)?.toLowerCase(),
+                    ].join(', '),
                   ),
               ],
             ),
