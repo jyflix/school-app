@@ -76,27 +76,6 @@ class QuizStart extends StatelessWidget {
             ],
           ),
         ),
-        Section(
-          title: 'How it works',
-          child: Rows(
-            indent: 40,
-            children: [
-              _Rule(
-                Symbols.timer_rounded,
-                '${quiz.secondsPerQuestion} seconds for each question, so '
-                'about ${quizLength(quiz)} in all',
-              ),
-              const _Rule(
-                Symbols.touch_app_rounded,
-                'Your first answer counts, and you see at once if it is right',
-              ),
-              const _Rule(
-                Symbols.hourglass_bottom_rounded,
-                'If the time runs out, that question counts as wrong',
-              ),
-            ],
-          ),
-        ),
         if (tries.isNotEmpty)
           Section(
             title: tries.length == 1 ? 'Your last try' : 'Your tries',
@@ -111,6 +90,27 @@ class QuizStart extends StatelessWidget {
               ],
             ),
           ),
+        Section(
+          title: 'How it works',
+          child: Rows(
+            indent: 40,
+            children: [
+              _Rule(
+                Symbols.timer_rounded,
+                '${quiz.secondsPerQuestion} seconds a question, about '
+                '${quizLength(quiz)} in all',
+              ),
+              const _Rule(
+                Symbols.touch_app_rounded,
+                'Your first answer is the one that counts',
+              ),
+              const _Rule(
+                Symbols.hourglass_bottom_rounded,
+                'Running out of time counts as wrong',
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

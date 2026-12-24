@@ -74,7 +74,7 @@ class DoNow extends StatelessWidget {
     final title = s?.title ?? 'All caught up';
     final why =
         s?.why ??
-        'Every quiz, card and note is done. Use the time for homework or '
+        'Nothing new to study right now. Use the time for homework or '
             'revision.';
     final large = MediaQuery.textScalerOf(context).scale(10) > 13;
     const white = Colors.white;
@@ -122,7 +122,8 @@ class DoNow extends StatelessWidget {
                   ),
                 ),
               ),
-            Padding(
+            Container(
+              width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,6 +190,13 @@ class _DeskPainter extends CustomPainter {
   bool shouldRepaint(_DeskPainter old) => old.colors != colors;
 }
 
+/// `3 to read`, or that all of it is done, or that there is none.
+String _toDo(List<Object> all, int left, String what) => all.isEmpty
+    ? 'None yet'
+    : left == 0
+    ? 'All done'
+    : '$left to $what';
+
 /// What there is to practise with, and how much of it is left.
 class _Shelf extends StatelessWidget {
   const _Shelf(this.me);
@@ -209,6 +217,7 @@ class _Shelf extends StatelessWidget {
       (q) => learning.bestAttempt(q.id, me.id) == null,
     );
     final unlearnt = decks.where((d) => left(d) > 0);
+    final cards = unlearnt.fold(0, (n, d) => n + left(d));
     final unread = notes.where((n) => !learning.hasRead(n.id, me.id));
 
     // Each is drawn in the colour of the next one waiting.
@@ -217,26 +226,24 @@ class _Shelf extends StatelessWidget {
         feature: Feature.quizzes,
         kind: StudyKind.quiz,
         subject: (untried.firstOrNull ?? quizzes.firstOrNull)?.subjectId,
-        left: untried.length,
-        todo: 'to try',
+        done: untried.isEmpty,
+        line: _toDo(quizzes, untried.length, 'try'),
       ),
       (
         feature: Feature.flashcards,
         kind: StudyKind.cards,
         subject: (unlearnt.firstOrNull ?? decks.firstOrNull)?.subjectId,
-        left: decks.fold(0, (n, d) => n + left(d)),
-        todo: 'to learn',
+        done: unlearnt.isEmpty,
+        line: _toDo(decks, cards, 'learn'),
       ),
       (
         feature: Feature.notes,
         kind: StudyKind.note,
         subject: (unread.firstOrNull ?? notes.firstOrNull)?.subjectId,
-        left: unread.length,
-        todo: 'to read',
+        done: unread.isEmpty,
+        line: _toDo(notes, unread.length, 'read'),
       ),
     ];
-    String count(int left, String todo) =>
-        left == 0 ? 'All done' : '$left $todo';
 
     if (MediaQuery.textScalerOf(context).scale(10) > 12.5) {
       return Padding(
@@ -249,10 +256,10 @@ class _Shelf extends StatelessWidget {
                 leading: StudyMark(
                   pile.kind,
                   pile.subject ?? 'math',
-                  quiet: pile.left == 0,
+                  quiet: pile.done,
                 ),
                 title: pile.feature.title,
-                subtitle: count(pile.left, pile.todo),
+                subtitle: pile.line,
                 onTap: () => context.open(pile.feature),
               ),
           ],
@@ -278,7 +285,7 @@ class _Shelf extends StatelessWidget {
                           pile.kind,
                           pile.subject ?? 'math',
                           size: 56,
-                          quiet: pile.left == 0,
+                          quiet: pile.done,
                         ),
                         const SizedBox(height: 9),
                         Text(
@@ -289,7 +296,7 @@ class _Shelf extends StatelessWidget {
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          count(pile.left, pile.todo),
+                          pile.line,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.type.small,

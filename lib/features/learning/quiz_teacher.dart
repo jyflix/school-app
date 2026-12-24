@@ -54,14 +54,15 @@ final class QuizStanding {
       : tries.where((a) => _answer(a, question) == _key(question)).length /
             tries.length;
 
-  /// The question fewest people got right, or null when nobody has tried.
+  /// The question fewest people got right, or null when none stands out.
   int? get hardest {
-    if (tries.isEmpty) return null;
     var lowest = 0;
+    var highest = 0;
     for (var i = 1; i < questions; i++) {
       if (shareRight(i) < shareRight(lowest)) lowest = i;
+      if (shareRight(i) > shareRight(highest)) highest = i;
     }
-    return lowest;
+    return shareRight(lowest) < shareRight(highest) ? lowest : null;
   }
 
   /// The wrong option chosen most often, and by how many.

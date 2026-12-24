@@ -1,3 +1,15 @@
+import 'package:flutter/animation.dart';
+
+/// Where the sun stands once [share] of the time has gone: high at the start,
+/// on the hills at the end.
+///
+/// Between the blue of the day and the gold of the evening the sky is dull, so
+/// the sun hurries through that part. It still sets exactly on time.
+double sunAt(double share) {
+  final hurry = Curves.easeInOut.transform(((share - .36) / .14).clamp(0, 1));
+  return .5 + .5 * (share * .83 + hurry * .17);
+}
+
 /// A countdown that reads the clock instead of counting frames, so time still
 /// passes while the phone is locked or the app is in the background.
 class FocusTimer {

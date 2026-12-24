@@ -52,11 +52,13 @@ class _StripPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = size.height / 2;
     final y = r;
-    final from = r;
-    final length = size.width - r * 2;
-    final head = from + length * at;
+    // The ends of the road line up with the words above it. Only the sun, which
+    // is wider, has to keep off the edge.
+    final from = size.height * .2;
+    final length = size.width - from * 2;
+    final head = (from + length * at).clamp(r, size.width - r);
     final pen = Paint()
-      ..strokeWidth = size.height * .4
+      ..strokeWidth = from * 2
       ..strokeCap = StrokeCap.round
       ..color = colors.tint(colors.accent, .18);
     canvas

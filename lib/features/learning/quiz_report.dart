@@ -47,7 +47,7 @@ class QuizReport extends StatelessWidget {
             child: _Spread(standing),
           ),
         ],
-        if (hardest != null && standing.shareRight(hardest) < 1)
+        if (hardest != null)
           Section(
             title: 'Hardest question',
             child: _Hardest(standing, hardest),

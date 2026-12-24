@@ -213,9 +213,9 @@ class NoteLine extends StatelessWidget {
       onTap: () => context.push(NotePage(note.id)),
       dip: .985,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 46),
+        constraints: const BoxConstraints(minHeight: 44),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
               if (marked) ...[
