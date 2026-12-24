@@ -4,6 +4,7 @@ import 'package:school_app/app/feature.dart';
 import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/money/bits.dart';
 
 import '../support/harness.dart';
 
@@ -91,4 +92,79 @@ void main() {
       },
     );
   }
+
+  testWidgets('a month nobody was paid for can still be paid', (tester) async {
+    final (s, pass) = tickingSchool();
+    pass(const Duration(days: 15));
+    final march = DateTime(2026, 3), april = DateTime(2026, 4);
+    // Whoever joins in April was not here in March.
+    final late = s.directory.hire(
+      name: 'Nadia Karim',
+      role: Role.teacher,
+      title: 'Supply teacher',
+      phone: '555 0100',
+    );
+    expect(s.finance.unpaidMonths(), [march, april]);
+    expect(s.finance.unpaidStaff(march), isNot(contains(late)));
+    expect(s.finance.unpaidStaff(april), contains(late));
+
+    await open(tester, s, Feature.payroll, as: Cast.bell);
+    expect(find.text('March is over and not paid yet'), findsOne);
+    await shot(tester, 'payroll-late');
+    final waiting = s.finance.unpaidStaff(march).length;
+    tester.widget<MoneySlide>(find.byType(MoneySlide)).onDone!();
+    await settle(tester, 2600);
+    expect(find.text('March'), findsWidgets);
+    expect(s.finance.payslipsIn(march), hasLength(waiting));
+    expect(s.finance.unpaidMonths(), [april]);
+    expect(
+      s.inbox.forPerson(Cast.okafor).first.body,
+      'Your payslip for March is ready.',
+    );
+
+    await open(tester, s, Feature.payslips, as: late.id);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('words on a payslip can be read at night', (tester) async {
+    for (final role in [Role.teacher, Role.driver, Role.accountant]) {
+      final s = demoSchool();
+      await open(
+        tester,
+        s,
+        Feature.payslips,
+        as: Cast.demoFor[role]!,
+        brightness: Brightness.dark,
+      );
+      final link = tester.widget<Text>(find.text('See how it adds up'));
+      double light(Color c) => c.computeLuminance() + .05;
+      const paper = Color(0xFFE2DBC8);
+      expect(
+        light(paper) / light(link.style!.color!),
+        greaterThan(4.5),
+        reason: role.name,
+      );
+      await shot(tester, 'payslip-${role.name}');
+    }
+  });
+
+  testWidgets('a lunch can be changed today, and the wallet follows', (
+    tester,
+  ) async {
+    final s = demoSchool();
+    final before = s.canteen.balance(Cast.maya);
+    s.canteen.order(Cast.maya, s.clock.today, [
+      s.canteen.menuOn(s.clock.today).first.id,
+    ]);
+    await open(tester, s, Feature.canteen, as: Cast.anita, arg: Cast.maya);
+    expect(find.text('Ordered for today'), findsOne);
+    await shot(tester, 'lunch-today');
+    await tester.tap(find.text('Cancel lunch'));
+    await settle(tester, 600);
+    await tester.tap(find.text('Cancel lunch').last);
+    await settle(tester, 900);
+    expect(s.canteen.orderFor(Cast.maya, s.clock.today), isNull);
+    expect(s.canteen.balance(Cast.maya), before);
+  });
 }

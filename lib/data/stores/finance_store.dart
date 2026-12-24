@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
@@ -273,9 +275,30 @@ class FinanceStore extends SchoolStore {
         p.month.month == month.month,
   );
 
-  /// Staff still to be paid for a month.
-  List<Staff> unpaidStaff(DateTime month) =>
-      directory.staffMembers.where((s) => !isPaid(s.id, month)).toList();
+  /// Staff still to be paid for a month. Nobody is paid for a month before they
+  /// joined.
+  List<Staff> unpaidStaff(DateTime month) {
+    final after = DateTime(month.year, month.month + 1);
+    return directory.staffMembers
+        .where((s) => s.joined.isBefore(after) && !isPaid(s.id, month))
+        .toList();
+  }
+
+  /// The first month anyone was paid for here, or this one before that.
+  DateTime get firstPayMonth => _payslips.fold(
+    DateTime(now.year, now.month),
+    (first, p) => p.month.isBefore(first) ? p.month : first,
+  );
+
+  /// Months up to this one that someone is still to be paid for, oldest first.
+  /// With [staffId], only those that person is waiting for.
+  List<DateTime> unpaidMonths({String? staffId}) {
+    final first = firstPayMonth;
+    return [
+      for (var m = first; !m.isAfter(now); m = DateTime(m.year, m.month + 1))
+        if (unpaidStaff(m).any((s) => staffId == null || s.id == staffId)) m,
+    ];
+  }
 
   Payslip preview(Staff s, DateTime month) => Payslip(
     staffId: s.id,
@@ -294,7 +317,7 @@ class FinanceStore extends SchoolStore {
       [for (final p in fresh) p.staffId],
       kind: AlertKind.fee,
       title: 'You have been paid',
-      body: 'Your payslip is ready to view.',
+      body: 'Your payslip for ${DateFormat('MMMM').format(month)} is ready.',
       link: 'payslips',
     );
     return fresh;

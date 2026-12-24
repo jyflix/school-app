@@ -17,7 +17,7 @@ class PayslipsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceStore>();
-    final today = context.select((SchoolClock c) => c.today);
+    context.select((SchoolClock c) => c.today);
     final me = context.watch<SessionStore>().me;
     final slips = finance.payslipsFor(me.id);
     final fmt = context.fmt;
@@ -40,9 +40,12 @@ class PayslipsPage extends StatelessWidget {
           context,
           sliver: SliverList.list(
             children: [
-              if (!finance.isPaid(me.id, today)) ...[
+              if (finance.unpaidMonths(staffId: me.id) case final due
+                  when due.isNotEmpty) ...[
                 Note(
-                  '${fmt.month(today)} is not paid yet. ${_usually(slips)}',
+                  '${Fmt.list([for (final m in due) fmt.month(m)])} '
+                  '${due.length == 1 ? 'is' : 'are'} not paid yet. '
+                  '${_usually(slips)}',
                   icon: Symbols.schedule_rounded,
                 ),
                 const SizedBox(height: 24),
@@ -123,6 +126,8 @@ class _LatestState extends State<_Latest> {
       final fmt = context.fmt;
       final slip = widget.slip;
       final p = context.colors;
+      // Deeper than on a page: at night the paper is dim.
+      final link = Color.lerp(p.accent, p.ink, .25)!;
       return DecoratedBox(
         decoration: BoxDecoration(
           color: sheet,
@@ -159,7 +164,7 @@ class _LatestState extends State<_Latest> {
                           child: Text(
                             _open ? 'Show less' : 'See how it adds up',
                             style: type.label.copyWith(
-                              color: p.accent,
+                              color: link,
                               fontSize: 15,
                             ),
                           ),
@@ -167,10 +172,7 @@ class _LatestState extends State<_Latest> {
                         AnimatedRotation(
                           turns: _open ? .5 : 0,
                           duration: context.motion(Motion.base),
-                          child: Icon(
-                            Symbols.expand_more_rounded,
-                            color: p.accent,
-                          ),
+                          child: Icon(Symbols.expand_more_rounded, color: link),
                         ),
                       ],
                     ),

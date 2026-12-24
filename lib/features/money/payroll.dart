@@ -8,8 +8,8 @@ import 'envelope.dart';
 import 'pay_details.dart';
 import 'pay_run.dart';
 
-/// Who is paid this month and how much it comes to, with earlier months to look
-/// back on. Paying everyone sends an envelope down the list.
+/// Who is paid for a month and how much it comes to. Opens on the oldest month
+/// with anyone still to be paid, so that none is missed. Paying everyone sends an envelope down the list.
 class PayrollPage extends StatefulWidget {
   const PayrollPage({super.key});
 
@@ -30,7 +30,11 @@ class _PayrollPageState extends State<PayrollPage>
 
   void _pay(DateTime month) {
     final paid = context.read<FinanceStore>().runPayroll(month);
-    setState(() => _run.begin(paid, calm: context.calm));
+    setState(() {
+      // Stays here to show it, although another month may be waiting.
+      _month = month;
+      _run.begin(paid, calm: context.calm);
+    });
     if (context.calm) return;
     // Measured after this frame, once the page has settled into its new state.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -44,11 +48,10 @@ class _PayrollPageState extends State<PayrollPage>
     final directory = context.watch<DirectoryStore>();
     final today = context.select((SchoolClock c) => c.today);
     final thisMonth = DateTime(today.year, today.month);
-    final month = _month ?? thisMonth;
-    final current = month == thisMonth;
+    final month = _month ?? finance.unpaidMonths().firstOrNull ?? thisMonth;
 
     final slips = {for (final s in finance.payslipsIn(month)) s.staffId: s};
-    final waiting = current ? finance.unpaidStaff(month) : const <Staff>[];
+    final waiting = finance.unpaidStaff(month);
     final people = [
       for (final s in waiting)
         (staff: s, slip: finance.preview(s, month), paid: false),
@@ -120,7 +123,7 @@ class _PayrollPageState extends State<PayrollPage>
               listenable: _run.landed,
               builder: (context, _) => MonthBar(
                 month,
-                first: _firstMonth(finance),
+                first: finance.firstPayMonth,
                 last: thisMonth,
                 onMonth: _run.isRunning
                     ? null
@@ -149,15 +152,6 @@ class _PayrollPageState extends State<PayrollPage>
         ),
         PayRunner(_run),
       ],
-    );
-  }
-
-  /// The oldest month anyone has a payslip for.
-  static DateTime _firstMonth(FinanceStore finance) {
-    final months = finance.months(12);
-    return months.firstWhere(
-      (m) => finance.payslipsIn(m).isNotEmpty,
-      orElse: () => months.last,
     );
   }
 }
@@ -225,9 +219,13 @@ class _Total extends StatelessWidget {
 
   Widget _state(Fmt fmt) {
     if (waiting > 0) {
+      final over = !DateTime(month.year, month.month + 1).isAfter(fmt.now);
       return StatusLine(
-        '${fmt.month(month)} is not paid yet',
-        icon: Symbols.schedule_rounded,
+        over
+            ? '${fmt.month(month)} is over and not paid yet'
+            : '${fmt.month(month)} is not paid yet',
+        icon: over ? Symbols.warning_rounded : Symbols.schedule_rounded,
+        tone: over ? Tone.warn : Tone.plain,
       );
     }
     final days = {for (final s in slips) dayOf(s.paidAt)};
