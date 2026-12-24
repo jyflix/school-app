@@ -62,6 +62,13 @@ class SchoolStorage {
     }
   }
 
+  /// Starts saving a school that replaced the loaded one.
+  Future<void> watch(School school) async {
+    await _prefs.setString(_seededOn, dayKey(school.clock.today));
+    _watch(school);
+    school.stores.forEach(_queue);
+  }
+
   Future<Json?> _read(String key) async {
     final raw = await _prefs.getString('$_prefix$key');
     return raw == null

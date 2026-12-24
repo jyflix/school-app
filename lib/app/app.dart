@@ -1,0 +1,121 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../core/core.dart';
+import '../data/data.dart';
+import '../data/storage.dart';
+import '../features/account/welcome.dart';
+import 'nav.dart';
+import 'pages.dart';
+import 'shell.dart';
+import 'sun_reveal.dart';
+
+/// Things only the app as a whole can do.
+class AppControls {
+  const AppControls({required this.resetDemo});
+
+  /// Puts the demo school back to how it started.
+  final Future<void> Function() resetDemo;
+}
+
+class SundialApp extends StatefulWidget {
+  const SundialApp({super.key, required this.school, this.storage});
+
+  final School school;
+
+  /// Null in tests, where nothing is saved.
+  final SchoolStorage? storage;
+
+  @override
+  State<SundialApp> createState() => _SundialAppState();
+}
+
+class _SundialAppState extends State<SundialApp> {
+  late School _school = widget.school;
+
+  late final _lifecycle = AppLifecycleListener(
+    onHide: () => unawaited(widget.storage?.flush()),
+    onDetach: () => unawaited(widget.storage?.flush()),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _resetDemo() async {
+    final old = _school.session;
+    await widget.storage?.clear();
+    final fresh = School.demo(_school.clock);
+    fresh.session
+      ..signInAs(old.me.id)
+      ..setAppearance(old.appearance)
+      ..setHaptics(on: old.haptics)
+      ..setReduceMotion(on: old.reduceMotion)
+      ..learnSun();
+    if (mounted) setState(() => _school = fresh);
+    await widget.storage?.watch(fresh);
+  }
+
+  @override
+  Widget build(BuildContext context) => SunReveal(
+    child: MultiProvider(
+      // A reset swaps the whole school, so nothing may hold on to the old one.
+      key: ObjectKey(_school),
+      providers: [
+        ..._school.providers,
+        Provider.value(value: appPages),
+        Provider.value(value: AppControls(resetDemo: _resetDemo)),
+      ],
+      child: const _Themed(),
+    ),
+  );
+}
+
+class _Themed extends StatelessWidget {
+  const _Themed();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<SessionStore>();
+    final me = session.isSignedIn ? session.me : null;
+    final role = me?.role ?? Role.student;
+    // A new person starts with a clean navigator and their own colours.
+    return ChangeNotifierProvider(
+      key: ValueKey(me?.id),
+      create: (_) => CurrentTab(),
+      child: MaterialApp(
+        title: 'Sundial',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(role, Brightness.light),
+        darkTheme: buildTheme(role, Brightness.dark),
+        themeMode: switch (session.appearance) {
+          Appearance.system => ThemeMode.system,
+          Appearance.light => ThemeMode.light,
+          Appearance.dark => ThemeMode.dark,
+        },
+        // SunReveal handles the change.
+        themeAnimationDuration: Duration.zero,
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(
+              disableAnimations: media.disableAnimations || session.reduceMotion,
+            ),
+            child: ToastHost(child: child!),
+          );
+        },
+        home: me == null ? const WelcomePage() : const RoleShell(),
+      ),
+    );
+  }
+}

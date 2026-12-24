@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:school_app/app/app.dart';
+import 'package:school_app/app/nav.dart';
+import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 
@@ -43,9 +46,15 @@ Future<void> pumpPage(
   if (!school.session.isSignedIn) {
     school.session.signInAs(Cast.demoFor[role]!);
   }
+  school.session.learnSun();
   await tester.pumpWidget(
     MultiProvider(
-      providers: school.providers,
+      providers: [
+        ...school.providers,
+        Provider.value(value: appPages),
+        Provider.value(value: AppControls(resetDemo: () async {})),
+        ChangeNotifierProvider(create: (_) => CurrentTab()),
+      ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: buildTheme(school.session.role, brightness),

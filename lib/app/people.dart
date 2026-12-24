@@ -1,0 +1,157 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../core/core.dart';
+import '../data/data.dart';
+
+/// A line that says who someone is: "Grade 8B", "Maya and Leo's parent",
+/// "Science teacher".
+String describe(BuildContext context, Person person) {
+  final directory = context.read<DirectoryStore>();
+  return switch (person) {
+    Student s => directory.classById(s.classId).label,
+    Guardian g =>
+      "${Fmt.list([for (final c in directory.childrenOf(g.id)) c.firstName])}'s "
+          '${g.relation.toLowerCase()}',
+    Staff s => s.title,
+  };
+}
+
+/// A person in a list.
+class PersonTile extends StatelessWidget {
+  const PersonTile(
+    this.person, {
+    super.key,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.live = false,
+  });
+
+  final Person person;
+
+  /// Defaults to [describe].
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  /// Shows the sun dot, e.g. for someone who is here right now.
+  final bool live;
+
+  @override
+  Widget build(BuildContext context) => RowTile(
+    leading: Avatar(person, live: live),
+    title: person.displayName,
+    subtitle: subtitle ?? describe(context, person),
+    trailing: trailing,
+    onTap: onTap,
+  );
+}
+
+/// Opens a searchable list of people and returns the one picked.
+Future<Person?> pickPerson(
+  BuildContext context, {
+  required String title,
+  required List<Person> from,
+  String hint = 'Search by name',
+}) => showSheet<Person>(
+  context,
+  title: title,
+  builder: (context) => _PersonPicker(from: from, hint: hint),
+);
+
+/// Picks a student, from one class or from the whole school.
+Future<Student?> pickStudent(
+  BuildContext context, {
+  String title = 'Choose a student',
+  String? classId,
+}) async {
+  final directory = context.read<DirectoryStore>();
+  final person = await pickPerson(
+    context,
+    title: title,
+    from: classId == null
+        ? directory.students
+        : directory.studentsIn(classId),
+  );
+  return person as Student?;
+}
+
+/// Picks a class from the ones given, or from every class.
+Future<SchoolClass?> pickClass(
+  BuildContext context, {
+  String title = 'Choose a class',
+  List<SchoolClass>? from,
+  String? selectedId,
+}) {
+  final all = from ?? context.read<DirectoryStore>().classes;
+  final directory = context.read<DirectoryStore>();
+  return pickOne<SchoolClass>(
+    context,
+    title: title,
+    options: all,
+    label: (c) => c.label,
+    detail: (c) =>
+        '${Fmt.count(directory.studentsIn(c.id).length, 'student')}, '
+        '${directory.nameOf(c.homeroomTeacherId)}',
+    selected: all.where((c) => c.id == selectedId).firstOrNull,
+  );
+}
+
+class _PersonPicker extends StatefulWidget {
+  const _PersonPicker({required this.from, required this.hint});
+
+  final List<Person> from;
+  final String hint;
+
+  @override
+  State<_PersonPicker> createState() => _PersonPickerState();
+}
+
+class _PersonPickerState extends State<_PersonPicker> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final found = [
+      for (final p in widget.from)
+        if (q.isEmpty ||
+            p.name.toLowerCase().contains(q) ||
+            describe(context, p).toLowerCase().contains(q))
+          p,
+    ];
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * .56,
+      child: Column(
+        children: [
+          SearchField(
+            hint: widget.hint,
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: found.isEmpty
+                ? const SingleChildScrollView(
+                    child: EmptyState(
+                      title: 'Nobody by that name',
+                      message: 'Check the spelling, or try a class like 8B.',
+                      compact: true,
+                      moment: 1.25,
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: found.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(indent: 58, color: context.colors.line),
+                    itemBuilder: (context, i) => PersonTile(
+                      found[i],
+                      onTap: () => Navigator.pop(context, found[i]),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}

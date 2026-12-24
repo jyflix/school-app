@@ -358,17 +358,23 @@ class Facts extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  flex: 2,
-                  child: Text(label, style: context.type.small),
+                Padding(
+                  padding: const EdgeInsets.only(top: 1.5),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.widthOf(context) * .4,
+                    ),
+                    child: Text(label, style: context.type.small),
+                  ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 18),
                 Expanded(
-                  flex: 3,
                   child: Text(
                     value,
                     textAlign: TextAlign.end,
-                    style: context.type.row,
+                    style: context.type.row.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],

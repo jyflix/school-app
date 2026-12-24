@@ -15,6 +15,7 @@ export 'theme/theme.dart';
 export 'utils/format.dart';
 export 'widgets/avatar.dart';
 export 'widgets/buttons.dart';
+export 'widgets/codes.dart';
 export 'widgets/feedback.dart';
 export 'widgets/fields.dart';
 export 'widgets/meters.dart';

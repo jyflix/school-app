@@ -26,7 +26,6 @@ class PageFrame extends StatelessWidget {
     this.bottom,
     this.floating,
     this.controller,
-    this.isTab = false,
   });
 
   final String title;
@@ -51,9 +50,6 @@ class PageFrame extends StatelessWidget {
   final Widget? floating;
   final ScrollController? controller;
 
-  /// Tab pages have no back button and leave room for the tab bar.
-  final bool isTab;
-
   /// The side padding that centres content on wide screens.
   static double margin(BuildContext context) => math.max(
     Layout.margin,
@@ -73,7 +69,7 @@ class PageFrame extends StatelessWidget {
     final type = context.type;
     final media = MediaQuery.of(context);
     final side = margin(context);
-    final canPop = !isTab && Navigator.canPop(context);
+    final canPop = ModalRoute.canPopOf(context) ?? false;
 
     // The title may wrap, so measure it to know how tall the header is.
     final painter = TextPainter(
@@ -154,7 +150,7 @@ class PageFrame extends StatelessWidget {
                   if (floating != null)
                     PositionedDirectional(
                       end: side,
-                      bottom: 16 + (isTab ? 0 : media.padding.bottom),
+                      bottom: 16 + media.padding.bottom,
                       child: Reveal(
                         order: 6,
                         from: const Offset(0, 60),
@@ -176,7 +172,7 @@ class PageFrame extends StatelessWidget {
                     12,
                     side,
                     12 +
-                        (media.viewInsets.bottom > 0 || isTab
+                        (media.viewInsets.bottom > 0
                             ? 0
                             : media.padding.bottom),
                   ),

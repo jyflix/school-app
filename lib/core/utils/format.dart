@@ -26,6 +26,9 @@ final class Fmt {
     return '$hour:$m ${h < 12 ? 'am' : 'pm'}';
   }
 
+  /// A lesson time where morning or afternoon is obvious: `10:24`, `1:10`.
+  String bell(int minuteOfDay) => minute(minuteOfDay).split(' ').first;
+
   /// `Tuesday 17 March`.
   String weekday(DateTime t) => DateFormat('EEEE d MMMM').format(t);
 

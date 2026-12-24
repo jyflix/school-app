@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/models.dart';
+import 'palette.dart';
 
 /// How each role introduces itself.
 extension RoleLook on Role {
@@ -108,5 +109,30 @@ extension AlertLook on AlertKind {
     AlertKind.health => Symbols.medical_services_rounded,
     AlertKind.help => Symbols.help_rounded,
     AlertKind.urgent => Symbols.emergency_rounded,
+  };
+}
+
+/// How a register mark reads.
+extension MarkLook on AttendanceMark {
+  String get label => switch (this) {
+    AttendanceMark.present => 'Present',
+    AttendanceMark.late => 'Late',
+    AttendanceMark.absent => 'Absent',
+    AttendanceMark.excused => 'Excused',
+  };
+
+  IconData get icon => switch (this) {
+    AttendanceMark.present => Symbols.check_circle_rounded,
+    AttendanceMark.late => Symbols.schedule_rounded,
+    AttendanceMark.absent => Symbols.cancel_rounded,
+    AttendanceMark.excused => Symbols.event_busy_rounded,
+  };
+
+  /// The mark's own colour, always shown with [icon] or [label].
+  Color colorIn(Palette p) => switch (this) {
+    AttendanceMark.present => p.good,
+    AttendanceMark.late => p.warn,
+    AttendanceMark.absent => p.bad,
+    AttendanceMark.excused => p.inkFaint,
   };
 }

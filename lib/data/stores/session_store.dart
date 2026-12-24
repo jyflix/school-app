@@ -20,6 +20,7 @@ class SessionStore extends SchoolStore {
   bool _reduceMotion = false;
   bool _haptics = true;
   bool _changedDemo = false;
+  bool _knowsSun = false;
 
   bool get isSignedIn => _personId != null && directory.find(_personId) != null;
 
@@ -33,6 +34,9 @@ class SessionStore extends SchoolStore {
 
   /// True once anyone has changed demo data on this device.
   bool get changedDemo => _changedDemo;
+
+  /// True once someone has dragged the sun, so the hint can stop.
+  bool get knowsSun => _knowsSun;
 
   /// The student whose data the current screen should show: a student sees
   /// themselves, a parent sees the child they picked.
@@ -48,17 +52,27 @@ class SessionStore extends SchoolStore {
         children.first;
   }
 
-  /// Checks an email and password. Returns what went wrong, or null.
-  String? signIn(String email, String password) {
+  /// Finds the account for an email and password, or says what is wrong.
+  ({Person? person, String? problem}) check(String email, String password) {
     final match = directory.people
         .where(
           (p) => p.active && p.email.toLowerCase() == email.trim().toLowerCase(),
         )
         .firstOrNull;
-    if (match == null) return 'No account uses that email';
-    if (password != demoPassword) return 'That password is not right';
-    signInAs(match.id);
-    return null;
+    if (match == null) {
+      return (person: null, problem: 'No account uses that email');
+    }
+    if (password != demoPassword) {
+      return (person: null, problem: 'That password is not right');
+    }
+    return (person: match, problem: null);
+  }
+
+  /// Signs in. Returns what went wrong, or null.
+  String? signIn(String email, String password) {
+    final result = check(email, password);
+    if (result.person case final person?) signInAs(person.id);
+    return result.problem;
   }
 
   void signInAs(String personId) => commit(() {
@@ -76,6 +90,8 @@ class SessionStore extends SchoolStore {
 
   void setRealTime({required bool on}) => commit(() => clock.useRealTime = on);
 
+  void learnSun() => commit(() => _knowsSun = true);
+
   void noteChange() => _changedDemo = true;
 
   @override
@@ -90,6 +106,7 @@ class SessionStore extends SchoolStore {
     'haptics': _haptics,
     'realTime': clock.useRealTime,
     'changedDemo': _changedDemo,
+    'knowsSun': _knowsSun,
   };
 
   @override
@@ -100,6 +117,7 @@ class SessionStore extends SchoolStore {
     _reduceMotion = json.flag('reduceMotion');
     _haptics = json.flag('haptics');
     _changedDemo = json.flag('changedDemo');
+    _knowsSun = json.flag('knowsSun');
     clock.useRealTime = json.flag('realTime');
   });
 }

@@ -213,6 +213,9 @@ Future<T?> showSheet<T>(
   required WidgetBuilder builder,
   String? title,
   String? message,
+
+  /// Colours for the sheet, when they differ from the page's.
+  ThemeData? theme,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
@@ -227,10 +230,14 @@ Future<T?> showSheet<T>(
           reverseCurve: Curves.easeIn,
         ),
   constraints: const BoxConstraints(maxWidth: Layout.maxWidth),
-  builder: (context) => _Sheet(
-    title: title,
-    message: message,
-    child: Builder(builder: builder),
+  backgroundColor: theme?.extension<Palette>()?.raised,
+  builder: (context) => Theme(
+    data: theme ?? Theme.of(context),
+    child: _Sheet(
+      title: title,
+      message: message,
+      child: Builder(builder: builder),
+    ),
   ),
 );
 

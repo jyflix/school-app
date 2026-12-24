@@ -42,6 +42,8 @@ class AppType extends ThemeExtension<AppType> {
           height: height,
           fontWeight: weight,
           color: c,
+          // Material adds its own spacing unless told not to.
+          letterSpacing: 0,
           leadingDistribution: TextLeadingDistribution.even,
         );
     const tabular = [FontFeature.tabularFigures()];
@@ -62,6 +64,7 @@ class AppType extends ThemeExtension<AppType> {
         fontSize: 22,
         height: 1.25,
         fontWeight: FontWeight.w700,
+        letterSpacing: 0,
         color: p.pen,
       ),
     );

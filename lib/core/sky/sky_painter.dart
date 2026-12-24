@@ -85,6 +85,8 @@ class SkyPainter extends CustomPainter {
     this.dialOpacity = 1,
     this.showSundial = true,
     this.showClouds = true,
+    this.showSky = true,
+    this.showHills = true,
   });
 
   final double t;
@@ -106,6 +108,11 @@ class SkyPainter extends CustomPainter {
   final bool showSundial;
   final bool showClouds;
 
+  /// Paint one without the other to put something between them, such as a word
+  /// rising from behind the hill.
+  final bool showSky;
+  final bool showHills;
+
   /// Ring sizes as a share of the scene.
   static const rings = [.155, .31, .52, .8];
 
@@ -117,16 +124,28 @@ class SkyPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = SkyColors.at(t, dark: dark);
-    final scale = scaleOf(size);
     final sun = arc.at(t);
-    final up = c.night < 1;
     final moon = arc.at(moonAt(t));
-    final light = up && c.night < .5 ? sun : moon;
+    final light = c.night < .5 ? sun : moon;
 
     canvas
       ..save()
-      ..clipRect(Offset.zero & size)
-      ..drawColor(c.bands.last, BlendMode.src);
+      ..clipRect(Offset.zero & size);
+    if (showSky) _sky(canvas, size, c, sun, moon, light);
+    if (showHills) _hills(canvas, size, c, light);
+    canvas.restore();
+  }
+
+  void _sky(
+    Canvas canvas,
+    Size size,
+    SkyColors c,
+    Offset sun,
+    Offset moon,
+    Offset light,
+  ) {
+    final scale = scaleOf(size);
+    canvas.drawColor(c.bands.last, BlendMode.src);
     final fill = Paint()..isAntiAlias = true;
     for (var i = rings.length - 1; i >= 0; i--) {
       final wave = math.sin((breath + i * .17) * math.pi * 2) * .012;
@@ -140,10 +159,8 @@ class SkyPainter extends CustomPainter {
     if (showClouds) _clouds(canvas, size, c);
     if (dial.isNotEmpty && dialOpacity > 0) _dial(canvas, c);
     // The sun is a handle, so nothing drifts in front of it.
-    if (up) canvas.drawCircle(sun, sunRadius, fill..color = c.sun);
+    if (c.night < 1) canvas.drawCircle(sun, sunRadius, fill..color = c.sun);
     if (c.night > 0) _moon(canvas, moon, c);
-    _hills(canvas, size, c, light);
-    canvas.restore();
   }
 
   void _dial(Canvas canvas, SkyColors c) {

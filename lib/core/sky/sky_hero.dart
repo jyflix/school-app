@@ -84,6 +84,8 @@ class SkyHero extends StatelessWidget {
     this.actions = const [],
     this.onTapMoment,
     this.scrubbing,
+    this.hint,
+    this.onHintUsed,
   });
 
   final String greeting;
@@ -98,6 +100,10 @@ class SkyHero extends StatelessWidget {
 
   /// Set to the minute under the sun while it is being dragged, else null.
   final ValueNotifier<int?>? scrubbing;
+
+  /// Shown beside the sun, which nudges sideways, until someone drags it.
+  final String? hint;
+  final VoidCallback? onHintUsed;
 
   @override
   Widget build(BuildContext context) {
@@ -191,6 +197,12 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     duration: const Duration(seconds: 90),
   );
 
+  /// Two small tugs that show the sun can be moved.
+  late final _nudge = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3600),
+  );
+
   bool _rose = false;
   bool _dragging = false;
   int? _lastStop;
@@ -222,15 +234,25 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     }
     if (calm) {
       _drift.stop();
-    } else if (!_drift.isAnimating) {
-      _drift.repeat();
+      _nudge.stop();
+    } else {
+      if (!_drift.isAnimating) _drift.repeat();
+      if (widget.hero.hint != null && !_nudge.isAnimating) _nudge.repeat();
     }
+  }
+
+  void _grab() {
+    _sun.stop();
+    _nudge.stop();
+    if (widget.hero.hint != null) widget.hero.onHintUsed?.call();
+    setState(() => _dragging = true);
   }
 
   @override
   void dispose() {
     _sun.dispose();
     _drift.dispose();
+    _nudge.dispose();
     super.dispose();
   }
 
@@ -309,9 +331,14 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
         final closed = ((s - .72) / .28).clamp(0.0, 1.0);
 
         return AnimatedBuilder(
-          animation: _sun,
+          animation: Listenable.merge([_sun, _nudge]),
           builder: (context, _) {
-            final t = _sun.value;
+            final hinting =
+                widget.hero.hint != null && !_dragging && !_sun.isAnimating;
+            // Two quick tugs at the start of each loop, then rest.
+            final n = (_nudge.value / .3).clamp(0.0, 1.0);
+            final tug = hinting ? math.sin(n * math.pi * 4) * .016 * (1 - n) : 0;
+            final t = _sun.value + tug;
             final sky = SkyColors.at(t, dark: p.isDark);
             final top = s > .4 ? Colors.white : sky.ink;
             final minute = _dragging ? _dial.minuteAt(t) : clock.minuteOfDay;
@@ -358,7 +385,27 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                       child: _dragArea(arc, minute, moment),
                     ),
                     if (_dragging)
-                      _timeBubble(arc.at(t), minute, width, sky),
+                      _bubble(
+                        arc.at(t).translate(0, -56),
+                        context.fmt.minute(minute),
+                        width,
+                        sky,
+                      )
+                    else if (hinting)
+                      Positioned.fill(
+                        child: Reveal(
+                          child: Stack(
+                            children: [
+                              _bubble(
+                                arc.at(t).translate(0, 52),
+                                widget.hero.hint!,
+                                width,
+                                sky,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                   Positioned(
                     left: Layout.margin,
@@ -372,8 +419,11 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                             alignment: AlignmentDirectional.centerStart,
                             children: [
                               if (open > 0)
-                                Opacity(
-                                  opacity: open,
+                                // The time rides above the sun while it is
+                                // dragged, so the greeting makes way.
+                                AnimatedOpacity(
+                                  duration: Motion.quick,
+                                  opacity: _dragging ? 0 : open,
                                   child: _greeting(type, top, minute),
                                 ),
                               if (closed > 0)
@@ -420,8 +470,7 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
       behavior: HitTestBehavior.opaque,
       dragStartBehavior: DragStartBehavior.down,
       onHorizontalDragStart: (d) {
-        _sun.stop();
-        setState(() => _dragging = true);
+        _grab();
         _dragTo(d.localPosition.dx, arc);
       },
       onHorizontalDragUpdate: (d) => _dragTo(d.localPosition.dx, arc),
@@ -433,29 +482,32 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     ),
   );
 
-  Widget _timeBubble(Offset sun, int minute, double width, SkyColors sky) {
-    const w = 92.0;
+  /// A label that travels with the sun, centred on [at].
+  Widget _bubble(Offset at, String text, double width, SkyColors sky) {
+    const w = 190.0;
     return Positioned(
-      left: (sun.dx - w / 2).clamp(8.0, width - w - 8),
-      top: sun.dy - 70,
+      left: (at.dx - w / 2).clamp(8.0 - w / 5, width - w * .8 - 8),
+      top: at.dy - 14,
       width: w,
-      child: ExcludeSemantics(
-        child: Center(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: sky.ink,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              child: Text(
-                context.fmt.minute(minute),
-                maxLines: 1,
-                style: context.type.number.copyWith(
-                  fontSize: 15,
-                  color: sky.brightness == Brightness.dark
-                      ? const Color(0xFF14171F)
-                      : Colors.white,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: sky.ink,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  style: context.type.number.copyWith(
+                    fontSize: 15,
+                    color: sky.brightness == Brightness.dark
+                        ? const Color(0xFF14171F)
+                        : Colors.white,
+                  ),
                 ),
               ),
             ),
