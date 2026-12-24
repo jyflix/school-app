@@ -5,6 +5,7 @@ import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'badge.dart';
+import 'desk_rows.dart';
 
 /// A gate pass on paper. Until its code has been checked, only the top and the
 /// stub show; then it opens up to say who is going home with whom.
@@ -47,7 +48,7 @@ class PassTicket extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    'Gate pass',
+                    context.select((DirectoryStore d) => d.info.name),
                     style: context.type.label.copyWith(color: Colors.white),
                   ),
                 ),
@@ -93,17 +94,26 @@ class _Who extends StatelessWidget {
     final fmt = context.fmt;
     final student = context.watch<DirectoryStore>().student(pass.studentId);
     final small = type.small.copyWith(color: BadgeInk.inkSoft);
+    final large = hasLargeText(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Flex(
+            // Large text needs the whole width for a name.
+            direction: large ? Axis.vertical : Axis.horizontal,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: large
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            spacing: large ? 10 : 16,
             children: [
               Avatar(student, size: 92),
-              const SizedBox(width: 16),
-              Expanded(
+              Flexible(
+                fit: large ? FlexFit.loose : FlexFit.tight,
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(

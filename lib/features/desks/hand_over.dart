@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'book_reader.dart';
 import 'desk_rows.dart';
 import 'desk_words.dart';
 import 'slip.dart';
@@ -27,19 +28,30 @@ class _HandOver extends StatefulWidget {
 
 class _HandOverState extends State<_HandOver>
     with SingleTickerProviderStateMixin {
-  /// Opens the cover once the sheet is up.
-  late final _pause = AnimationController(vsync: this, duration: Motion.slow)
-    ..addStatusListener((s) {
-      if (s.isCompleted) setState(() => _open = true);
-    })
-    ..forward();
+  late final AnimationController _pause;
   bool _open = false;
   Loan? _loan;
+
+  @override
+  void initState() {
+    super.initState();
+    // The cover opens once the sheet is up.
+    _pause = AnimationController(vsync: this, duration: Motion.slow)
+      ..addStatusListener((s) {
+        if (s.isCompleted) setState(() => _open = true);
+      })
+      ..forward();
+  }
 
   @override
   void dispose() {
     _pause.dispose();
     super.dispose();
+  }
+
+  Future<void> _drop() async {
+    final dropped = await giveUpReservation(context, widget.held);
+    if (dropped && mounted) Navigator.pop(context);
   }
 
   void _lend() => setState(
@@ -68,7 +80,7 @@ class _HandOverState extends State<_HandOver>
       children: [
         DeskBook(
           book,
-          open: _open && block == null,
+          open: (_open || context.calm) && block == null,
           dates: [
             for (final l in library.historyOf(book.id).reversed)
               if (l.id != loan?.id) l.dueOn,
@@ -106,6 +118,18 @@ class _HandOverState extends State<_HandOver>
                     onPressed: () => Navigator.pop(context),
                   ),
           ),
+        Unfold(
+          open: loan == null,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: AppButton(
+              'They no longer need it',
+              kind: ButtonKind.plain,
+              wide: true,
+              onPressed: _drop,
+            ),
+          ),
+        ),
       ],
     );
   }

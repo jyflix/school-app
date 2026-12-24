@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -61,7 +62,6 @@ class ArrivalPath extends StatelessWidget {
                     Positioned.fill(
                       child: CustomPaint(
                         painter: _PathPainter(
-                          line: p.line,
                           walked: p.accent,
                           sun: p.sun,
                           stems: [
@@ -106,13 +106,11 @@ class ArrivalPath extends StatelessWidget {
 
 class _PathPainter extends CustomPainter {
   const _PathPainter({
-    required this.line,
     required this.walked,
     required this.sun,
     required this.stems,
   });
 
-  final Color line;
   final Color walked;
   final Color sun;
 
@@ -146,7 +144,5 @@ class _PathPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PathPainter old) =>
-      old.stems.length != stems.length ||
-      old.walked != walked ||
-      old.line != line;
+      !listEquals(old.stems, stems) || old.walked != walked || old.sun != sun;
 }

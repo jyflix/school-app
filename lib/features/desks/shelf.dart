@@ -166,7 +166,8 @@ class _BookcaseState extends State<Bookcase>
           builder: (context, _) => Column(
             children: [
               for (final (s, figures) in shelves)
-                _row(s, figures, _controller.value),
+                if (!s.goneAt(_controller.value))
+                  _row(s, figures, _controller.value),
             ],
           ),
         );
@@ -212,19 +213,20 @@ class _BookcaseState extends State<Bookcase>
                   clipBehavior: Clip.none,
                   children: [
                     for (final (i, a) in s.actors.indexed)
-                      Positioned(
-                        key: ValueKey(a.id),
-                        left: widget.margin + a.xAt(t),
-                        bottom: 0,
-                        child: Transform.translate(
-                          offset: Offset(0, a.sinkAt(t) * BookLook.shelf),
-                          child: Transform.rotate(
-                            angle: a.leanAt(t),
-                            alignment: Alignment.bottomCenter,
-                            child: figures[i],
+                      if (!a.goneAt(t))
+                        Positioned(
+                          key: ValueKey(a.id),
+                          left: widget.margin + a.xAt(t),
+                          bottom: 0,
+                          child: Transform.translate(
+                            offset: Offset(0, a.sinkAt(t) * BookLook.shelf),
+                            child: Transform.rotate(
+                              angle: a.leanAt(t),
+                              alignment: Alignment.bottomCenter,
+                              child: figures[i],
+                            ),
                           ),
                         ),
-                      ),
                   ],
                 ),
               ),
@@ -238,7 +240,7 @@ class _BookcaseState extends State<Bookcase>
                   child: Stack(
                     children: [
                       for (final a in s.actors)
-                        if (a.tab case final tab?)
+                        if (a.tab case final tab? when !a.goneAt(t))
                           Positioned(
                             key: ValueKey(a.id),
                             left: widget.margin + a.xAt(t),
@@ -312,6 +314,9 @@ class _Shelf {
 
   double openAt(double t) =>
       lerpDouble(from, to, Motion.move.transform(_part(t, .25, .9)))!;
+
+  /// Whether it has closed for good.
+  bool goneAt(double t) => to == 0 && openAt(t) == 0;
 }
 
 /// One book, or the bookend, moving along its shelf.
@@ -353,6 +358,9 @@ class _Actor {
           toSink,
           Motion.enter.transform(_part(t, rise.$1, rise.$2)),
         )!;
+
+  /// Whether it has left for good, so that nobody can find it any more.
+  bool goneAt(double t) => toSink == 1 && sinkAt(t) == 1;
 
   /// Books tip a little as they are pushed along, then stand up again.
   double leanAt(double t) =>

@@ -252,22 +252,43 @@ Widget? readerAction(BuildContext context, Book book, String personId) {
 }
 
 /// Cancels a reservation, once they are sure, and passes the copy on to whoever
-/// is next.
-Future<void> giveUpReservation(BuildContext context, Reservation held) async {
+/// is next. Tells whether it was cancelled.
+Future<bool> giveUpReservation(BuildContext context, Reservation held) async {
   final library = context.read<LibraryStore>();
   final title = library.book(held.bookId).title;
-  final sure = await confirm(
-    context,
-    title: held.ready ? 'Give it up?' : 'Leave the queue?',
-    message: held.ready
-        ? '$title goes to the next person waiting, or back on the shelf.'
-        : 'You lose your place in line for $title.',
-    action: held.ready ? 'Give it up' : 'Leave the queue',
-    cancel: held.ready ? 'Keep it for me' : 'Stay in line',
-    danger: true,
-  );
-  if (!sure) return;
-  library
-    ..cancelReservation(held.id)
-    ..holdFree(held.bookId);
+  final person = context.read<DirectoryStore>().person(held.personId);
+  final mine = person.id == context.read<SessionStore>().me.id;
+  final goes = '$title goes to the next person waiting, or back on the shelf.';
+  final sure = await switch (held) {
+    Reservation(ready: false) => confirm(
+      context,
+      title: 'Leave the queue?',
+      message: 'You lose your place in line for $title.',
+      action: 'Leave the queue',
+      cancel: 'Stay in line',
+      danger: true,
+    ),
+    _ when mine => confirm(
+      context,
+      title: 'Give it up?',
+      message: goes,
+      action: 'Give it up',
+      cancel: 'Keep it for me',
+      danger: true,
+    ),
+    _ => confirm(
+      context,
+      title: 'Stop keeping it?',
+      message: goes,
+      action: 'Stop keeping it',
+      cancel: 'Keep it for ${person.firstName}',
+      danger: true,
+    ),
+  };
+  if (sure) {
+    library
+      ..cancelReservation(held.id)
+      ..holdFree(held.bookId);
+  }
+  return sure;
 }

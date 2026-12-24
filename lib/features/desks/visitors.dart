@@ -5,6 +5,7 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'badge.dart';
+import 'badge_hero.dart';
 import 'badge_rail.dart';
 import 'desk_rows.dart';
 import 'sign_in.dart';
@@ -159,6 +160,7 @@ class _InsideRow extends StatelessWidget {
       leading: BadgeHero(
         place: VisitorsPage._place,
         visitor: visitor,
+        brief: true,
         child: VisitorBadge(visitor, width: 52),
       ),
       title: visitor.name,

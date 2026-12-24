@@ -9,6 +9,7 @@ import 'book_look.dart';
 import 'desk_search.dart';
 import 'desk_words.dart';
 import 'loan_slots.dart';
+import 'refusal.dart';
 import 'slip.dart';
 
 /// Lends a book: who, which one, and the stamp.
@@ -84,7 +85,7 @@ class _LendPageState extends State<LendPage> {
           _Heading(
             person == null
                 ? 'Which book?'
-                : 'Which book for ${_short(person)}?',
+                : 'Which book for ${shortName(person)}?',
           ),
           BookSearch(
             onPick: (b) => _set(person: _personId, book: b.id),
@@ -119,7 +120,7 @@ class _LendPageState extends State<LendPage> {
         children: [
           Expanded(
             child: AppButton(
-              'Another for ${_short(person)}',
+              'Another for ${shortName(person)}',
               kind: ButtonKind.soft,
               onPressed: () => _set(person: person.id),
             ),
@@ -140,9 +141,6 @@ class _LendPageState extends State<LendPage> {
     );
   }
 }
-
-String _short(Person person) =>
-    person is Student ? person.firstName : person.displayName;
 
 class _Heading extends StatelessWidget {
   const _Heading(this.text);
@@ -344,7 +342,7 @@ class _OnTheDesk extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${_short(person)} has it until '
+                      '${shortName(person)} has it until '
                       '${fmt.weekday(loan.dueOn)}.',
                       style: type.row,
                     ),
@@ -356,7 +354,7 @@ class _OnTheDesk extends StatelessWidget {
         if (block case final reason?)
           Padding(
             padding: const EdgeInsets.only(top: 14),
-            child: _Refusal(
+            child: Refusal(
               reason,
               book: book,
               person: person!,
@@ -366,55 +364,4 @@ class _OnTheDesk extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Why this person cannot have this book, and what would help.
-class _Refusal extends StatelessWidget {
-  const _Refusal(
-    this.reason, {
-    required this.book,
-    required this.person,
-    required this.onTakeBackFrom,
-  });
-
-  final String reason;
-  final Book book;
-  final Person person;
-  final ValueChanged<Person> onTakeBackFrom;
-
-  @override
-  Widget build(BuildContext context) {
-    final library = context.watch<LibraryStore>();
-    final name = _short(person);
-    final out = library.loansOf(person.id).where((l) => l.isOut).length;
-    if (out >= LibraryStore.maxLoans) {
-      return Note(
-        '$name ${_lower(reason)}. That is the most anyone can have at once.',
-        tone: Tone.warn,
-        icon: Symbols.block_rounded,
-        action: 'Take one back first',
-        onAction: () => onTakeBackFrom(person),
-      );
-    }
-    if (reason.startsWith('Already')) {
-      return Note(
-        '$name ${_lower(reason)}.',
-        tone: Tone.warn,
-        icon: Symbols.block_rounded,
-      );
-    }
-    final waiting = library.reservationOf(book.id, person.id) != null;
-    return Note(
-      waiting
-          ? '$reason. $name is already in the queue for it.'
-          : '$reason. ${library.queueFor(book.id).isEmpty ? 'Nobody else is waiting for it.' : '${Fmt.count(library.queueFor(book.id).length, 'person', 'people')} waiting for it.'}',
-      tone: Tone.warn,
-      icon: Symbols.block_rounded,
-      action: waiting ? null : 'Reserve it for $name',
-      onAction: () => library.reserve(book.id, person.id),
-    );
-  }
-
-  static String _lower(String text) =>
-      text[0].toLowerCase() + text.substring(1);
 }

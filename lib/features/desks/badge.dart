@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -38,18 +36,29 @@ class VisitorBadge extends StatelessWidget {
     this.visitor, {
     super.key,
     this.width = 148,
+    double? brief,
     this.clip = 1,
     this.fall = 0,
-  });
+  }) : brief = brief ?? (width < legible ? 1 : 0);
 
   final Visitor visitor;
   final double width;
+
+  /// How far it has changed to its short form, 0 to 1: a large number and the
+  /// name. Small badges are short unless told otherwise.
+  final double brief;
 
   /// How far the clip has closed, 0 to 1. Null leaves it off.
   final double? clip;
 
   /// How far the paper has dropped out of the clip, 0 to 1.
   final double fall;
+
+  /// Narrower than this, the small print could not be read.
+  static const legible = 120.0;
+
+  /// Narrower than this, only the number is left.
+  static const _nameless = 80.0;
 
   /// Drawn at this size and scaled, so it looks the same everywhere.
   static const _size = Size(200, 280);
@@ -77,14 +86,14 @@ class VisitorBadge extends StatelessWidget {
               right: 0,
               bottom: 0,
               child: fall == 0
-                  ? _Paper(visitor)
+                  ? _paper()
                   : Opacity(
                       opacity: (1.4 - fall * 1.4).clamp(0, 1),
                       child: Transform.translate(
                         offset: Offset(0, fall * 190),
                         child: Transform.rotate(
                           angle: fall * .22,
-                          child: _Paper(visitor),
+                          child: _paper(),
                         ),
                       ),
                     ),
@@ -93,6 +102,57 @@ class VisitorBadge extends StatelessWidget {
               Positioned.fill(child: BadgeClip(closed: closed)),
           ],
         ),
+      ),
+    ),
+  );
+
+  Widget _paper() => MediaQuery.withNoTextScaling(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        if (brief < 1) _Paper(visitor),
+        if (brief > 0)
+          Opacity(
+            opacity: brief,
+            child: _BriefPaper(visitor, named: width >= _nameless),
+          ),
+      ],
+    ),
+  );
+}
+
+/// The paper itself: a coloured head with the number, and lines below it.
+class _Sheet extends StatelessWidget {
+  const _Sheet({required this.head, required this.top, required this.lines});
+
+  final double head;
+  final Widget top;
+  final List<Widget> lines;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(15),
+    child: ColoredBox(
+      color: BadgeInk.of(context).paper,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: head,
+            color: context.colors.hill,
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+            child: top,
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: lines,
+              ),
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -105,95 +165,117 @@ class _Paper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.colors;
     final type = context.type;
-    final host = context.read<DirectoryStore>().nameOf(visitor.hostId);
-    TextStyle small(Color color) =>
-        type.caption.copyWith(fontSize: 14.5, height: 1.2, color: color);
-    return MediaQuery.withNoTextScaling(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
-        child: ColoredBox(
-          color: BadgeInk.of(context).paper,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                height: 88,
-                color: p.hill,
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 9),
-                        child: Text(
-                          'VISITOR',
-                          maxLines: 1,
-                          style: type.caption.copyWith(
-                            fontSize: 15,
-                            letterSpacing: 1.6,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${visitor.badge}',
-                      style: type.figure.copyWith(
-                        fontSize: 58,
-                        height: 1,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+    final small = type.caption.copyWith(
+      fontSize: 14.5,
+      height: 1.2,
+      color: BadgeInk.inkSoft,
+    );
+    return _Sheet(
+      head: 88,
+      top: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Text(
+                'VISITOR',
+                maxLines: 1,
+                style: type.caption.copyWith(
+                  fontSize: 15,
+                  letterSpacing: 1.6,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 13),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          visitor.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.title.copyWith(
-                            fontSize: 25,
-                            height: 1.08,
-                            color: BadgeInk.ink,
-                          ),
-                        ),
-                      ),
-                      Text('Seeing', style: small(BadgeInk.inkSoft)),
-                      Text(
-                        host,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.row.copyWith(
-                          fontSize: 18,
-                          height: 1.25,
-                          color: BadgeInk.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'In at ${context.fmt.time(visitor.arrivedAt)}',
-                        maxLines: 1,
-                        style: small(BadgeInk.inkSoft),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+            ),
+          ),
+          Text(
+            '${visitor.badge}',
+            style: type.figure.copyWith(
+              fontSize: 58,
+              height: 1,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+      lines: [
+        Expanded(
+          child: Text(
+            visitor.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: type.title.copyWith(
+              fontSize: 25,
+              height: 1.08,
+              color: BadgeInk.ink,
+            ),
+          ),
+        ),
+        Text('Seeing', style: small),
+        Text(
+          context.read<DirectoryStore>().nameOf(visitor.hostId),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: type.row.copyWith(
+            fontSize: 18,
+            height: 1.25,
+            color: BadgeInk.ink,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          'In at ${context.fmt.time(visitor.arrivedAt)}',
+          maxLines: 1,
+          style: small,
+        ),
+      ],
+    );
+  }
+}
+
+/// The same paper for a small badge: only what can be read at that size.
+class _BriefPaper extends StatelessWidget {
+  const _BriefPaper(this.visitor, {required this.named});
+
+  final Visitor visitor;
+  final bool named;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.type;
+    return _Sheet(
+      head: named ? 122 : 176,
+      top: Center(
+        child: Text(
+          '${visitor.badge}',
+          style: type.figure.copyWith(
+            fontSize: named ? 88 : 128,
+            height: 1,
+            color: Colors.white,
           ),
         ),
       ),
+      lines: [
+        if (named)
+          for (final word in visitor.name.split(' ').take(2))
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  word,
+                  style: type.title.copyWith(
+                    fontSize: 36,
+                    height: 1.1,
+                    color: BadgeInk.ink,
+                  ),
+                ),
+              ),
+            ),
+      ],
     );
   }
 }
@@ -260,62 +342,6 @@ class _ClipPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ClipPainter old) =>
       old.closed != closed || old.ink != ink;
-}
-
-/// A badge in one of the two places it flies between: the printer and the rail.
-class BadgeHero extends StatelessWidget {
-  const BadgeHero({
-    super.key,
-    required this.place,
-    required this.visitor,
-    required this.child,
-  });
-
-  /// The page the badge lands on, so two rails never claim the same one.
-  final String place;
-  final Visitor visitor;
-  final Widget child;
-
-  /// How long the way to the rail takes.
-  static const flight = Duration(milliseconds: 620);
-
-  @override
-  Widget build(BuildContext context) => context.calm
-      ? child
-      : Hero(
-          tag: ('badge', place, visitor.id),
-          curve: Curves.linear,
-          createRectTween: (from, to) => _HangPath(begin: from, end: to),
-          flightShuttleBuilder: (_, _, _, _, _) => Material(
-            type: MaterialType.transparency,
-            child: LayoutBuilder(
-              builder: (context, box) =>
-                  VisitorBadge(visitor, width: box.maxWidth),
-            ),
-          ),
-          child: child,
-        );
-}
-
-/// Carried to just above its hook, then dropped onto it.
-class _HangPath extends RectTween {
-  _HangPath({super.begin, super.end});
-
-  static const _above = 24.0;
-  static const _over = .76;
-
-  @override
-  Rect lerp(double t) {
-    final carried = Motion.move.transform(math.min(1, t / _over));
-    final dropped = Curves.easeInQuad.transform(
-      ((t - _over) / (1 - _over)).clamp(0.0, 1.0),
-    );
-    return Rect.lerp(
-      begin,
-      end!.shift(const Offset(0, -_above)),
-      carried,
-    )!.shift(Offset(0, dropped * _above));
-  }
 }
 
 /// A badge number on a scrap of the same paper, for lists.

@@ -16,6 +16,17 @@ int lateThisMonth(BuildContext context, String studentId) {
       .late;
 }
 
+/// Why nobody can be late right now, or null once school has started.
+String? nobodyLateYet(BuildContext context) {
+  final (open, minute) = context.select(
+    (SchoolClock c) => (isSchoolDay(c.today), c.minuteOfDay),
+  );
+  if (!open) return 'There is no school today.';
+  if (minute > TimetableStore.dayStart) return null;
+  return 'The first bell is at '
+      '${context.fmt.minute(TimetableStore.dayStart)}. Nobody is late yet.';
+}
+
 /// How long after the first bell someone came in: `44 min late`.
 String minutesLate(DateTime at) =>
     '${Fmt.minutes(at.hour * 60 + at.minute - TimetableStore.dayStart)} late';

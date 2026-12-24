@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'badge.dart';
+import 'badge_hero.dart';
 import 'shelf_wood.dart';
 
 /// Between one badge and the next.
@@ -247,6 +248,7 @@ class _HungState extends State<_Hung> with TickerProviderStateMixin {
                           child: BadgeHero(
                             place: widget.place,
                             visitor: v,
+                            brief: widget.width < VisitorBadge.legible,
                             child: VisitorBadge(
                               v,
                               width: widget.width,

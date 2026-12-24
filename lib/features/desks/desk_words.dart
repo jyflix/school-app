@@ -44,3 +44,7 @@ String cardNumber(String personId) {
   }
   return '${100000 + n}';
 }
+
+/// First names for students, and what everyone calls them for grown-ups.
+String shortName(Person person) =>
+    person is Student ? person.firstName : person.displayName;

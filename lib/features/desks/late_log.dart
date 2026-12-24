@@ -19,14 +19,17 @@ class LateLogPage extends StatelessWidget {
     final lates = context.watch<FrontDeskStore>().latesOn(
       context.select((SchoolClock c) => c.today),
     );
+    final notYet = nobodyLateYet(context);
     return PageFrame(
       title: Feature.lateLog.title,
-      bottom: AppButton(
-        'Log a late arrival',
-        icon: Symbols.add_rounded,
-        wide: true,
-        onPressed: () => logLateArrival(context),
-      ),
+      bottom: notYet != null
+          ? null
+          : AppButton(
+              'Log a late arrival',
+              icon: Symbols.add_rounded,
+              wide: true,
+              onPressed: () => logLateArrival(context),
+            ),
       children: [
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.end,
@@ -43,7 +46,10 @@ class LateLogPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        ArrivalPath(lates),
+        if (notYet != null)
+          Text(notYet, style: context.type.body)
+        else
+          ArrivalPath(lates),
         const SizedBox(height: 10),
         Rows(
           indent: 58,

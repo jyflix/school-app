@@ -6,6 +6,7 @@ import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'badge.dart';
+import 'badge_hero.dart';
 import 'badge_print.dart';
 import 'scene_route.dart';
 

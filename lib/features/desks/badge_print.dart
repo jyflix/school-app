@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'badge.dart';
+import 'badge_hero.dart';
 
 /// A visitor's badge coming out of the printer line by line, then a clip closing
 /// on it.

@@ -52,7 +52,7 @@ class _InsideNow extends StatelessWidget {
     final rail = BadgeRail(
       inside,
       place: FrontDeskToday._place,
-      badge: 92,
+      badge: 104,
       margin: large ? side : 14,
       onTap: open,
     );
@@ -158,32 +158,40 @@ class _SoFar extends StatelessWidget {
         .healthVisits()
         .where((v) => sameDay(v.at, today) && v.outcome == CareOutcome.resting)
         .length;
+    final items = [
+      (
+        'Late arrivals',
+        lates.length,
+        lates.isEmpty ? 'none yet' : 'last ${context.fmt.time(lates.first.at)}',
+        Feature.lateLog,
+      ),
+      ('Sick bay', resting, 'resting now', Feature.health),
+      ('Requests', desk.openTickets, 'to answer', Feature.helpdesk),
+    ];
     return Section(
       title: 'So far today',
-      child: StatRow(
-        children: [
-          Stat(
-            label: 'Late in',
-            value: '${lates.length}',
-            detail: lates.isEmpty
-                ? null
-                : 'last ${context.fmt.time(lates.first.at)}',
-            onTap: () => context.open(Feature.lateLog),
-          ),
-          Stat(
-            label: 'Sick bay',
-            value: '$resting',
-            detail: 'resting now',
-            onTap: () => context.open(Feature.health),
-          ),
-          Stat(
-            label: 'Requests',
-            value: '${desk.openTickets}',
-            detail: 'to answer',
-            onTap: () => context.open(Feature.helpdesk),
-          ),
-        ],
-      ),
+      child: hasLargeText(context)
+          ? Rows(
+              children: [
+                for (final (label, n, detail, feature) in items)
+                  RowTile(
+                    title: '$n $detail',
+                    subtitle: label,
+                    onTap: () => context.open(feature),
+                  ),
+              ],
+            )
+          : StatRow(
+              children: [
+                for (final (label, n, detail, feature) in items)
+                  Stat(
+                    label: label,
+                    value: '$n',
+                    detail: detail,
+                    onTap: () => context.open(feature),
+                  ),
+              ],
+            ),
     );
   }
 }
