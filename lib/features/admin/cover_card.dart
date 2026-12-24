@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -26,28 +27,35 @@ class _CoverCardState extends State<CoverCard> {
   final _seat = GlobalKey();
   final _faces = <String, GlobalKey>{};
 
-  /// Who the plate still names while the next face is in the air.
+  /// Who the plate still names while the next face is in the air, and who that
+  /// is. The faces keep their places until it has landed.
   String? _shown;
-  bool _flying = false;
+  String? _flying;
+  List<Candidate> _held = const [];
   bool _choosing = false;
 
   Cover get _cover => widget.cover;
 
-  Future<void> _assign(Staff teacher) async {
-    if (_flying || teacher.id == _cover.coverTeacherId) return;
-    final from = rectOf(_faces[teacher.id]!);
-    final to = rectOf(_seat);
+  Future<void> _assign(Staff teacher, List<Candidate> from) async {
+    if (_flying != null) return;
+    if (teacher.id == _cover.coverTeacherId) {
+      setState(() => _choosing = false);
+      return;
+    }
+    final start = rectOf(_faces[teacher.id]!);
+    final end = rectOf(_seat);
     setState(() {
-      _flying = true;
+      _flying = teacher.id;
+      _held = from;
       _shown = _cover.coverTeacherId ?? _cover.absentTeacherId;
     });
     // Saved straight away; only the picture takes its time.
     context.read<TimetableStore>().assignCover(_cover.id, teacher.id);
-    if (from != null && to != null) {
+    if (start != null && end != null) {
       await flyTo(
         context,
-        from: from,
-        to: to,
+        from: start,
+        to: end,
         lift: 26,
         duration: const Duration(milliseconds: 460),
         child: Avatar(teacher, size: 52),
@@ -56,7 +64,7 @@ class _CoverCardState extends State<CoverCard> {
     if (!mounted) return;
     Haptic.success(context);
     setState(() {
-      _flying = false;
+      _flying = null;
       _choosing = false;
       _shown = null;
     });
@@ -69,7 +77,7 @@ class _CoverCardState extends State<CoverCard> {
     final lesson = lessonOf(timetable, _cover);
     if (lesson == null) return const SizedBox.shrink();
     final choices = Unfold(
-      open: !_cover.isAssigned || _choosing || _flying,
+      open: !_cover.isAssigned || _choosing || _flying != null,
       child: _choices(context, timetable),
     );
     if (widget.quiet) {
@@ -79,30 +87,35 @@ class _CoverCardState extends State<CoverCard> {
       );
     }
     return Panel(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              SubjectMark(lesson.subjectId),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(coverName(timetable, _cover), style: type.heading),
-                    Text(
-                      '${coverTime(context, _cover)}, ${lesson.room}',
-                      style: type.small,
-                    ),
-                  ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                SubjectMark(lesson.subjectId),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(coverName(timetable, _cover), style: type.heading),
+                      Text(
+                        '${coverTime(context, _cover)}, ${lesson.room}',
+                        style: type.small,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
-          _plate(context),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: _plate(context),
+          ),
           choices,
         ],
       ),
@@ -164,9 +177,8 @@ class _CoverCardState extends State<CoverCard> {
       ),
       child: Row(
         children: [
-          AnimatedOpacity(
+          Opacity(
             key: _seat,
-            duration: context.motion(Motion.base),
             opacity: covered ? 1 : .45,
             child: Avatar(directory.find(id), size: 40),
           ),
@@ -212,40 +224,48 @@ class _CoverCardState extends State<CoverCard> {
   }
 
   Widget _choices(BuildContext context, TimetableStore timetable) {
-    final all = candidatesFor(timetable, _cover);
+    final all = _flying == null ? candidatesFor(timetable, _cover) : _held;
+    // A card's faces run to its edge; a row's to the edge of the page.
+    final side = widget.quiet ? 0.0 : 16.0;
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  all.isEmpty ? 'Nobody is free then' : 'Free then',
-                  style: context.type.label.copyWith(fontSize: 15),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: side),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    all.isEmpty ? 'Nobody is free then' : 'Free then',
+                    style: context.type.label.copyWith(fontSize: 15),
+                  ),
                 ),
-              ),
-              if (_choosing)
-                AppButton(
-                  'Keep',
-                  kind: ButtonKind.plain,
-                  small: true,
-                  onPressed: () => setState(() => _choosing = false),
-                ),
-            ],
+                if (_choosing)
+                  AppButton(
+                    'Keep as it is',
+                    kind: ButtonKind.plain,
+                    small: true,
+                    onPressed: () => setState(() => _choosing = false),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           if (all.isEmpty)
-            Text(
-              'Every teacher has a lesson at this time. Ask someone to take two '
-              'classes together, or move the lesson in the timetable.',
-              style: context.type.small,
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: Text(
+                'Every teacher has a lesson at this time. Move the lesson in '
+                'the timetable, or ask someone to take two classes together.',
+                style: context.type.small,
+              ),
             )
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
+              padding: EdgeInsets.symmetric(horizontal: math.max(0, side - 10)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -254,8 +274,9 @@ class _CoverCardState extends State<CoverCard> {
                       c,
                       faceKey: _faces.putIfAbsent(c.teacher.id, GlobalKey.new),
                       best: i == 0,
+                      gone: c.teacher.id == _flying,
                       current: c.teacher.id == _cover.coverTeacherId,
-                      onTap: () => unawaited(_assign(c.teacher)),
+                      onTap: () => unawaited(_assign(c.teacher, all)),
                     ),
                 ],
               ),
@@ -272,6 +293,7 @@ class _Face extends StatelessWidget {
     this.candidate, {
     required this.faceKey,
     required this.best,
+    required this.gone,
     required this.current,
     required this.onTap,
   });
@@ -279,6 +301,9 @@ class _Face extends StatelessWidget {
   final Candidate candidate;
   final GlobalKey faceKey;
   final bool best;
+
+  /// On the way to the name plate.
+  final bool gone;
   final bool current;
   final VoidCallback onTap;
 
@@ -286,7 +311,9 @@ class _Face extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    final reason = candidate.teaches
+    final reason = current && !gone
+        ? 'Has it now'
+        : candidate.teaches
         ? 'Teaches this'
         : switch (candidate.covers) {
             0 => 'No covers yet',
@@ -297,7 +324,7 @@ class _Face extends StatelessWidget {
       selected: current,
       dip: .93,
       child: Container(
-        width: MediaQuery.textScalerOf(context).scale(92),
+        width: MediaQuery.textScalerOf(context).scale(98),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         child: Column(
           children: [
@@ -311,8 +338,9 @@ class _Face extends StatelessWidget {
                   width: 2.5,
                 ),
               ),
-              child: KeyedSubtree(
+              child: Opacity(
                 key: faceKey,
+                opacity: gone ? .25 : 1,
                 child: Avatar(candidate.teacher, size: 52),
               ),
             ),

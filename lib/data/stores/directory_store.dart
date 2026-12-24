@@ -148,6 +148,13 @@ class DirectoryStore extends SchoolStore {
         Staff s => s.copyWith(active: active),
       });
 
+  /// Moves a student to another class, where they get the next roll number.
+  void moveToClass(String studentId, String classId) {
+    final roster = studentsIn(classId).where((s) => s.id != studentId);
+    final roll = roster.fold(0, (top, s) => s.roll > top ? s.roll : top) + 1;
+    updatePerson(student(studentId).copyWith(classId: classId, roll: roll));
+  }
+
   /// Enrols a new student, creating or linking the guardian.
   Student enrol({
     required String name,

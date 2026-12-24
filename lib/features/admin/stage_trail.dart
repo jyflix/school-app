@@ -53,14 +53,64 @@ class StageTrail {
   static bool nameAbove(AdmissionStage stage) =>
       stage == AdmissionStage.applied || stage == AdmissionStage.offered;
 
-  /// Part of the way from one stop to another.
-  Offset between(AdmissionStage from, AdmissionStage to, double t) {
-    final metric = road.computeMetrics().first;
-    final a = _reach[from.index];
-    final b = _reach[to.index];
-    return metric.getTangentForOffset(a + (b - a) * t)!.position;
+  /// How far along the road a stop is. Null is the bottom of the hill, where
+  /// new people come from.
+  double reach(AdmissionStage? stage) =>
+      stage == null ? 0 : _reach[stage.index];
+
+  Offset at(double reach) =>
+      road.computeMetrics().first.getTangentForOffset(reach)!.position;
+}
+
+/// The name of a stop, on the outside of the bend.
+class StageName extends StatelessWidget {
+  const StageName(
+    this.stage, {
+    super.key,
+    required this.trail,
+    this.on = false,
+  });
+
+  final AdmissionStage stage;
+  final StageTrail trail;
+
+  /// The one that is chosen, or where someone is.
+  final bool on;
+
+  static const _wide = 130.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.colors;
+    final at = trail.stop(stage);
+    final above = StageTrail.nameAbove(stage);
+    return Positioned(
+      // The first and last names are kept inside the picture.
+      left: (at.dx - _wide / 2).clamp(10.0, trail.size.width - _wide - 10),
+      width: _wide,
+      top: above ? null : at.dy + 25,
+      bottom: above ? trail.size.height - at.dy + 25 : null,
+      child: ExcludeSemantics(
+        child: AnimatedDefaultTextStyle(
+          duration: context.motion(Motion.base),
+          textAlign: switch (stage) {
+            AdmissionStage.enquiry => TextAlign.left,
+            AdmissionStage.enrolled => TextAlign.right,
+            _ => TextAlign.center,
+          },
+          style: context.type.caption.copyWith(
+            color: on ? p.ink : p.inkSoft,
+            fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+          ),
+          child: Text(stage.label, maxLines: 1),
+        ),
+      ),
+    );
   }
 }
+
+/// How tall the hill is, with room for larger names.
+double trailHeight(TextScaler text) => 186 + (text.scale(10) / 10 - 1) * 90;
 
 /// The hill, the road and the school.
 class TrailPainter extends CustomPainter {
@@ -106,11 +156,11 @@ class TrailPainter extends CustomPainter {
       trail.road,
       road
         ..strokeWidth = 17
-        ..color = p.isDark ? Color.lerp(p.raised, p.ink, .1)! : p.canvas,
+        ..color = p.isDark ? Color.lerp(p.raised, p.ink, .18)! : p.canvas,
     );
     road
       ..strokeWidth = 2
-      ..color = p.accent.withValues(alpha: .38);
+      ..color = p.accent.withValues(alpha: p.isDark ? .6 : .38);
     for (final metric in trail.road.computeMetrics()) {
       for (var at = 2.0; at < metric.length; at += 13) {
         canvas.drawPath(metric.extractPath(at, at + 5), road);
@@ -140,11 +190,7 @@ class TrailPainter extends CustomPainter {
     for (final x in [-20.0, 20.0]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: base.translate(x, -21),
-            width: 9,
-            height: 11,
-          ),
+          Rect.fromCenter(center: base.translate(x, -21), width: 9, height: 11),
           const Radius.circular(2),
         ),
         fill,

@@ -34,7 +34,9 @@ class _Trip {
   _Trip(this.person, this.from, this.to, this.start, this.controller);
 
   final Person person;
-  final AdmissionStage from;
+
+  /// Null for someone new, who comes up from the bottom of the hill.
+  final AdmissionStage? from;
   final AdmissionStage to;
 
   /// Where on screen they set off, or null to start at their stop.
@@ -52,12 +54,14 @@ class StagePathState extends State<StagePath> with TickerProviderStateMixin {
   /// Sends someone along the road. [start] is where their face is on screen.
   void travel(
     Person person, {
-    required AdmissionStage from,
+    required AdmissionStage? from,
     required AdmissionStage to,
     Rect? start,
+    VoidCallback? onLand,
   }) {
     if (context.calm) {
       setState(() => _land(to));
+      onLand?.call();
       return;
     }
     final trip = _Trip(
@@ -77,6 +81,7 @@ class StagePathState extends State<StagePath> with TickerProviderStateMixin {
         _land(to);
       });
       trip.controller.dispose();
+      onLand?.call();
     });
     setState(() => _trips.add(trip));
     if (!_overlay.isShowing) _overlay.show();
@@ -103,7 +108,7 @@ class StagePathState extends State<StagePath> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final text = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
-    final height = 186 + (text.scale(10) / 10 - 1) * 90;
+    final height = trailHeight(text);
     return OverlayPortal(
       controller: _overlay,
       overlayChildBuilder: _road,
@@ -134,7 +139,7 @@ class StagePathState extends State<StagePath> with TickerProviderStateMixin {
                       ),
                     ),
                     for (final s in AdmissionStage.values)
-                      _name(context, trail, s),
+                      StageName(s, trail: trail, on: s == widget.value),
                     for (final s in AdmissionStage.values)
                       Positioned.fromRect(
                         rect: Rect.fromCenter(
@@ -155,37 +160,6 @@ class StagePathState extends State<StagePath> with TickerProviderStateMixin {
               },
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _name(BuildContext context, StageTrail trail, AdmissionStage s) {
-    final p = context.colors;
-    final at = trail.stop(s);
-    final above = StageTrail.nameAbove(s);
-    const wide = 120.0;
-    // The first and last names are kept inside the picture.
-    final left = (at.dx - wide / 2).clamp(6.0, trail.size.width - wide - 6);
-    final align = switch (s) {
-      AdmissionStage.enquiry => TextAlign.left,
-      AdmissionStage.enrolled => TextAlign.right,
-      _ => TextAlign.center,
-    };
-    return Positioned(
-      left: left,
-      width: wide,
-      top: above ? null : at.dy + 25,
-      bottom: above ? trail.size.height - at.dy + 25 : null,
-      child: ExcludeSemantics(
-        child: AnimatedDefaultTextStyle(
-          duration: context.motion(Motion.base),
-          textAlign: align,
-          style: context.type.caption.copyWith(
-            color: s == widget.value ? p.ink : p.inkSoft,
-            fontWeight: s == widget.value ? FontWeight.w700 : FontWeight.w500,
-          ),
-          child: Text(s.label, maxLines: 1),
         ),
       ),
     );
@@ -226,13 +200,14 @@ class StagePathState extends State<StagePath> with TickerProviderStateMixin {
 
   Widget _walk(RenderBox box, StageTrail trail, _Trip t, Widget face) {
     final v = t.controller.value;
-    final joins = t.start == null ? 0.0 : .4;
+    final joins = t.start == null || t.from == null ? 0.0 : .4;
     const arrives = .9;
+    final a = trail.reach(t.from), b = trail.reach(t.to);
     final Offset at;
     if (v < joins) {
       final k = Motion.move.transform(v / joins);
-      final stop = box.localToGlobal(trail.stop(t.from));
-      at = Offset.lerp(t.start, stop, k)! +
+      at =
+          Offset.lerp(t.start, box.localToGlobal(trail.at(a)), k)! +
           Offset(0, -math.sin(k * math.pi) * 30);
     } else {
       final k = Curves.easeInOutSine.transform(
@@ -240,7 +215,7 @@ class StagePathState extends State<StagePath> with TickerProviderStateMixin {
       );
       // Three small hops on the way.
       final hop = (math.sin(k * math.pi * 3)).abs() * 9;
-      at = box.localToGlobal(trail.between(t.from, t.to, k)) - Offset(0, hop);
+      at = box.localToGlobal(trail.at(a + (b - a) * k)) - Offset(0, hop);
     }
     final gone = ((v - arrives) / (1 - arrives)).clamp(0.0, 1.0);
     return Positioned.fromRect(
