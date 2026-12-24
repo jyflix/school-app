@@ -1,17 +1,84 @@
-# school_app
+# Sundial
 
-Sundial, a school app for students, parents, teachers and staff.
+A school app for Android and iOS, built with Flutter. Students, parents, teachers and staff each get their own version of it.
 
-## Getting Started
+The school day has its own sky. The sun rises at the first bell, sets at the last one, and sits where the day is now. Drag it to see any lesson. Every role's Today page starts there, and the sun's colour is only ever used for what is happening right now.
 
-This project is a starting point for a Flutter application.
+## Run it
 
-A few resources to get you started if this is your first Flutter project:
+You need Flutter 3.50 or newer.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+flutter pub get
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter run
+```
+
+The app opens on a made-up school, Larkfield. Pick a role on the first screen. The password is always `sundial`.
+
+| Role | Who you are |
+| --- | --- |
+| Student | Maya Fernandes, Grade 8B |
+| Parent | Anita Fernandes, parent of Maya and Leo |
+| Teacher | Samuel Okafor, science, class teacher of 8B |
+| Principal | Dr Helen Cho |
+| Accountant | Marcus Bell |
+| Librarian | Ines Duarte |
+| Driver | Tomasz Nowak, North loop |
+| Front desk | Grace Mbeki |
+
+What one person does, the others see. Hand in homework as Maya, then mark it as Mr Okafor. Ask to leave early as Anita, then open the gate as Grace. To switch person, tap your picture at the top of any page.
+
+## This is a demo
+
+Everything runs on the phone, with no server behind it. To use it in a real school you would need to add:
+
+- **A server.** All data is made up and saved on the device. Two phones do not see each other's changes.
+- **Real sign-in.** The demo password opens every account.
+- **Payments.** Paying a fee or topping up lunch money changes a number. No card is charged.
+- **Bus tracking.** The bus follows the timetable along a drawn map. It does not use GPS.
+- **Push notifications.** Alerts appear inside the app only.
+
+Outside school hours the demo runs as if it were a school morning, so there is always something to see. Settings has a switch for real time.
+
+## How it is put together
+
+```
+lib/
+  core/       theme, motion, the sky, charts, and every shared widget
+  data/       models, stores (the rules), the demo school, saving to the device
+  app/        the list of features, navigation, the tab bar, the Today frame
+  features/   one folder for each part of the app
+```
+
+- `lib/app/feature.dart` lists every feature and which roles can open it. The tab bar, the More page and search are all built from it.
+- `lib/app/pages.dart` connects each feature to its page.
+- Each store in `lib/data/stores/` holds one part of the school and checks its own rules, so a page cannot double-book a meeting or lend the same book twice. These are the classes to connect to a server.
+- `lib/data/seed/` makes the demo school around today's date.
+- `lib/core/motion/motion.dart` holds every duration and curve. When someone turns on reduced motion, on the phone or in Settings, the app stops moving.
+
+## Tests
+
+```bash
+flutter test
+```
+
+The tests cover the rules in the stores, saving and loading, colour contrast, and the main actions in every area. `test/crawl/` opens every page as every role, on a phone, on a small phone with large text in the dark, on a tablet, and with motion turned off.
+
+To save pictures of the pages while testing, name a folder:
+
+```bash
+SHOTS=/tmp/shots flutter test test/features
+```
+
+## Before you publish it
+
+- Android builds are signed with the debug key. Add your own in `android/app/build.gradle.kts`.
+- The app's id is `app.sundial.school_app` on Android and `app.sundial.schoolApp` on iOS. Change both to a name you own.
+- The icon is drawn by `tool/make_icons.py`. Change its colours or shapes there and run it again.
+
+## Fonts
+
+Gabarito, Atkinson Hyperlegible Next and Kalam, all under the SIL Open Font License. The licences are in `assets/fonts/`.
