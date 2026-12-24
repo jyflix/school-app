@@ -1,0 +1,183 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/core.dart';
+import '../../data/data.dart';
+import 'bubble.dart';
+
+/// A student's question with room to answer it right there. Once it is sent,
+/// the answer takes the place of the box it was written in.
+class WaitingQuestion extends StatefulWidget {
+  const WaitingQuestion(
+    this.doubt, {
+    super.key,
+    this.onAnswered,
+    this.writing = false,
+  });
+
+  final Doubt doubt;
+  final VoidCallback? onAnswered;
+
+  /// Opens with the answer box ready.
+  final bool writing;
+
+  @override
+  State<WaitingQuestion> createState() => _WaitingQuestionState();
+}
+
+class _WaitingQuestionState extends State<WaitingQuestion> {
+  final _answer = TextEditingController();
+  final _focus = FocusNode();
+  late bool _writing = widget.writing;
+  String? _problem;
+  int _refusals = 0;
+
+  @override
+  void dispose() {
+    _answer.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _write() {
+    setState(() => _writing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  void _send() {
+    final text = _answer.text.trim();
+    if (text.isEmpty) {
+      Haptic.warn(context);
+      setState(() {
+        _problem = 'Write an answer first';
+        _refusals++;
+      });
+      return;
+    }
+    _focus.unfocus();
+    context.read<LearningStore>().answer(widget.doubt.id, text);
+    Haptic.success(context);
+    setState(() => _writing = false);
+    widget.onAnswered?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final doubt = widget.doubt;
+    final type = context.type;
+    final p = context.colors;
+    final directory = context.read<DirectoryStore>();
+    final person = directory.find(doubt.studentId);
+    final room = person is Student
+        ? directory.classById(person.classId).label
+        : null;
+    final first = person?.firstName ?? 'this student';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 24),
+          child: Bubble(
+            child: Text(
+              doubt.question,
+              style: type.body.copyWith(fontSize: 17.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 5),
+        Row(
+          children: [
+            Avatar(person, size: 40),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(person?.displayName ?? 'Former member', style: type.row),
+                  Text(
+                    [?room, context.fmt.dayTime(doubt.askedAt)].join(', '),
+                    style: type.small,
+                  ),
+                ],
+              ),
+            ),
+            if (!doubt.isAnswered && !_writing) ...[
+              const SizedBox(width: 10),
+              AppButton(
+                'Answer',
+                small: true,
+                kind: ButtonKind.soft,
+                onPressed: _write,
+              ),
+            ],
+          ],
+        ),
+        if (doubt.isAnswered)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 24, top: 14),
+            child: SpeakUp(
+              mine: true,
+              child: Bubble(
+                mine: true,
+                child: Text(
+                  doubt.answer!,
+                  style: type.body.copyWith(color: p.onAccent),
+                ),
+              ),
+            ),
+          )
+        else
+          Unfold(
+            open: _writing,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Shake(
+                    trigger: _refusals,
+                    child: AppField(
+                      controller: _answer,
+                      focusNode: _focus,
+                      hint: 'Your answer to $first',
+                      lines: 3,
+                      error: _problem,
+                      onChanged: (_) {
+                        if (_problem != null) setState(() => _problem = null);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          'Send to $first',
+                          small: true,
+                          wide: true,
+                          onPressed: _send,
+                        ),
+                      ),
+                      if (!widget.writing)
+                        AppButton(
+                          'Not now',
+                          small: true,
+                          kind: ButtonKind.plain,
+                          onPressed: () {
+                            _focus.unfocus();
+                            setState(() => _writing = false);
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
