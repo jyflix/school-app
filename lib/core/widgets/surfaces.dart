@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/stores/directory_store.dart';
+import '../motion/folding.dart';
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
 import '../theme/theme.dart';
@@ -243,24 +244,42 @@ class RowTile extends StatelessWidget {
 
 /// Rows with hairlines between them.
 class Rows extends StatelessWidget {
-  const Rows({super.key, required this.children, this.indent = 0});
+  const Rows({super.key, required this.children, this.indent = 0})
+    : folding = false;
+
+  /// Rows that come and go while the page is open. They fold open and shut, so
+  /// that nothing below them jumps. Each needs a key of its own.
+  const Rows.folding({super.key, required this.children, this.indent = 0})
+    : folding = true;
 
   final List<Widget> children;
 
   /// How far each hairline starts from the left, to line up with row titles.
   final double indent;
+  final bool folding;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (i, child) in children.indexed) ...[
-        if (i > 0)
-          Divider(indent: indent, color: context.colors.line, height: 1),
-        child,
+  Widget build(BuildContext context) {
+    final line = Divider(indent: indent, color: context.colors.line, height: 1);
+    if (folding) {
+      return FoldingColumn(
+        children: [
+          for (final (i, child) in children.indexed)
+            Column(
+              key: child.key,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [if (i > 0) line, child],
+            ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, child) in children.indexed) ...[if (i > 0) line, child],
       ],
-    ],
-  );
+    );
+  }
 }
 
 enum Tone { plain, accent, live, good, warn, bad }

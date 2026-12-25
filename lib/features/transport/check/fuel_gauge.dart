@@ -22,22 +22,28 @@ class FuelField extends StatelessWidget {
       children: [
         LayoutBuilder(
           builder: (context, box) {
-            final gauge = Center(child: FuelGauge(percent, width: 116));
+            const label = 'Fuel level', dial = 116.0, gap = 20.0;
+            final gauge = Center(child: FuelGauge(percent, width: dial));
             final field = CountField(
-              label: 'Fuel level',
+              label: label,
               value: percent,
               onChanged: onChanged,
               step: 5,
               format: (n) => Fmt.percent(n / 100),
             );
+            // Side by side only where the label keeps its words whole.
+            final word = [
+              for (final w in label.split(' '))
+                lineWidth(context, w, FieldLabel.styleIn(context)),
+            ].reduce(math.max);
             final roomy =
-                box.maxWidth > 300 &&
+                box.maxWidth >= dial + gap + word + 8 + CountField.counter &&
                 MediaQuery.textScalerOf(context).scale(1) < 1.3;
             return roomy
                 ? Row(
                     children: [
                       gauge,
-                      const SizedBox(width: 20),
+                      const SizedBox(width: gap),
                       Expanded(child: field),
                     ],
                   )

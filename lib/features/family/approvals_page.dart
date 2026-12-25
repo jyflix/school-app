@@ -71,24 +71,28 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
               ),
           ],
         ),
-        if (decided.isNotEmpty)
-          Section(
-            title: 'Decided',
-            child: Rows(
-              indent: 58,
-              children: [
-                for (final r in decided)
-                  KeyedSubtree(key: ValueKey(r.id), child: _Decided(r)),
-              ],
-            ),
-          ),
+        FoldingColumn(
+          children: [
+            if (decided.isNotEmpty)
+              Section(
+                key: const ValueKey('decided'),
+                title: 'Decided',
+                child: Rows.folding(
+                  indent: 58,
+                  children: [
+                    for (final r in decided) _Decided(r, key: ValueKey(r.id)),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
 }
 
 class _Decided extends StatelessWidget {
-  const _Decided(this.request);
+  const _Decided(this.request, {super.key});
 
   final LeaveRequest request;
 

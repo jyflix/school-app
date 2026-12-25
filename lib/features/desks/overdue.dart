@@ -158,18 +158,22 @@ class _LateBook extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if (reminded)
-                        Reveal(
-                          order: order,
-                          child: const Padding(
-                            padding: EdgeInsets.only(top: 6),
-                            child: Tag(
-                              'Reminded today',
-                              icon: Symbols.notifications_active_rounded,
-                              tone: Tone.good,
-                            ),
-                          ),
-                        ),
+                      Resize(
+                        alignment: AlignmentDirectional.topStart,
+                        child: !reminded
+                            ? const SizedBox(width: double.infinity)
+                            : Reveal(
+                                order: order,
+                                child: const Padding(
+                                  padding: EdgeInsets.only(top: 6),
+                                  child: Tag(
+                                    'Reminded today',
+                                    icon: Symbols.notifications_active_rounded,
+                                    tone: Tone.good,
+                                  ),
+                                ),
+                              ),
+                      ),
                     ],
                   ),
                 ),

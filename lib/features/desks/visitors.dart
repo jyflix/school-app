@@ -43,9 +43,11 @@ class VisitorsPage extends StatelessWidget {
           PageFrame.gutter(
             context,
             sliver: SliverToBoxAdapter(
-              child: Rows(
+              child: Rows.folding(
                 indent: 66,
-                children: [for (final v in inside) _InsideRow(v)],
+                children: [
+                  for (final v in inside) _InsideRow(v, key: ValueKey(v.id)),
+                ],
               ),
             ),
           )
@@ -62,21 +64,22 @@ class VisitorsPage extends StatelessWidget {
         PageFrame.gutter(
           context,
           sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: FoldingColumn(
               children: [
                 for (final (i, day) in days.indexed)
                   Reveal(
+                    key: ValueKey(day),
                     order: i + 3,
                     child: Section(
                       title: sameDay(day, fmt.now)
                           ? 'Earlier today'
                           : fmt.day(day),
-                      child: Rows(
+                      child: Rows.folding(
                         indent: 56,
                         children: [
                           for (final v in gone)
-                            if (sameDay(v.arrivedAt, day)) _PastVisit(v),
+                            if (sameDay(v.arrivedAt, day))
+                              _PastVisit(v, key: ValueKey(v.id)),
                         ],
                       ),
                     ),
@@ -149,7 +152,7 @@ class _UnderBadge extends StatelessWidget {
 
 /// The same as a badge on the rail, for large text.
 class _InsideRow extends StatelessWidget {
-  const _InsideRow(this.visitor);
+  const _InsideRow(this.visitor, {super.key});
 
   final Visitor visitor;
 
@@ -179,7 +182,7 @@ class _InsideRow extends StatelessWidget {
 }
 
 class _PastVisit extends StatelessWidget {
-  const _PastVisit(this.visitor);
+  const _PastVisit(this.visitor, {super.key});
 
   final Visitor visitor;
 
@@ -187,6 +190,10 @@ class _PastVisit extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = context.fmt;
     final host = context.read<DirectoryStore>().nameOf(visitor.hostId);
+    final Visitor(:arrivedAt, :leftAt) = visitor;
+    final left = sameDay(arrivedAt, leftAt!)
+        ? fmt.time(leftAt)
+        : fmt.dayTimeInline(leftAt);
     return RowTile(
       leading: BadgeNumber(visitor.badge),
       title: visitor.name,
@@ -194,10 +201,7 @@ class _PastVisit extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('${visitor.purpose}, with $host', style: context.type.small),
-          Text(
-            '${fmt.time(visitor.arrivedAt)} to ${fmt.time(visitor.leftAt!)}',
-            style: context.type.caption,
-          ),
+          Text('${fmt.time(arrivedAt)} to $left', style: context.type.caption),
         ],
       ),
       onTap: () => showVisitor(context, visitor),

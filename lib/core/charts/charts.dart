@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
-import '../motion/reveal.dart';
+import '../motion/resize.dart';
+import '../motion/swap_block.dart';
 import '../theme/theme.dart';
 
 /// A named set of values, one per label on the x axis. Null leaves a gap.
@@ -85,13 +86,11 @@ class _ChartFrameState extends State<ChartFrame> {
           ],
         ),
         const SizedBox(height: 10),
-        AnimatedSwitcher(
-          duration: context.motion(Motion.base),
-          transitionBuilder: crossFade,
+        SwapBlock(
+          value: _table,
           child: _table
               ? _table_(context)
               : Column(
-                  key: const ValueKey('chart'),
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.series.length > 1) ...[
@@ -126,7 +125,6 @@ class _ChartFrameState extends State<ChartFrame> {
           ),
         );
     return Table(
-      key: const ValueKey('table'),
       border: TableBorder(horizontalInside: BorderSide(color: p.line)),
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       children: [
@@ -762,7 +760,8 @@ class LineChart extends StatelessWidget {
   );
 }
 
-/// One bar per row, longest first: for ranking named things.
+/// One bar per row, longest first: for ranking named things. When the numbers
+/// change, the rows slide to their new places.
 class RankedBars extends StatelessWidget {
   const RankedBars({
     super.key,
@@ -787,68 +786,133 @@ class RankedBars extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final top = max ?? items.fold<double>(0, (m, i) => math.max(m, i.$2));
-    return Column(
-      children: [
-        for (final (i, (name, value)) in items.indexed)
-          _tap(
-            i,
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+    final met = <String, int>{};
+    return Resize(
+      child: Column(
+        children: [
+          for (final (i, (name, value)) in items.indexed)
+            _InPlace(
+              i,
+              // Two rows may well have the same name.
+              key: ValueKey((
+                name,
+                met.update(name, (n) => n + 1, ifAbsent: () => 0),
+              )),
+              child: _tap(
+                i,
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Text(
-                          name,
-                          style: type.small.copyWith(color: p.ink),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name,
+                              style: type.small.copyWith(color: p.ink),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            format(value),
+                            style: type.number.copyWith(fontSize: 15.5),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: top == 0 ? 0 : value / top),
+                        duration: context.motion(
+                          Motion.scene + Motion.stagger * math.min(i, 8),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        format(value),
-                        style: type.number.copyWith(fontSize: 15.5),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: top == 0 ? 0 : value / top),
-                    duration: context.motion(
-                      Motion.scene + Motion.stagger * math.min(i, 8),
-                    ),
-                    curve: Motion.enter,
-                    builder: (context, v, _) => Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: FractionallySizedBox(
-                        widthFactor: v.clamp(.004, 1),
-                        child: Container(
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: color ?? p.series.first,
-                            borderRadius:
-                                const BorderRadiusDirectional.horizontal(
-                                  end: Radius.circular(4),
-                                ),
+                        curve: Motion.enter,
+                        builder: (context, v, _) => Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FractionallySizedBox(
+                            widthFactor: v.clamp(.004, 1),
+                            child: Container(
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: color ?? p.series.first,
+                                borderRadius:
+                                    const BorderRadiusDirectional.horizontal(
+                                      end: Radius.circular(4),
+                                    ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _tap(int i, Widget child) => onTap == null
       ? MergeSemantics(child: child)
       : Pressable(onTap: () => onTap!(i), dip: .985, child: child);
+}
+
+/// A row that slides to its new [place] when the order changes, thinner on the
+/// way, where others pass it. All rows are equally tall, so the distance is a
+/// number of rows.
+class _InPlace extends StatefulWidget {
+  const _InPlace(this.place, {super.key, required this.child});
+
+  final int place;
+  final Widget child;
+
+  @override
+  State<_InPlace> createState() => _InPlaceState();
+}
+
+class _InPlaceState extends State<_InPlace>
+    with SingleTickerProviderStateMixin {
+  late final _t = AnimationController(
+    vsync: this,
+    duration: Motion.slow,
+    value: 1,
+  );
+
+  /// How many rows from its place it sets off.
+  double _away = 0;
+
+  double get _left => _away * (1 - Motion.move.transform(_t.value));
+
+  @override
+  void didUpdateWidget(_InPlace old) {
+    super.didUpdateWidget(old);
+    if (old.place == widget.place || context.calm) return;
+    _away = _left + old.place - widget.place;
+    _t.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _t,
+    child: widget.child,
+    builder: (context, row) => FractionalTranslation(
+      translation: Offset(0, _left),
+      child: Opacity(
+        opacity: _away == 0 ? 1 : 1 - .65 * math.sin(math.pi * _t.value),
+        child: row,
+      ),
+    ),
+  );
 }
 
 /// Parts of one whole, as a single divided bar with its key below.

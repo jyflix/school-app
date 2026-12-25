@@ -1,9 +1,11 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
+import '../motion/resize.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import 'fit_text.dart';
@@ -62,6 +64,37 @@ class AppField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
+    final field = TextField(
+      controller: controller,
+      focusNode: focusNode,
+      minLines: lines > 1 ? lines : null,
+      maxLines: lines > 1 ? lines + 6 : 1,
+      maxLength: maxLength,
+      keyboardType: keyboard ?? (lines > 1 ? TextInputType.multiline : null),
+      textInputAction:
+          action ??
+          (lines > 1 ? TextInputAction.newline : TextInputAction.next),
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      obscureText: obscure,
+      autofocus: autofocus,
+      autofillHints: autofillHints,
+      textCapitalization: capitalization,
+      inputFormatters: formatters,
+      style: context.type.body.copyWith(height: lines > 1 ? 1.5 : 1.3),
+      decoration: InputDecoration(
+        hintText: hint,
+        errorText: error,
+        helperText: help,
+        helperMaxLines: 3,
+        helperStyle: context.type.small,
+        counterText: '',
+        prefixIcon: icon == null
+            ? null
+            : Icon(icon, color: p.inkFaint, size: 22),
+        suffixIcon: trailing,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -73,38 +106,9 @@ class AppField extends StatelessWidget {
           ),
         Semantics(
           label: label,
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            minLines: lines > 1 ? lines : null,
-            maxLines: lines > 1 ? lines + 6 : 1,
-            maxLength: maxLength,
-            keyboardType:
-                keyboard ?? (lines > 1 ? TextInputType.multiline : null),
-            textInputAction:
-                action ??
-                (lines > 1 ? TextInputAction.newline : TextInputAction.next),
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
-            obscureText: obscure,
-            autofocus: autofocus,
-            autofillHints: autofillHints,
-            textCapitalization: capitalization,
-            inputFormatters: formatters,
-            style: context.type.body.copyWith(height: lines > 1 ? 1.5 : 1.3),
-            decoration: InputDecoration(
-              hintText: hint,
-              errorText: error,
-              helperText: help,
-              helperMaxLines: 3,
-              helperStyle: context.type.small,
-              counterText: '',
-              prefixIcon: icon == null
-                  ? null
-                  : Icon(icon, color: p.inkFaint, size: 22),
-              suffixIcon: trailing,
-            ),
-          ),
+          // An error slides open below the box. A text area has to keep up
+          // with whoever is typing, so it grows at once.
+          child: lines > 1 ? field : Resize(child: field),
         ),
       ],
     );
@@ -117,9 +121,11 @@ class FieldLabel extends StatelessWidget {
 
   final String text;
 
+  static TextStyle styleIn(BuildContext context) =>
+      context.type.label.copyWith(fontSize: 15);
+
   @override
-  Widget build(BuildContext context) =>
-      Text(text, style: context.type.label.copyWith(fontSize: 15));
+  Widget build(BuildContext context) => Text(text, style: styleIn(context));
 }
 
 /// A rounded search box with a clear button.
@@ -225,10 +231,8 @@ class Choices<T> extends StatelessWidget {
   final double edge;
 
   @override
-  Widget build(BuildContext context) => _pills(
-    wrap: wrap,
-    edge: edge,
-    children: [
+  Widget build(BuildContext context) {
+    final pills = [
       for (final (v, text) in options)
         ChoicePill(
           text,
@@ -236,8 +240,15 @@ class Choices<T> extends StatelessWidget {
           selected: v == value,
           onTap: () => onChanged(v),
         ),
-    ],
-  );
+    ];
+    return wrap
+        ? _PillWrap(pills)
+        : _PillRow(
+            pills,
+            chosen: options.indexWhere((o) => o.$1 == value),
+            edge: edge,
+          );
+  }
 }
 
 /// Pick any number of a few.
@@ -247,52 +258,111 @@ class MultiChoices<T> extends StatelessWidget {
     required this.options,
     required this.values,
     required this.onChanged,
-    this.wrap = true,
   });
 
   final List<(T, String)> options;
   final Set<T> values;
   final ValueChanged<Set<T>> onChanged;
-  final bool wrap;
 
   @override
-  Widget build(BuildContext context) => _pills(
-    wrap: wrap,
-    children: [
-      for (final (v, text) in options)
-        ChoicePill(
-          text,
-          icon: values.contains(v) ? Symbols.check_rounded : null,
-          selected: values.contains(v),
-          onTap: () {
-            final next = {...values};
-            if (!next.remove(v)) next.add(v);
-            onChanged(next);
-          },
-        ),
-    ],
-  );
+  Widget build(BuildContext context) => _PillWrap([
+    for (final (v, text) in options)
+      ChoicePill(
+        text,
+        icon: values.contains(v) ? Symbols.check_rounded : null,
+        selected: values.contains(v),
+        onTap: () {
+          final next = {...values};
+          if (!next.remove(v)) next.add(v);
+          onChanged(next);
+        },
+      ),
+  ]);
 }
 
-Widget _pills({
-  required bool wrap,
-  required List<Widget> children,
-  double edge = 0,
-}) => wrap
-    ? Wrap(spacing: 8, runSpacing: 8, children: children)
-    : SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        padding: EdgeInsets.symmetric(horizontal: edge),
-        child: Row(
-          children: [
-            for (final (i, c) in children.indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              c,
-            ],
-          ],
-        ),
-      );
+class _PillWrap extends StatelessWidget {
+  const _PillWrap(this.pills);
+
+  final List<Widget> pills;
+
+  @override
+  Widget build(BuildContext context) =>
+      Wrap(spacing: 8, runSpacing: 8, children: pills);
+}
+
+/// One line of pills that scrolls sideways. The chosen one is always in sight:
+/// the line starts there, and glides to it when another is chosen.
+class _PillRow extends StatefulWidget {
+  const _PillRow(this.pills, {required this.chosen, required this.edge});
+
+  final List<Widget> pills;
+
+  /// Which pill is chosen, or -1 for none.
+  final int chosen;
+  final double edge;
+
+  @override
+  State<_PillRow> createState() => _PillRowState();
+}
+
+class _PillRowState extends State<_PillRow> {
+  final _scroll = ScrollController();
+
+  /// One for each pill, to see where it stands.
+  final _spots = <GlobalKey>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _show(glide: false);
+  }
+
+  @override
+  void didUpdateWidget(_PillRow old) {
+    super.didUpdateWidget(old);
+    if (old.chosen != widget.chosen) _show(glide: !context.calm);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _show({required bool glide}) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.chosen < 0 || !_scroll.hasClients) return;
+        final pill = _spots[widget.chosen].currentContext!.findRenderObject()!;
+        final view = RenderAbstractViewport.of(pill);
+        double at(double part) => view.getOffsetToReveal(pill, part).offset;
+        final here = _scroll.position;
+        // Wholly in sight already: leave the line where it is.
+        if (here.pixels <= at(0) && here.pixels >= at(1)) return;
+        final there = at(.5).clamp(here.minScrollExtent, here.maxScrollExtent);
+        if (!glide) return here.jumpTo(there);
+        here.animateTo(there, duration: Motion.slow, curve: Motion.enter);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    while (_spots.length < widget.pills.length) {
+      _spots.add(GlobalKey());
+    }
+    return SingleChildScrollView(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: EdgeInsets.symmetric(horizontal: widget.edge),
+      child: Row(
+        spacing: 8,
+        children: [
+          for (final (i, pill) in widget.pills.indexed)
+            KeyedSubtree(key: _spots[i], child: pill),
+        ],
+      ),
+    );
+  }
+}
 
 class ChoicePill extends StatelessWidget {
   const ChoicePill(
@@ -334,10 +404,21 @@ class ChoicePill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
-              Icon(icon, size: 19, color: ink, fill: selected ? 1 : 0),
-              const SizedBox(width: 6),
-            ],
+            // Makes room for a tick, and closes up again.
+            Resize(
+              alignment: AlignmentDirectional.centerStart,
+              child: icon == null
+                  ? const SizedBox(height: 19)
+                  : Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: Icon(
+                        icon,
+                        size: 19,
+                        color: ink,
+                        fill: selected ? 1 : 0,
+                      ),
+                    ),
+            ),
             Flexible(
               child: Text(
                 label,
@@ -617,6 +698,12 @@ class CountField extends StatelessWidget {
   final int step;
   final String Function(int)? format;
 
+  static const _button = 44.0;
+  static const _number = 76.0;
+
+  /// How wide the number and its two buttons are at the usual text size.
+  static const counter = _button * 2 + _number;
+
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
@@ -629,8 +716,8 @@ class CountField extends StatelessWidget {
         dip: .86,
         radius: 22,
         child: Container(
-          width: 44,
-          height: 44,
+          width: _button,
+          height: _button,
           decoration: BoxDecoration(color: p.wash, shape: BoxShape.circle),
           child: Icon(
             icon,
@@ -646,7 +733,7 @@ class CountField extends StatelessWidget {
       children: [
         button(Symbols.remove_rounded, value - step, 'Less'),
         Container(
-          constraints: const BoxConstraints(minWidth: 76),
+          constraints: const BoxConstraints(minWidth: _number),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Center(child: Text(text, style: context.type.number)),
         ),

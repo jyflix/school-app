@@ -12,11 +12,20 @@ import 'slip.dart';
 
 /// The books someone has out, facing forward on a shelf of their own, each with
 /// the day it is due and a way to keep it longer.
-class BorrowedShelf extends StatelessWidget {
+class BorrowedShelf extends StatefulWidget {
   const BorrowedShelf({super.key});
 
   static const _cover = 118.0;
   static const _height = _cover * 1.5;
+
+  @override
+  State<BorrowedShelf> createState() => _BorrowedShelfState();
+}
+
+class _BorrowedShelfState extends State<BorrowedShelf> {
+  /// The loans as they stood when the page opened, soonest due first. One that
+  /// is renewed stays where it is, under the finger that renewed it.
+  final _order = <String>[];
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +34,10 @@ class BorrowedShelf extends StatelessWidget {
     final side = PageFrame.margin(context);
     final loans = library.loansOf(me.id);
     final out = loans.where((l) => l.isOut).toList();
+    for (final l in out) {
+      if (!_order.contains(l.id)) _order.add(l.id);
+    }
+    out.sort((a, b) => _order.indexOf(a.id).compareTo(_order.indexOf(b.id)));
     final read = loans.where((l) => !l.isOut).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -55,7 +68,7 @@ class BorrowedShelf extends StatelessWidget {
               const Positioned(
                 left: 0,
                 right: 0,
-                top: _height + 6,
+                top: BorrowedShelf._height + 6,
                 child: Board(),
               ),
               SingleChildScrollView(

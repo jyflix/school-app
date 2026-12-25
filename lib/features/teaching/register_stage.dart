@@ -82,46 +82,48 @@ class RegisterStage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AnimatedSwitcher(
-                duration: context.motion(Motion.base),
-                transitionBuilder: crossFade,
-                child: listed
-                    ? RegisterList(
-                        key: const ValueKey('list'),
-                        sheet: sheet,
-                        onPick: onMark,
-                      )
-                    : RegisterRoom(
-                        key: const ValueKey('room'),
+              SwapBlock(
+                value: listed,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (listed)
+                      RegisterList(sheet: sheet, onPick: onMark)
+                    else
+                      RegisterRoom(
                         sheet: sheet,
                         wave: wave,
                         rippling: rippling,
                         onTap: (s) => onMark(s, sheet.next(s.id)),
                         onHold: onChoose,
                       ),
+                    if (sheet.hasArrivals)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 4),
+                        child: Text(
+                          taken == null
+                              ? 'The front desk logged who came in late, so '
+                                    'they are filled in for you.'
+                              : 'Times are from the front desk.',
+                          textAlign: listed
+                              ? TextAlign.start
+                              : TextAlign.center,
+                          style: context.type.small,
+                        ),
+                      ),
+                    if (!listed) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        taken == null
+                            ? 'Hold a seat to choose its mark.'
+                            : 'Tap a seat to correct it, or hold it to choose.',
+                        textAlign: TextAlign.center,
+                        style: context.type.small,
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              if (sheet.hasArrivals)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 4),
-                  child: Text(
-                    taken == null
-                        ? 'The front desk logged who came in late, so they '
-                              'are filled in for you.'
-                        : 'Times are from the front desk.',
-                    textAlign: listed ? TextAlign.start : TextAlign.center,
-                    style: context.type.small,
-                  ),
-                ),
-              if (!listed) ...[
-                const SizedBox(height: 4),
-                Text(
-                  taken == null
-                      ? 'Hold a seat to choose its mark.'
-                      : 'Tap a seat to correct it, or hold it to choose.',
-                  textAlign: TextAlign.center,
-                  style: context.type.small,
-                ),
-              ],
               Unfold(
                 open: taken == null,
                 child: Padding(

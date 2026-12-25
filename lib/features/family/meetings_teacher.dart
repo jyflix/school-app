@@ -45,12 +45,14 @@ class TeacherMeetings extends StatelessWidget {
                 'show up here.',
           )
         else
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 22,
+          FoldingColumn(
             children: [
               for (final MapEntry(key: day, value: list) in days.entries)
-                _Sheet(day, list, key: ValueKey(day)),
+                Padding(
+                  key: ValueKey(day),
+                  padding: const EdgeInsets.only(bottom: 22),
+                  child: _Sheet(day, list),
+                ),
             ],
           ),
       ],
@@ -60,7 +62,7 @@ class TeacherMeetings extends StatelessWidget {
 
 /// One day on paper, ruled like the sheet on a classroom door.
 class _Sheet extends StatelessWidget {
-  const _Sheet(this.day, this.slots, {super.key});
+  const _Sheet(this.day, this.slots);
 
   final DateTime day;
   final List<MeetingSlot> slots;
@@ -89,14 +91,18 @@ class _Sheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          for (final s in slots)
-            DecoratedBox(
-              key: ValueKey(s.id),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: rule, width: 1.2)),
-              ),
-              child: Swap(value: s.guardianId, child: _Line(s)),
-            ),
+          FoldingColumn(
+            children: [
+              for (final s in slots)
+                DecoratedBox(
+                  key: ValueKey(s.id),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: rule, width: 1.2)),
+                  ),
+                  child: Swap(value: s.guardianId, child: _Line(s)),
+                ),
+            ],
+          ),
         ],
       ),
     );

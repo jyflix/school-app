@@ -106,40 +106,50 @@ class _Weather extends StatelessWidget {
             open: level != null,
             child: Padding(
               padding: const EdgeInsets.only(top: 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Swap(
-                      value: level,
-                      child: Text(
-                        level == null ? '' : moodWeather[level - 1].reply,
-                        style: context.type.small,
-                      ),
-                    ),
-                  ),
-                  if (level != null && level <= 2)
-                    AppButton(
-                      'Talk to ${context.read<DirectoryStore>().homeroomTeacherOf(me.id).displayName}',
-                      small: true,
-                      kind: ButtonKind.soft,
-                      onPressed: () {
-                        final teacher = context
-                            .read<DirectoryStore>()
-                            .homeroomTeacherOf(me.id);
-                        final thread = context.read<ChatStore>().openWith(
-                          me.id,
-                          teacher.id,
-                        );
-                        context.open(Feature.chat, arg: thread.id);
-                      },
-                    ),
-                ],
-              ),
+              child: Resize(child: _reply(context, level)),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// A kind word, and on a bad day somebody to talk to.
+  Widget _reply(BuildContext context, int? level) {
+    final teacher = context.read<DirectoryStore>().homeroomTeacherOf(me.id);
+    final words = Swap(
+      value: level,
+      child: Text(
+        level == null ? '' : moodWeather[level - 1].reply,
+        style: context.type.small,
+      ),
+    );
+    final talk = level == null || level > 2
+        ? null
+        : AppButton(
+            'Talk to ${teacher.displayName}',
+            small: true,
+            kind: ButtonKind.soft,
+            onPressed: () => context.open(
+              Feature.chat,
+              arg: context.read<ChatStore>().openWith(me.id, teacher.id).id,
+            ),
+          );
+    return context.largeText
+        ? SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [words, ?talk],
+            ),
+          )
+        : Row(
+            children: [
+              Expanded(child: words),
+              ?talk,
+            ],
+          );
   }
 }
 

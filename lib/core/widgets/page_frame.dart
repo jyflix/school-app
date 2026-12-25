@@ -4,10 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/folding.dart';
+import '../motion/motion.dart';
 import '../motion/reveal.dart';
 import '../theme/theme.dart';
 import 'buttons.dart';
 import 'feedback.dart';
+import 'fit_text.dart';
 
 /// The frame around every page except Today.
 ///
@@ -169,49 +172,82 @@ class PageFrame extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (floating != null)
-                    PositionedDirectional(
-                      start: side,
-                      end: side - FloatingAction.ring,
-                      bottom: 16 - FloatingAction.ring + inset.bottom,
-                      child: ToastFloor(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          heightFactor: 1,
-                          child: Reveal(
-                            order: 6,
-                            from: const Offset(0, 60),
-                            child: floating!,
-                          ),
+                  PositionedDirectional(
+                    start: side,
+                    end: side - FloatingAction.ring,
+                    bottom: 16 - FloatingAction.ring + inset.bottom,
+                    child: ToastFloor(child: _Afloat(floating)),
+                  ),
+                ],
+              ),
+            ),
+            // Slides up when there is something to do, and away after.
+            ToastFloor(
+              child: FoldingColumn(
+                children: [
+                  if (bottom != null)
+                    DecoratedBox(
+                      key: const ValueKey('bottom'),
+                      decoration: BoxDecoration(
+                        color: p.canvas,
+                        border: Border(top: BorderSide(color: p.line)),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          side,
+                          12,
+                          side,
+                          12 + inset.bottom,
                         ),
+                        child: bottom,
                       ),
                     ),
                 ],
               ),
             ),
-            if (bottom != null)
-              ToastFloor(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: p.canvas,
-                    border: Border(top: BorderSide(color: p.line)),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      side,
-                      12,
-                      side,
-                      12 + inset.bottom,
-                    ),
-                    child: bottom,
-                  ),
-                ),
-              ),
           ],
         ),
       ),
     );
   }
+}
+
+/// The button that floats over the page, which drops out of the way when the
+/// page has none for the moment.
+class _Afloat extends StatelessWidget {
+  const _Afloat(this.button);
+
+  final Widget? button;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerEnd,
+    heightFactor: 1,
+    child: AnimatedSwitcher(
+      duration: context.motion(Motion.base),
+      switchOutCurve: Motion.enter.flipped,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.bottomEnd,
+        clipBehavior: Clip.none,
+        children: [
+          for (final b in [...previous, ?current])
+            IgnorePointer(key: b.key, ignoring: b != current, child: b),
+        ],
+      ),
+      transitionBuilder: (child, t) => FadeTransition(
+        opacity: t,
+        child: SlideTransition(
+          position: t.drive(
+            Tween(begin: const Offset(0, .6), end: Offset.zero),
+          ),
+          child: child,
+        ),
+      ),
+      child: button == null
+          ? const SizedBox.shrink()
+          : Reveal(order: 6, from: const Offset(0, 60), child: button!),
+    ),
+  );
 }
 
 class _TitleDelegate extends SliverPersistentHeaderDelegate {
@@ -335,10 +371,9 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
                           opacity: small,
                           child: Transform.translate(
                             offset: Offset(0, 8 * (1 - small)),
-                            child: Text(
+                            child: FitText(
                               title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              smallest: .6,
                               style: type.heading.copyWith(fontSize: 19),
                             ),
                           ),

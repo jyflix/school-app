@@ -210,27 +210,54 @@ Widget crossFade(Widget child, Animation<double> animation) =>
     FadeTransition(opacity: animation, child: child);
 
 /// Opens and closes a section with a height and fade change.
-class Unfold extends StatelessWidget {
+class Unfold extends StatefulWidget {
   const Unfold({super.key, required this.open, required this.child});
 
   final bool open;
+
+  /// May be empty while this is shut. What it last showed stays until it has
+  /// folded away.
   final Widget child;
+
+  @override
+  State<Unfold> createState() => _UnfoldState();
+}
+
+class _UnfoldState extends State<Unfold> {
+  Widget? _leaving;
+
+  @override
+  void didUpdateWidget(Unfold old) {
+    super.didUpdateWidget(old);
+    if (widget.open) {
+      _leaving = null;
+    } else if (old.open && !context.calm) {
+      _leaving = old.child;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final duration = context.motion(Motion.slow);
+    final open = widget.open;
     return ClipRect(
       child: AnimatedAlign(
         duration: duration,
         curve: Motion.enter,
         alignment: AlignmentDirectional.topStart,
         heightFactor: open ? 1 : 0,
+        onEnd: () {
+          if (_leaving != null) setState(() => _leaving = null);
+        },
         child: AnimatedOpacity(
           duration: duration,
           opacity: open ? 1 : 0,
           child: ExcludeSemantics(
             excluding: !open,
-            child: IgnorePointer(ignoring: !open, child: child),
+            child: IgnorePointer(
+              ignoring: !open,
+              child: _leaving ?? widget.child,
+            ),
           ),
         ),
       ),

@@ -143,10 +143,15 @@ class DriverToday extends StatelessWidget {
       TripState.waiting => () {
         final first = transport.stopsFor(trip).first;
         final wait = transport.minutesTo(trip, first.id);
+        final leaves = fmt.minute(transport.timeAt(trip, first));
         return DayMoment(
           eyebrow: trip.run == TripRun.morning ? 'First' : 'Between runs',
           title: trip.run.title,
-          detail: whereabouts(context, trip),
+          // The time is what matters, and with the stop beside it there would
+          // be no room for it on a narrow phone. The run below has the stop.
+          detail: lateLeaving(transport, trip)
+              ? 'Was due to leave at $leaves'
+              : 'Leaves at $leaves',
           badge: transport.neverRan(trip)
               ? null
               : wait == null || wait == 0
