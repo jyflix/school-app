@@ -60,4 +60,27 @@ void main() {
       ..undoDismiss(before.first);
     expect(s.inbox.forPerson(Cast.okafor), hasLength(before.length));
   });
+
+  test('someone who cleared the news still hears that it no longer holds', () {
+    final s = demoSchool();
+    tell(s, [Cast.maya, Cast.leo, Cast.anita], '+5', about: 'award-1');
+    s.inbox
+      ..markAllRead(Cast.maya)
+      ..clearRead(Cast.maya)
+      ..dismiss(s.inbox.forPerson(Cast.leo).first.id);
+    expect(titles(s, Cast.maya), isEmpty);
+    expect(titles(s, Cast.leo), isNot(contains('+5')));
+    expect(s.inbox.withdraw('award-1'), {Cast.maya, Cast.leo});
+  });
+
+  test('news that was taken back does not return with an undo', () {
+    final s = demoSchool();
+    tell(s, [Cast.maya], '+5', about: 'award-1');
+    final gone = s.inbox.forPerson(Cast.maya).first;
+    s.inbox
+      ..dismiss(gone.id)
+      ..withdraw('award-1')
+      ..undoDismiss(gone);
+    expect(titles(s, Cast.maya), isNot(contains('+5')));
+  });
 }

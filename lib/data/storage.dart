@@ -88,8 +88,11 @@ class SchoolStorage {
     for (final store in school.stores) {
       store.addListener(() {
         if (store.key != 'session' && !school.session.changedDemo) {
+          // The whole school is built around one day. From the first change on
+          // all of it is kept, or tomorrow the rest would be built around
+          // tomorrow and no longer fit what was saved.
           school.session.noteChange();
-          _queue(school.session);
+          school.stores.forEach(_queue);
         }
         _queue(store);
       });

@@ -13,9 +13,9 @@ class InboxStore extends SchoolStore {
 
   List<AppAlert> _alerts;
 
-  /// Newest first.
+  /// What is on someone's list, newest first.
   List<AppAlert> forPerson(String personId) =>
-      _alerts.where((a) => a.personId == personId).toList()
+      _alerts.where((a) => a.personId == personId && !a.cleared).toList()
         ..sort((a, b) => b.at.compareTo(a.at));
 
   int unread(String personId) =>
@@ -99,23 +99,30 @@ class InboxStore extends SchoolStore {
     ),
   );
 
-  void dismiss(String alertId) =>
-      commit(() => _alerts = _alerts.where((a) => a.id != alertId).toList());
+  /// Takes one off the list. It stays on record as read, so that [withdraw]
+  /// still knows who was told.
+  void dismiss(String alertId) => _clear((a) => a.id == alertId);
 
-  /// Removes what a person has already read, and returns it so that it can be
-  /// put back.
+  /// Takes what a person has already read off their list, and returns it so
+  /// that it can be put back.
   List<AppAlert> clearRead(String personId) {
-    bool matches(AppAlert a) => a.personId == personId && a.read;
+    bool matches(AppAlert a) => a.personId == personId && a.read && !a.cleared;
     final gone = _alerts.where(matches).toList();
-    commit(() => _alerts = _alerts.where((a) => !matches(a)).toList());
+    _clear(matches);
     return gone;
   }
 
-  /// Puts back something the user just removed.
-  void undoDismiss(AppAlert alert) {
-    if (_alerts.any((a) => a.id == alert.id)) return;
-    commit(() => _alerts = [alert, ..._alerts]);
-  }
+  void _clear(bool Function(AppAlert) test) => commit(
+    () =>
+        _alerts = replaceWhere(_alerts, test, (a) => a.markRead(cleared: true)),
+  );
+
+  /// Puts back something the user just removed, as it was. Not if it has been
+  /// withdrawn in the meantime.
+  void undoDismiss(AppAlert alert) => commit(
+    () =>
+        _alerts = replaceWhere(_alerts, (a) => a.id == alert.id, (_) => alert),
+  );
 
   @override
   String get key => 'inbox';

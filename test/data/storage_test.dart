@@ -71,6 +71,23 @@ void main() {
       expect(later.homework.byId('hw-8b-lab').setOn.isBefore(tuesday), isTrue);
     });
 
+    test('one change keeps the rest of the school as it was too', () async {
+      final first = await SchoolStorage.load(
+        SchoolClock.fixed(tuesday),
+        storage,
+      );
+      first.timetable.assignCover(first.timetable.covers.first.id, Cast.okafor);
+      await storage.flush();
+      final later = await open(tuesday.add(const Duration(days: 1)));
+      for (final (i, store) in first.stores.indexed) {
+        expect(
+          jsonEncode(later.stores[i].toJson()),
+          jsonEncode(store.toJson()),
+          reason: store.key,
+        );
+      }
+    });
+
     test('refreshes untouched demo data, but stays signed in', () async {
       final first = await SchoolStorage.load(
         SchoolClock.fixed(tuesday),

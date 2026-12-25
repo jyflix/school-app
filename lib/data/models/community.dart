@@ -363,6 +363,7 @@ final class AppAlert {
     this.link,
     this.about,
     this.read = false,
+    this.cleared = false,
   });
 
   final String id;
@@ -380,7 +381,10 @@ final class AppAlert {
   final String? about;
   final bool read;
 
-  AppAlert markRead() => AppAlert(
+  /// Taken off the list by the person, who has therefore seen it.
+  final bool cleared;
+
+  AppAlert markRead({bool cleared = false}) => AppAlert(
     id: id,
     personId: personId,
     kind: kind,
@@ -390,6 +394,7 @@ final class AppAlert {
     link: link,
     about: about,
     read: true,
+    cleared: cleared || this.cleared,
   );
 
   Json toJson() => {
@@ -402,6 +407,7 @@ final class AppAlert {
     'link': link,
     'about': about,
     'read': read,
+    'cleared': cleared,
   };
 
   factory AppAlert.fromJson(Json j) => AppAlert(
@@ -414,6 +420,7 @@ final class AppAlert {
     link: j.strOr('link'),
     about: j.strOr('about'),
     read: j.flag('read'),
+    cleared: j.flag('cleared'),
   );
 }
 
