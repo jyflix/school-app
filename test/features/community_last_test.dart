@@ -82,12 +82,21 @@ void main() {
         'Take it down',
         'This notice was taken down',
       ),
+      (
+        'an applicant',
+        Feature.admissions,
+        'app-2',
+        button('Take off the list'),
+        'Take off the list',
+        'Not on the list any more',
+      ),
     ]) {
       testWidgets(what, (tester) async {
         bool there() => switch (feature) {
           Feature.clubs => s.community.clubs.any((c) => c.id == id),
           Feature.calendar => s.community.event(id) != null,
-          _ => s.community.notice(id) != null,
+          Feature.notices => s.community.notice(id) != null,
+          _ => s.admissions.applicants.any((a) => a.id == id),
         };
         await openPage(tester, s, feature, as: Cast.cho);
         unawaited(
@@ -214,8 +223,7 @@ void main() {
     },
   );
 
-  group('while a class has no class teacher, the principal is not said to be '
-      'it', () {
+  group('while a class has no class teacher, nobody is called that', () {
     setUp(() => s.directory.setActive(Cast.okafor, active: false));
 
     for (final (where, who, feature, arg) in [
@@ -242,7 +250,7 @@ void main() {
       });
     }
 
-    testWidgets('to the front desk', (tester) async {
+    testWidgets('at the front desk', (tester) async {
       await openPage(tester, s, Feature.lateLog, as: Cast.mbeki);
       final page = tester.element(find.byType(PageFrame));
       unawaited(showLateness(page, s.directory.student(Cast.maya)));
@@ -252,8 +260,13 @@ void main() {
       expect(find.text('Looks after 8B for now'), findsOneWidget);
     });
 
-    for (final who in [Cast.cho, Cast.petrov]) {
-      testWidgets('nor asked for the register, to $who', (tester) async {
+    for (final (reader, who) in [
+      ('the principal', Cast.cho),
+      ('a colleague', Cast.petrov),
+    ]) {
+      testWidgets('or asked for its register, as $reader sees it', (
+        tester,
+      ) async {
         s.session.signInAs(who);
         useScreen(tester, Screens.phone);
         await pumpPage(tester, s, const ClassAttendance(classId: '8B'));
@@ -276,7 +289,7 @@ void main() {
       expect(data.teacher, isNull);
     });
 
-    testWidgets('to a student after stormy days', (tester) async {
+    testWidgets('to a student who has stormy days', (tester) async {
       final (s, wait) = tickingSchool();
       s.learning.logMood(Cast.maya, 1);
       wait(const Duration(days: 1));

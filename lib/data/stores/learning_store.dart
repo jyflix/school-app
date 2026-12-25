@@ -211,8 +211,8 @@ class LearningStore extends SchoolStore {
   /// who has left wait until they are back.
   bool _askerHere(Doubt d) => directory.student(d.studentId).active;
 
-  /// Newest first; unanswered before answered. A teacher has nobody to answer
-  /// who has left the school.
+  /// Newest first; unanswered before answered. A teacher's are without the open
+  /// ones of students who have left.
   List<Doubt> doubts({String? studentId, String? teacherId}) =>
       _doubts
           .where(

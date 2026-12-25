@@ -58,8 +58,8 @@ class ChatStore extends SchoolStore {
   bool isOver(ChatThread thread, String me) =>
       membersHere(thread).every((p) => p.id == me);
 
-  /// Whether everyone a message went to has read it. Nobody waits for those who
-  /// have left the school, unless they all have.
+  /// Whether everyone a message went to has read it. Those who have left the
+  /// school only count when nobody else is there any more.
   bool isSeen(ChatThread thread, ChatMessage message) {
     final readers = isOver(thread, message.senderId)
         ? thread.memberIds
