@@ -148,4 +148,83 @@ void main() {
       await shot(tester, '18-gradebook');
     });
   });
+
+  group('an exam nobody has sat yet', () {
+    testWidgets('gets new dates from its own page', (tester) async {
+      final s = demoSchool();
+      await open(
+        tester,
+        s,
+        Feature.exams,
+        as: Cast.cho,
+        size: const Size(390, 1500),
+      );
+      await press(tester, find.text('Final exams'), 2200);
+      await press(tester, button('Change the dates'));
+      // Its own papers are not in the way.
+      expect(find.textContaining('already has'), findsNothing);
+      await press(tester, find.text('Mon 30 Mar'));
+      await chooseDay(tester, DateTime(2026, 3, 31));
+      expect(find.textContaining('already has'), findsNothing);
+      await shot(tester, '23-form');
+      await press(tester, button('Change the dates').last);
+      expect(find.text('Move Final exams?'), findsOneWidget);
+      await shot(tester, '23-ask');
+      await press(tester, button('Change the dates').last, 2200);
+      expect(s.exams.exam('ex-final').startsOn, DateTime(2026, 3, 31));
+      expect(find.textContaining('31 Mar to 8 Apr'), findsOneWidget);
+      expect(
+        s.inbox.forPerson(Cast.anita).first.title,
+        'New dates for Final exams',
+      );
+      expect(tester.takeException(), isNull);
+      await shot(tester, '23-moved');
+    });
+
+    testWidgets('can be cancelled, and its name and days are free again', (
+      tester,
+    ) async {
+      final s = demoSchool();
+      await open(
+        tester,
+        s,
+        Feature.exams,
+        as: Cast.cho,
+        size: const Size(390, 1500),
+      );
+      await press(tester, find.text('Final exams'), 2200);
+      await press(tester, button('Cancel this exam'));
+      await press(tester, button('Keep it'));
+      expect(s.exams.isAhead('ex-final'), isTrue);
+      await press(tester, button('Cancel this exam'));
+      await shot(tester, '23-cancel');
+      await press(tester, button('Cancel this exam').last, 1500);
+      expect(s.exams.exams.map((e) => e.name), isNot(contains('Final exams')));
+      expect(find.text('No exams are scheduled.'), findsOneWidget);
+      await shot(tester, '23-cancelled');
+
+      await press(tester, button('Schedule exams'));
+      await tester.enterText(find.byType(TextField), 'Final exams');
+      await press(tester, find.text('8B'));
+      await press(tester, find.text('Pick a day'));
+      await chooseDay(tester, DateTime(2026, 3, 30));
+      expect(find.textContaining('already'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('offers neither once it has begun', (tester) async {
+      final (s, wait) = tickingSchool();
+      wait(DateTime(2026, 3, 30, 9, 30).difference(tuesday));
+      await open(
+        tester,
+        s,
+        Feature.exams,
+        as: Cast.cho,
+        size: const Size(390, 1500),
+      );
+      await press(tester, find.text('Final exams'), 2200);
+      expect(button('Change the dates'), findsNothing);
+      expect(button('Cancel this exam'), findsNothing);
+    });
+  });
 }

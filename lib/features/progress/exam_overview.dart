@@ -5,6 +5,7 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'exam_facts.dart';
+import 'exam_form.dart';
 import 'exam_path.dart';
 import 'steady.dart';
 import 'still_marking.dart';
@@ -43,9 +44,73 @@ class ExamOverview extends StatelessWidget {
           _Averages(exam: exam, papers: papers)
         else
           _Days(papers),
+        if (!exam.published && store.isAhead(exam.id)) _Change(exam),
       ]),
     );
   }
+}
+
+/// Moves an exam nobody has sat yet, or calls it off.
+class _Change extends StatelessWidget {
+  const _Change(this.exam);
+
+  final Exam exam;
+
+  Future<void> _move(BuildContext context) async {
+    final said = await context.push<String>(
+      ExamForm(moving: exam),
+      name: 'move-exams',
+    );
+    if (said != null && context.mounted) Toast.show(context, said);
+  }
+
+  Future<void> _cancel(BuildContext context) async {
+    final store = context.read<ExamStore>();
+    final classes = {for (final p in store.papers(examId: exam.id)) p.classId};
+    final families = familiesOf([
+      for (final s in context.read<DirectoryStore>().students)
+        if (classes.contains(s.classId)) s,
+    ]);
+    final sure = await confirm(
+      context,
+      title: 'Cancel ${exam.name}?',
+      message:
+          'The papers go from the exam timetable of '
+          '${Fmt.count(families, 'family', 'families')}. Those who have read '
+          'about them are told.',
+      action: 'Cancel this exam',
+      cancel: 'Keep it',
+      danger: true,
+    );
+    if (!sure || !context.mounted) return;
+    store.cancel(exam.id);
+    Navigator.pop(context);
+    Toast.show(context, '${exam.name} cancelled');
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 22),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppButton(
+          'Change the dates',
+          icon: Symbols.calendar_month_rounded,
+          kind: ButtonKind.soft,
+          wide: true,
+          onPressed: () => _move(context),
+        ),
+        const SizedBox(height: 22),
+        AppButton(
+          'Cancel this exam',
+          kind: ButtonKind.danger,
+          small: true,
+          onPressed: () => _cancel(context),
+        ),
+      ],
+    ),
+  );
 }
 
 /// The days of an exam that has not finished, as a path of flags and a list.

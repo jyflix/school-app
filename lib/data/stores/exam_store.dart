@@ -51,6 +51,13 @@ class ExamStore extends SchoolStore {
           .toList()
         ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
+  /// Whether nobody has sat an exam yet, so that it can still be moved or
+  /// called off.
+  bool isAhead(String examId) {
+    final first = papers(examId: examId).firstOrNull;
+    return first != null && first.startsAt.isAfter(now);
+  }
+
   /// Papers a class has not sat yet, soonest first.
   List<ExamPaper> upcoming(String classId) =>
       papers(classId: classId).where((p) => p.startsAt.isAfter(now)).toList();
@@ -210,6 +217,38 @@ class ExamStore extends SchoolStore {
       );
   }
 
+  /// One subject each school day, all at the same time of day.
+  static Map<String, DateTime> _oneADay(
+    Iterable<String> subjectIds,
+    DateTime startsOn,
+    int startMinute,
+  ) {
+    var day = isSchoolDay(startsOn) ? dayOf(startsOn) : nextSchoolDay(startsOn);
+    final out = <String, DateTime>{};
+    for (final subject in subjectIds) {
+      out[subject] = day.add(Duration(minutes: startMinute));
+      day = nextSchoolDay(day);
+    }
+    return out;
+  }
+
+  /// The students of some classes and their parents.
+  Set<String> _families(Iterable<String> classIds) => {
+    for (final p in directory.reach(Audience(classIds: classIds.toSet())))
+      if (!p.role.isStaff) p.id,
+  };
+
+  /// The families of an exam who know of it: all but those whose first news of
+  /// it is still unread.
+  Set<String> _aware(String examId) => {
+    for (final id in _families([
+      for (final p in papers(examId: examId)) p.classId,
+    ]))
+      if (!inbox.forPerson(id).any((a) => a.about == examId && !a.read)) id,
+  };
+
+  static String _newDates(String examId) => '$examId/dates';
+
   void schedule({
     required String name,
     required DateTime startsOn,
@@ -219,44 +258,101 @@ class ExamStore extends SchoolStore {
     List<String> subjectIds = DirectoryStore.examSubjects,
   }) {
     final id = newId('exam');
-    final papers = <ExamPaper>[];
-    var date = isSchoolDay(startsOn)
-        ? dayOf(startsOn)
-        : nextSchoolDay(startsOn);
-    var last = date;
-    for (final subject in subjectIds) {
-      for (final classId in classIds) {
-        papers.add(
-          ExamPaper(
-            id: '$id-$classId-$subject',
-            examId: id,
-            classId: classId,
-            subjectId: subject,
-            startsAt: date.add(Duration(minutes: startMinute)),
-            minutes: minutes,
-            room: directory.classById(classId).room,
-            topics: const [],
-          ),
-        );
-      }
-      last = date;
-      date = nextSchoolDay(date);
-    }
+    final times = _oneADay(subjectIds, startsOn, startMinute);
     commit(() {
       _exams = [
         ..._exams,
-        Exam(id: id, name: name, startsOn: dayOf(startsOn), endsOn: last),
+        Exam(
+          id: id,
+          name: name,
+          startsOn: dayOf(times.values.first),
+          endsOn: dayOf(times.values.last),
+        ),
       ];
-      _papers = [..._papers, ...papers];
+      _papers = [
+        ..._papers,
+        for (final MapEntry(key: subject, value: startsAt) in times.entries)
+          for (final classId in classIds)
+            ExamPaper(
+              id: '$id-$classId-$subject',
+              examId: id,
+              classId: classId,
+              subjectId: subject,
+              startsAt: startsAt,
+              minutes: minutes,
+              room: directory.classById(classId).room,
+              topics: const [],
+            ),
+      ];
     });
     inbox.notify(
-      [
-        for (final p in directory.reach(Audience(classIds: classIds.toSet())))
-          if (!p.role.isStaff) p.id,
-      ],
+      _families(classIds),
       kind: AlertKind.event,
       title: '$name dates are out',
       body: '${subjectIds.length} papers. Check the exam timetable.',
+      link: 'exams',
+      about: id,
+    );
+  }
+
+  /// Gives an exam nobody has sat yet other days, one subject each in the order
+  /// they were in, and tells the families who know of it. False when it has
+  /// already begun.
+  bool move(
+    String examId, {
+    required DateTime startsOn,
+    required int startMinute,
+    required int minutes,
+  }) {
+    if (!isAhead(examId)) return false;
+    final times = _oneADay(
+      {for (final p in papers(examId: examId)) p.subjectId},
+      startsOn,
+      startMinute,
+    );
+    commit(() {
+      _exams = replaceWhere(
+        _exams,
+        (e) => e.id == examId,
+        (e) => e.copyWith(
+          startsOn: dayOf(times.values.first),
+          endsOn: dayOf(times.values.last),
+        ),
+      );
+      _papers = replaceWhere(
+        _papers,
+        (p) => p.examId == examId,
+        (p) => p.at(times[p.subjectId]!, minutes: minutes),
+      );
+    });
+    inbox
+      ..withdraw(_newDates(examId))
+      ..notify(
+        _aware(examId),
+        kind: AlertKind.event,
+        title: 'New dates for ${exam(examId).name}',
+        body: 'Check the exam timetable.',
+        link: 'exams',
+        about: _newDates(examId),
+      );
+    return true;
+  }
+
+  /// Calls off an exam nobody has sat yet, and tells everyone who knows of it.
+  void cancel(String examId) {
+    if (!isAhead(examId)) return;
+    final name = exam(examId).name;
+    final aware = _aware(examId);
+    commit(() {
+      _exams = _exams.where((e) => e.id != examId).toList();
+      _papers = _papers.where((p) => p.examId != examId).toList();
+    });
+    inbox.withdraw(_newDates(examId));
+    inbox.notify(
+      {...aware, ...inbox.withdraw(examId)},
+      kind: AlertKind.event,
+      title: '$name cancelled',
+      body: 'Its papers are off the exam timetable.',
       link: 'exams',
     );
   }

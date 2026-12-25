@@ -408,13 +408,14 @@ final class Exam {
   /// True once results are visible to students and parents.
   final bool published;
 
-  Exam copyWith({bool? published}) => Exam(
-    id: id,
-    name: name,
-    startsOn: startsOn,
-    endsOn: endsOn,
-    published: published ?? this.published,
-  );
+  Exam copyWith({DateTime? startsOn, DateTime? endsOn, bool? published}) =>
+      Exam(
+        id: id,
+        name: name,
+        startsOn: startsOn ?? this.startsOn,
+        endsOn: endsOn ?? this.endsOn,
+        published: published ?? this.published,
+      );
 
   Json toJson() => {
     'id': id,
@@ -456,6 +457,19 @@ final class ExamPaper {
   final String room;
   final List<String> topics;
   final int maxMarks;
+
+  /// The same paper at another time.
+  ExamPaper at(DateTime startsAt, {required int minutes}) => ExamPaper(
+    id: id,
+    examId: examId,
+    classId: classId,
+    subjectId: subjectId,
+    startsAt: startsAt,
+    minutes: minutes,
+    room: room,
+    topics: topics,
+    maxMarks: maxMarks,
+  );
 
   Json toJson() => {
     'id': id,
