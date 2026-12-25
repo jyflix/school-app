@@ -9,13 +9,23 @@ import 'exam_facts.dart';
 import 'exam_path.dart';
 import 'fit.dart';
 
-/// Exams for a student, or for the child a parent has picked.
+/// Exams for a student, or for the child a parent has picked. News about some
+/// classes opens on a child in one of them.
 class FamilyExams extends StatelessWidget {
-  const FamilyExams({super.key});
+  const FamilyExams({super.key, this.classIds});
+
+  final List<String>? classIds;
 
   @override
-  Widget build(BuildContext context) {
-    final student = context.watch<SessionStore>().focusStudent;
+  Widget build(BuildContext context) => StudentScope(
+    where: classIds == null ? null : (c) => classIds!.contains(c.classId),
+    title: Feature.exams.title,
+    otherwise: (context) =>
+        _page(context, context.watch<SessionStore>().focusStudent),
+    builder: _page,
+  );
+
+  Widget _page(BuildContext context, Student student) {
     final store = context.watch<ExamStore>();
     // Follows the minute, so a paper that has begun stops being "next".
     context.select((SchoolClock c) => c.minuteOfDay);

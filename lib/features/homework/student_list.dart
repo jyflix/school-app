@@ -16,7 +16,10 @@ enum _Pile { todo, sent, marked }
 /// A student's homework: what to do next, what is with a teacher, and what has
 /// come back.
 class StudentList extends StatefulWidget {
-  const StudentList({super.key});
+  const StudentList({super.key, this.studentId});
+
+  /// The child that news was about.
+  final String? studentId;
 
   @override
   State<StudentList> createState() => _StudentListState();
@@ -32,12 +35,16 @@ class _StudentListState extends State<StudentList> {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StudentScope(
+    id: widget.studentId,
+    title: Feature.homework.title,
+    builder: _page,
+  );
+
+  Widget _page(BuildContext context, Student student) {
     final store = context.watch<HomeworkStore>();
-    final session = context.watch<SessionStore>();
     watchMinute(context);
-    final own = session.role == Role.student;
-    final student = session.focusStudent;
+    final own = context.watch<SessionStore>().role == Role.student;
     final open = store.openFor(student.id);
     final time = unbroken(Fmt.minutes(open.fold(0, (n, h) => n + h.minutes)));
     final all = store.forStudent(student.id);

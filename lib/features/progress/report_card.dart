@@ -39,11 +39,24 @@ class _ReportCardPageState extends State<ReportCardPage> {
   }
 
   @override
-  Widget build(BuildContext context) => StudentScope(
-    id: widget.link?.split('/').elementAtOrNull(1),
-    title: Feature.reportCard.title,
-    builder: _page,
-  );
+  Widget build(BuildContext context) {
+    final student = widget.link?.split('/').elementAtOrNull(1);
+    final exam = _picked;
+    final store = context.read<ExamStore>();
+    return StudentScope(
+      id: student,
+      // That results are out is about whoever has some.
+      where: student != null || exam == null
+          ? null
+          : (c) => store.overall(c.id, exam) != null,
+      title: Feature.reportCard.title,
+      otherwise: student != null
+          ? null
+          : (context) =>
+                _page(context, context.watch<SessionStore>().focusStudent),
+      builder: _page,
+    );
+  }
 
   Widget _page(BuildContext context, Student student) {
     final store = context.watch<ExamStore>();

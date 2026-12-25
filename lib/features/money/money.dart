@@ -12,7 +12,12 @@ export 'accountant_today.dart';
 
 /// Pages for this part of the app.
 final moneyPages = <Feature, PageBuilder>{
-  Feature.fees: (arg) => arg == null ? const FeesPage() : BillPage(arg),
+  // One bill, or `/student` for all that one child has.
+  Feature.fees: (arg) => switch (arg) {
+    null => const FeesPage(),
+    final a when a.startsWith('/') => FeesPage(studentId: a.substring(1)),
+    final a => BillPage(a),
+  },
   Feature.invoices: (arg) => arg == null ? const InvoicesPage() : BillPage(arg),
   Feature.spending: (_) => const SpendingPage(),
   Feature.payroll: (_) => const PayrollPage(),

@@ -79,6 +79,110 @@ void main() {
     expect(find.text('For Leo Fernandes, class 5A'), findsOne);
   });
 
+  group('news about one child opens on that child', () {
+    late School s;
+    setUp(() => s = demoSchool());
+
+    /// Where news to their mother leads.
+    String link(String title) =>
+        s.inbox.forPerson(Cast.anita).firstWhere((a) => a.title == title).link!;
+
+    /// Sets the dates of an exam. Returns its id.
+    String exam(List<String> classIds) {
+      s.exams.schedule(
+        name: 'Spring check',
+        startsOn: DateTime(2026, 3, 25),
+        startMinute: 9 * 60,
+        minutes: 45,
+        classIds: classIds,
+        subjectIds: const ['math'],
+      );
+      return s.exams.exams.firstWhere((e) => e.name == 'Spring check').id;
+    }
+
+    testWidgets('when it is about exam dates', (tester) async {
+      final id = exam(['5A']);
+      await follow(tester, s, link('Spring check dates are out'));
+      expect(s.session.focusStudent.id, Cast.leo);
+      expect(find.text('Spring check'), findsOne);
+      s.exams.move(
+        id,
+        startsOn: DateTime(2026, 3, 26),
+        startMinute: 9 * 60,
+        minutes: 45,
+      );
+      await follow(tester, s, link('New dates for Spring check'));
+      expect(s.session.focusStudent.id, Cast.leo);
+      s.exams.cancel(id);
+      await follow(tester, s, link('Spring check cancelled'));
+      expect(s.session.focusStudent.id, Cast.leo);
+      expect(find.text('Spring check'), findsNothing);
+    });
+
+    testWidgets('when it is about results', (tester) async {
+      final id = exam(['5A', '8B']);
+      final paper = s.exams.papers(examId: id, classId: '5A').single;
+      s.exams
+        ..setMark(paper.id, Cast.leo, 70)
+        ..publish(id);
+      await follow(tester, s, link('Spring check results are out'));
+      expect(s.session.focusStudent.id, Cast.leo);
+      expect(find.text('Leo Fernandes'), findsOne);
+      // With the mark gone it is about nobody, and says what it always did.
+      s.exams.setMark(paper.id, Cast.leo, null);
+      await follow(tester, s, 'reportCard:$id');
+      expect(s.session.focusStudent.id, Cast.maya);
+      expect(find.text('No marks for Spring check'), findsOne);
+    });
+
+    testWidgets('but not when it is about the one who is picked as well', (
+      tester,
+    ) async {
+      final id = exam(['5A', '8B']);
+      for (final p in s.exams.papers(examId: id)) {
+        s.exams.setMark(p.id, p.classId == '5A' ? Cast.leo : Cast.maya, 70);
+      }
+      s.exams.publish(id);
+      for (final child in [Cast.leo, Cast.maya]) {
+        for (final title in ['dates are out', 'results are out']) {
+          await follow(tester, s, link('Spring check $title'), picked: child);
+          expect(s.session.focusStudent.id, child);
+        }
+      }
+    });
+
+    testWidgets('when it is about homework that was taken back', (
+      tester,
+    ) async {
+      final homework = s.homework.assign(
+        classId: '5A',
+        subjectId: 'english',
+        teacherId: Cast.okafor,
+        title: 'Read chapter four',
+        brief: 'Read it.',
+        dueOn: DateTime(2026, 3, 20, 17),
+      );
+      s.homework
+        ..markSeen(homework.id, Cast.leo, Cast.anita)
+        ..takeBack(homework.id);
+      await follow(tester, s, link("Leo's English homework was taken back"));
+      expect(s.session.focusStudent.id, Cast.leo);
+      expect(find.textContaining('Leo has'), findsOne);
+    });
+
+    testWidgets('when it is about a bill that was taken back', (tester) async {
+      final bill = s.finance.unpaidFor(Cast.leo).firstWhere((i) => i.paid == 0);
+      s.finance.takeBack([bill.id]);
+      await follow(tester, s, link('Bill taken back'));
+      expect(s.session.focusStudent.id, Cast.leo);
+      expect(find.text('Left to pay'), findsOne);
+      // The bills of a child who has left are among those of the other one.
+      s.directory.setActive(Cast.leo, active: false);
+      await follow(tester, s, link('Bill taken back'));
+      expect(find.text('Left to pay'), findsOne);
+    });
+  });
+
   group('time off that is called off', () {
     final thursday = DateTime(2026, 3, 19);
 

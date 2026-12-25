@@ -242,8 +242,15 @@ class ExamStore extends SchoolStore {
   /// The families of an exam who know of it: all but those whose first news of
   /// it is still unread.
   Set<String> _aware(String examId) =>
-      _families([for (final p in papers(examId: examId)) p.classId])
-          .difference(inbox.unreadBy(examId));
+      _families(_classes(examId)).difference(inbox.unreadBy(examId));
+
+  Set<String> _classes(String examId) => {
+    for (final p in papers(examId: examId)) p.classId,
+  };
+
+  /// The exams of some classes. For a parent that means a child in one of them.
+  static String _link(Iterable<String> classIds) =>
+      'exams:${classIds.join(',')}';
 
   static String _newDates(String examId) => '$examId/dates';
 
@@ -288,7 +295,7 @@ class ExamStore extends SchoolStore {
       kind: AlertKind.event,
       title: '$name dates are out',
       body: '${subjectIds.length} papers. Check the exam timetable.',
-      link: 'exams',
+      link: _link(classIds),
       about: id,
     );
   }
@@ -330,7 +337,7 @@ class ExamStore extends SchoolStore {
         kind: AlertKind.event,
         title: 'New dates for ${exam(examId).name}',
         body: 'Check the exam timetable.',
-        link: 'exams',
+        link: _link(_classes(examId)),
         about: _newDates(examId),
       );
     return true;
@@ -341,6 +348,7 @@ class ExamStore extends SchoolStore {
     if (!isAhead(examId)) return;
     final name = exam(examId).name;
     final aware = _aware(examId);
+    final link = _link(_classes(examId));
     commit(() {
       _exams = _exams.where((e) => e.id != examId).toList();
       _papers = _papers.where((p) => p.examId != examId).toList();
@@ -351,7 +359,7 @@ class ExamStore extends SchoolStore {
       kind: AlertKind.event,
       title: '$name cancelled',
       body: 'Its papers are off the exam timetable.',
-      link: 'exams',
+      link: link,
     );
   }
 
