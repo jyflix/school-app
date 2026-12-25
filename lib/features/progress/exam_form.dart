@@ -230,6 +230,7 @@ class _ExamFormState extends State<ExamForm> {
                   label: 'Name',
                   controller: _name,
                   hint: 'Summer exams',
+                  action: TextInputAction.done,
                   error: shown(_nameProblem(store)),
                   maxLength: 40,
                 ),

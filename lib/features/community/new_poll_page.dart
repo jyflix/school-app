@@ -107,6 +107,9 @@ class _NewPollPageState extends State<NewPollPage> {
                               child: AppField(
                                 controller: option,
                                 hint: 'Choice ${i + 1}',
+                                action: i == _options.length - 1
+                                    ? TextInputAction.done
+                                    : null,
                                 maxLength: 50,
                                 onChanged: (_) => setState(() {}),
                               ),

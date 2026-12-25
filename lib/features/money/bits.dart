@@ -281,10 +281,10 @@ class MoneyField extends StatelessWidget {
     required this.controller,
     this.hint,
     this.onChanged,
+    this.action,
   }) : label = null,
        error = null,
-       help = null,
-       action = null;
+       help = null;
 
   final TextEditingController controller;
   final String? label;

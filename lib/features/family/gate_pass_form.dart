@@ -270,6 +270,7 @@ class _GatePassFormState extends State<GatePassForm> {
               controller: _reason,
               focusNode: _reasonFocus,
               hint: 'A word or two for the class teacher',
+              action: TextInputAction.done,
               ideas: const [
                 'Dentist',
                 'Doctor',

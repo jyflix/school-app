@@ -158,6 +158,7 @@ class _NewClubPageState extends State<NewClubPage> {
                   label: 'Where',
                   controller: _place,
                   hint: 'Room 204',
+                  action: TextInputAction.done,
                   error: _missing(_place, 'Say where to go.'),
                   maxLength: 40,
                   onChanged: (_) => setState(() {}),

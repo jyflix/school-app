@@ -130,4 +130,27 @@ void main() {
     await settle(tester);
     expect(find.byType(StudentList), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('the keyboard stays away on the way back to a search', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('More'));
+    await settle(tester);
+    await tester.showKeyboard(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'okafor');
+    await settle(tester);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await tester.tap(find.text('Mr Okafor'));
+    await settle(tester);
+    expect(find.text('Email'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+
+    await tester.tap(roundButton('Back').hitTestable());
+    await settle(tester);
+    expect(find.text('Email'), findsNothing);
+    expect(find.text('Mr Okafor'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
 }

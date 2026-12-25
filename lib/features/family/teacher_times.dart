@@ -296,6 +296,7 @@ class _TimesState extends State<_Times> {
                     controller: _topic,
                     label: 'What would you like to talk about?',
                     hint: 'You can leave this empty',
+                    action: TextInputAction.done,
                   ),
                 ),
                 const SizedBox(height: 14),

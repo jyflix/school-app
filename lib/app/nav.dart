@@ -54,11 +54,14 @@ extension AppNavigation on BuildContext {
   }
 
   /// Opens any page on top of the current one, covering the tab bar.
-  Future<T?> push<T>(Widget page, {String? name}) =>
-      Navigator.of(this, rootNavigator: true).push<T>(
-        MaterialPageRoute<T>(
-          builder: (_) => page,
-          settings: RouteSettings(name: name),
-        ),
-      );
+  Future<T?> push<T>(Widget page, {String? name}) {
+    // Or the keyboard would be back on the way back, over what was found.
+    FocusManager.instance.primaryFocus?.unfocus();
+    return Navigator.of(this, rootNavigator: true).push<T>(
+      MaterialPageRoute<T>(
+        builder: (_) => page,
+        settings: RouteSettings(name: name),
+      ),
+    );
+  }
 }

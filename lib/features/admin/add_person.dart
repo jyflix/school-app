@@ -162,7 +162,7 @@ class _AddPersonPageState extends State<AddPersonPage> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _phoneField('Their phone number', wrong),
+          _phoneField('Their phone number', wrong, TextInputAction.done),
           Unfold(
             open: known != null,
             child: known == null
@@ -257,10 +257,15 @@ class _AddPersonPageState extends State<AddPersonPage> {
     final other => other.label,
   };
 
-  Widget _phoneField(String label, Map<String, String> wrong) => AppField(
+  Widget _phoneField(
+    String label,
+    Map<String, String> wrong, [
+    TextInputAction? action,
+  ]) => AppField(
     label: label,
     controller: _phone,
     keyboard: TextInputType.phone,
+    action: action,
     formatters: phoneFormatters,
     error: wrong['phone'],
     onChanged: (_) => setState(() {}),

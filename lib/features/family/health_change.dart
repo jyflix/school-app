@@ -209,6 +209,7 @@ class _EditAllergiesState extends State<_EditAllergies> {
           controller: _other,
           label: 'Something else',
           hint: 'Bee stings',
+          action: TextInputAction.done,
         ),
         const SizedBox(height: 18),
         AppButton('Save allergies', wide: true, onPressed: _save),

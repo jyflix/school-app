@@ -64,6 +64,9 @@ class AppField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
+    final action =
+        this.action ??
+        (lines > 1 ? TextInputAction.newline : TextInputAction.next);
     final field = TextField(
       controller: controller,
       focusNode: focusNode,
@@ -71,9 +74,8 @@ class AppField extends StatelessWidget {
       maxLines: lines > 1 ? lines + 6 : 1,
       maxLength: maxLength,
       keyboardType: keyboard ?? (lines > 1 ? TextInputType.multiline : null),
-      textInputAction:
-          action ??
-          (lines > 1 ? TextInputAction.newline : TextInputAction.next),
+      textInputAction: action,
+      onEditingComplete: action == TextInputAction.next ? _toNextBox : null,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
       obscureText: obscure,
@@ -112,6 +114,27 @@ class AppField extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Goes on to the next text box. Flutter would stop at any button on the way,
+/// and the keyboard would close in the middle of a form.
+void _toNextBox() {
+  final here = FocusManager.instance.primaryFocus;
+  if (here?.enclosingScope == null) return;
+  final next = _TextBoxes().after(here!);
+  next == null ? here.unfocus() : next.requestFocus();
+}
+
+/// The text boxes of a page, in reading order.
+class _TextBoxes extends ReadingOrderTraversalPolicy {
+  FocusNode? after(FocusNode box) {
+    final boxes = sortDescendants([
+      for (final node in box.enclosingScope!.traversalDescendants)
+        if (node.context?.findAncestorWidgetOfExactType<EditableText>() != null)
+          node,
+    ], box).toList();
+    return boxes.elementAtOrNull(boxes.indexOf(box) + 1);
   }
 }
 

@@ -3,6 +3,7 @@ package app.sundial.school_app
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import androidx.core.view.WindowCompat
 import io.flutter.embedding.android.FlutterActivity
 
@@ -13,6 +14,11 @@ import io.flutter.embedding.android.FlutterActivity
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 26) {
+            // At the first key on a real keyboard, Android would draw a line
+            // around the whole app. The app itself shows what is selected.
+            findViewById<View>(FLUTTER_VIEW_ID)?.defaultFocusHighlightEnabled = false
+        }
         if (Build.VERSION.SDK_INT >= 35) {
             // From Android 15 on, a phone in its light look keeps the buttons
             // dark, even over a dark page, until the bar is given a colour.

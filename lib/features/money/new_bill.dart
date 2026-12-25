@@ -136,6 +136,7 @@ class _NewBillPageState extends State<NewBillPage> {
               padding: const EdgeInsets.only(bottom: 10),
               child: _LineFields(
                 l,
+                last: l == _lines.last,
                 onChanged: _changed,
                 onRemove: _lines.length == 1
                     ? null
@@ -202,11 +203,13 @@ class _NewBillPageState extends State<NewBillPage> {
 class _LineFields extends StatelessWidget {
   const _LineFields(
     this.line, {
+    required this.last,
     required this.onChanged,
     required this.onRemove,
   });
 
   final _Line line;
+  final bool last;
   final ValueChanged<String> onChanged;
 
   /// Null for the only line.
@@ -222,6 +225,7 @@ class _LineFields extends StatelessWidget {
     final amount = MoneyField.bare(
       controller: line.amount,
       hint: '${context.fmt.currency}0',
+      action: last ? TextInputAction.done : null,
       onChanged: onChanged,
     );
     final remove = onRemove == null

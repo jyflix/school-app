@@ -249,6 +249,7 @@ class IdeaField extends StatelessWidget {
     this.error,
     this.lines = 1,
     this.focusNode,
+    this.action,
     this.many = false,
   });
 
@@ -262,6 +263,7 @@ class IdeaField extends StatelessWidget {
   final String? error;
   final int lines;
   final FocusNode? focusNode;
+  final TextInputAction? action;
 
   /// Lets several ideas be picked, one after another.
   final bool many;
@@ -291,6 +293,7 @@ class IdeaField extends StatelessWidget {
         hint: hint,
         error: error,
         lines: lines,
+        action: action,
         onChanged: (_) => onChanged(),
       ),
       const SizedBox(height: 10),

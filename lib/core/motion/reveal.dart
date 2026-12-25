@@ -292,9 +292,12 @@ class _UnfoldState extends State<Unfold> {
           opacity: open ? 1 : 0,
           child: ExcludeSemantics(
             excluding: !open,
-            child: IgnorePointer(
-              ignoring: !open,
-              child: _leaving ?? widget.child,
+            child: ExcludeFocus(
+              excluding: !open,
+              child: IgnorePointer(
+                ignoring: !open,
+                child: _leaving ?? widget.child,
+              ),
             ),
           ),
         ),

@@ -195,10 +195,8 @@ class _SignInPageState extends State<SignInPage> {
             label: 'What for',
             controller: _purpose,
             focusNode: _purposeFocus,
-            action: TextInputAction.next,
             error: _shown(_purposeError),
             onChanged: typed,
-            onSubmitted: (_) => _phoneFocus.requestFocus(),
           ),
           const SizedBox(height: 10),
           Choices<String>(
@@ -213,6 +211,7 @@ class _SignInPageState extends State<SignInPage> {
             controller: _phone,
             focusNode: _phoneFocus,
             keyboard: TextInputType.phone,
+            action: TextInputAction.done,
             formatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9+()\- ]')),
             ],

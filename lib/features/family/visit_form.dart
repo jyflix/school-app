@@ -141,6 +141,7 @@ class _VisitFormState extends State<VisitForm> {
             controller: _done,
             label: 'What you did',
             hint: 'Cold pack for ten minutes',
+            action: TextInputAction.done,
             many: true,
             ideas: const [
               'Rest',
