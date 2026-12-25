@@ -65,6 +65,33 @@ void main() {
     expect(titles(Cast.okafor).first, 'Your notice was taken down');
   });
 
+  test('a notice taken down is news to those who had read it, once', () {
+    final n = s.community.post(
+      title: 'No school on Friday',
+      body: 'The heating is off.',
+      authorId: Cast.okafor,
+    );
+    final before = titles(Cast.maya).length;
+    s.inbox.markAllRead(Cast.anita);
+    // Someone who was not told, and read it on the board.
+    s.inbox.withdraw(n.id, from: {Cast.leo});
+    for (final id in [Cast.leo, Cast.anita, Cast.okafor, Cast.cho]) {
+      s.community.readNotice(n.id, id);
+    }
+    s.community.removeNotice(n.id, by: Cast.cho);
+    Iterable<String> gone(String id) =>
+        titles(id).where((t) => t.contains('taken down'));
+    expect(gone(Cast.anita), ['A notice was taken down']);
+    expect(gone(Cast.leo), ['A notice was taken down']);
+    expect(gone(Cast.okafor), ['Your notice was taken down']);
+    expect(gone(Cast.cho), isEmpty);
+    expect(titles(Cast.maya), hasLength(before - 1));
+    expect(
+      s.inbox.forPerson(Cast.anita).first.body,
+      contains('No school on Friday'),
+    );
+  });
+
   group('lost and found', () {
     LostItem item(String id) =>
         s.community.lostItems.firstWhere((i) => i.id == id);
@@ -316,6 +343,23 @@ void main() {
       expect(titles(read).first, 'A poll was taken back');
       expect(titles(unread), hasLength(before - 1));
       expect(titles(Cast.okafor).join(), isNot(contains('poll')));
+    });
+
+    test('taken back by the principal, is not said to be hers', () {
+      final poll = ask();
+      s.community
+        ..vote(poll.id, Cast.maya, 0)
+        ..takeBackPoll(poll.id, by: Cast.cho);
+      Iterable<AppAlert> news(String id) => s.inbox
+          .forPerson(id)
+          .where((a) => a.body.contains('Pizza or pasta?'));
+      final [mine] = news(Cast.okafor).toList();
+      final [voted] = news(Cast.maya).toList();
+      expect(mine.title, 'Your poll was taken back');
+      expect(voted.title, 'A poll was taken back');
+      for (final a in [mine, voted]) {
+        expect(a.body, startsWith('Dr Cho took it back'));
+      }
     });
 
     test('takes no vote once it has closed', () {

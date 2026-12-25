@@ -109,20 +109,41 @@ class CommunityStore extends SchoolStore with ClubRecords {
     ),
   );
 
-  /// Takes a notice down. Its author hears about it when someone else did.
+  /// Takes a notice down. Whoever had read it hears, and so does its author
+  /// when someone else did.
   void removeNotice(String noticeId, {required String by}) {
     final n = notice(noticeId);
     if (n == null) return;
     commit(() => _notices = _notices.where((n) => n.id != noticeId).toList());
-    inbox.withdraw(noticeId);
-    if (n.authorId == by) return;
-    inbox.notify(
-      [n.authorId],
-      kind: AlertKind.notice,
-      title: 'Your notice was taken down',
-      body: '${n.title}, by ${directory.nameOf(by)}.',
+    _tellGone(
+      {...inbox.withdraw(noticeId), ...n.readBy},
+      'notice was taken down',
+      '${directory.nameOf(by)} took it down: ${n.title}',
+      author: n.authorId,
+      by: by,
       link: 'notices',
     );
+  }
+
+  /// Tells those who knew of something that it is gone, and its author that it
+  /// was theirs. Whoever took it away knows.
+  void _tellGone(
+    Set<String> knew,
+    String what,
+    String body, {
+    required String author,
+    required String by,
+    required String link,
+  }) {
+    void tell(Set<String> ids, String title) => inbox.notify(
+      ids.difference({by}),
+      kind: AlertKind.notice,
+      title: title,
+      body: body,
+      link: link,
+    );
+    tell(knew.difference({author}), 'A $what');
+    tell({author}, 'Your $what');
   }
 
   // Events -------------------------------------------------------------------
@@ -269,16 +290,19 @@ class CommunityStore extends SchoolStore with ClubRecords {
     return p;
   }
 
-  /// Takes a poll back. Whoever voted or had read of it hears.
+  /// Takes a poll back. Whoever voted or had read of it hears, and so does its
+  /// author when someone else did.
   void takeBackPoll(String pollId, {required String by}) {
     final p = _polls.where((p) => p.id == pollId).firstOrNull;
     if (p == null) return;
     commit(() => _polls = _polls.where((p) => p.id != pollId).toList());
-    inbox.notify(
-      {...inbox.withdraw(pollId), ...p.votes.keys, p.authorId}..remove(by),
-      kind: AlertKind.notice,
-      title: 'A poll was taken back',
-      body: '${directory.nameOf(by)} no longer asks: ${p.question}',
+    final said = by == p.authorId ? 'no longer asks' : 'took it back';
+    _tellGone(
+      {...inbox.withdraw(pollId), ...p.votes.keys},
+      'poll was taken back',
+      '${directory.nameOf(by)} $said: ${p.question}',
+      author: p.authorId,
+      by: by,
       link: 'polls',
     );
   }

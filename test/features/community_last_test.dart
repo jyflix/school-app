@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/app.dart';
-import 'package:school_app/app/feature.dart';
+import 'package:school_app/app/nav.dart';
+import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 
 import '../support/harness.dart';
@@ -47,6 +50,112 @@ void main() {
         await settle(tester, 900);
         expect(tester.takeException(), isNull, reason: tab);
       }
+    });
+  });
+
+  group('while its page closes, nothing is said to be missing of', () {
+    for (final (what, feature, id, way, sure, missing) in [
+      (
+        'a club',
+        Feature.clubs,
+        'cl-garden',
+        button('Close the club'),
+        'Close the club',
+        'This club is not running',
+      ),
+      (
+        'an event',
+        Feature.calendar,
+        'ev-fair',
+        roundButton('Remove event'),
+        'Remove',
+        'This event was removed',
+      ),
+      (
+        'a notice',
+        Feature.notices,
+        'nt-fair',
+        roundButton('Take down'),
+        'Take it down',
+        'This notice was taken down',
+      ),
+    ]) {
+      testWidgets(what, (tester) async {
+        bool there() => switch (feature) {
+          Feature.clubs => s.community.clubs.any((c) => c.id == id),
+          Feature.calendar => s.community.event(id) != null,
+          _ => s.community.notice(id) != null,
+        };
+        await openPage(tester, s, feature, as: Cast.cho);
+        unawaited(
+          tester.element(find.byType(PageFrame)).open(feature, arg: id),
+        );
+        await settle(tester);
+        await press(tester, way);
+        await tester.tap(button(sure).last);
+        for (var ms = 0; ms < 900; ms += 30) {
+          await tester.pump(const Duration(milliseconds: 30));
+          expect(find.text(missing), findsNothing, reason: '$ms ms');
+        }
+        expect(there(), isFalse);
+      });
+    }
+  });
+
+  group('what was for the class a student was in', () {
+    const class8B = Audience(
+      roles: {Role.student, Role.parent},
+      classIds: {'8B'},
+    );
+    late Notice notice;
+    late SchoolEvent event;
+    setUp(() {
+      notice = s.community.post(
+        title: 'Bring a clean jar',
+        body: 'We are growing crystals.',
+        authorId: Cast.okafor,
+        audience: class8B,
+      );
+      event = s.community.createEvent(
+        title: 'Class picnic',
+        about: 'Bring something to share.',
+        kind: EventKind.trip,
+        startsAt: DateTime(2026, 3, 20, 12),
+        endsAt: DateTime(2026, 3, 20, 14),
+        place: 'Lower field',
+        createdBy: Cast.okafor,
+        audience: class8B,
+      );
+      s.community.reply(event.id, Cast.maya, Rsvp.going);
+    });
+
+    testWidgets('is not said to be gone', (tester) async {
+      s.directory.moveToClass(Cast.maya, '8A');
+      for (final (feature, id) in [
+        (Feature.notices, notice.id),
+        (Feature.calendar, event.id),
+      ]) {
+        await openPage(tester, s, feature, as: Cast.maya, arg: id);
+        expect(find.textContaining('8B'), findsOneWidget);
+        expect(find.textContaining(RegExp('taken down|removed')), findsNothing);
+      }
+    });
+
+    testWidgets('does not count on them any more', (tester) async {
+      await openPage(
+        tester,
+        s,
+        Feature.calendar,
+        as: Cast.okafor,
+        arg: event.id,
+      );
+      expect(find.text('1 going'), findsOneWidget);
+      s.directory.moveToClass(Cast.maya, '8A');
+      await settle(tester);
+      expect(find.text('No replies yet.'), findsOneWidget);
+      s.directory.moveToClass(Cast.maya, '8B');
+      await settle(tester);
+      expect(find.text('1 going'), findsOneWidget);
     });
   });
 }
