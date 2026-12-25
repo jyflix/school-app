@@ -164,11 +164,11 @@ class _MyCover extends StatelessWidget {
     final ahead = coversAhead(timetable);
     final taking = ahead.where((c) => c.coverTeacherId == me.id).toList();
     final given = ahead.where((c) => c.absentTeacherId == me.id).toList();
-    final week = schoolWeek(clock.today);
+    final monday = mondayOf(clock.today);
     final done = [
       for (final c in timetable.covers)
         if (c.coverTeacherId == me.id &&
-            !c.date.isBefore(week.first) &&
+            !c.date.isBefore(monday) &&
             !ahead.contains(c) &&
             lessonOf(timetable, c) != null)
           c,

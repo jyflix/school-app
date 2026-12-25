@@ -178,10 +178,7 @@ class _ExamFormState extends State<ExamForm> {
         minutes: _minutes,
       );
       if (moved) Haptic.success(context);
-      return Navigator.pop(
-        context,
-        moved ? null : 'Too late. The first paper of $name has begun.',
-      );
+      return Navigator.pop(context, moved ? null : moving.tooLate);
     }
     store.schedule(
       name: name,

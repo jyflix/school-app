@@ -8,6 +8,9 @@ extension ExamFacts on Exam {
   /// True once the last paper's day has passed.
   bool isOver(DateTime today) => endsOn.isBefore(today);
 
+  /// Why it can no longer be moved or called off.
+  String get tooLate => 'Too late. The first paper of $name has begun.';
+
   /// The days it runs, such as `9 Mar to 13 Mar`.
   String span(Fmt fmt) => sameDay(startsOn, endsOn)
       ? fmt.shortDate(startsOn)

@@ -43,26 +43,28 @@ class ExamOverview extends StatelessWidget {
       children: steady(context, [
         if (exam.published)
           _Averages(exam: exam, papers: papers)
-        else
+        else ...[
           _Days(papers),
-        if (!exam.published && store.isAhead(exam.id)) _Change(exam),
+          _Change(exam),
+        ],
       ]),
     );
   }
 }
 
-/// Moves an exam nobody has sat yet, or calls it off.
+/// Moves an exam nobody has sat yet, or calls it off. Empty once the first paper
+/// has begun, but still here to say so to someone who was about to do either.
 class _Change extends StatelessWidget {
   const _Change(this.exam);
 
   final Exam exam;
 
   Future<void> _move(BuildContext context) async {
-    final said = await context.push<String>(
+    final problem = await context.push<String>(
       ExamForm(moving: exam),
       name: 'move-exams',
     );
-    if (said != null && context.mounted) Toast.show(context, said);
+    if (problem != null && context.mounted) Toast.problem(context, problem);
   }
 
   Future<void> _cancel(BuildContext context) async {
@@ -84,33 +86,40 @@ class _Change extends StatelessWidget {
       danger: true,
     );
     if (!sure || !context.mounted) return;
+    if (!store.isAhead(exam.id)) return Toast.problem(context, exam.tooLate);
     Toast.show(context, '${exam.name} cancelled');
     await closeThen(context, () => store.cancel(exam.id));
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 22),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppButton(
-          'Change the dates',
-          icon: Symbols.calendar_month_rounded,
-          kind: ButtonKind.soft,
-          wide: true,
-          onPressed: () => _move(context),
-        ),
-        const SizedBox(height: 22),
-        AppButton(
-          'Cancel this exam',
-          kind: ButtonKind.danger,
-          small: true,
-          onPressed: () => _cancel(context),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final store = context.watch<ExamStore>();
+    if (!context.select((SchoolClock _) => store.isAhead(exam.id))) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppButton(
+            'Change the dates',
+            icon: Symbols.calendar_month_rounded,
+            kind: ButtonKind.soft,
+            wide: true,
+            onPressed: () => _move(context),
+          ),
+          const SizedBox(height: 22),
+          AppButton(
+            'Cancel this exam',
+            kind: ButtonKind.danger,
+            small: true,
+            onPressed: () => _cancel(context),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The days of an exam that has not finished, as a path of flags and a list.
