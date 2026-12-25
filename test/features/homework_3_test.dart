@@ -304,7 +304,7 @@ void main() {
         maya.id,
         score: 4,
         comment: 'Clear explanation.',
-        strokes: [RedPen.tick(.86, .2)],
+        strokes: [RedPen.tick(1, .86)],
       );
       Submission work() => school.homework.submission(homework.id, maya.id)!;
 

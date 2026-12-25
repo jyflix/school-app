@@ -13,8 +13,8 @@ import 'teacher_marks.dart';
 
 /// Marked work: the student's page with everything the teacher wrote on it.
 ///
-/// The marks write themselves again: every pen stroke, then the score with a
-/// ring round it, then the comment.
+/// For someone who has not seen them yet the marks write themselves again:
+/// every pen stroke, then the score with a ring round it, then the comment.
 class MarkedSheet extends StatefulWidget {
   const MarkedSheet({
     super.key,
@@ -22,7 +22,8 @@ class MarkedSheet extends StatefulWidget {
     required this.work,
     required this.name,
     required this.signature,
-    this.play = true,
+    required this.play,
+    this.replay = true,
   });
 
   final Homework homework;
@@ -34,8 +35,12 @@ class MarkedSheet extends StatefulWidget {
   /// Who marked it, and when.
   final String signature;
 
-  /// Off shows everything at once.
+  /// Whether the marks write themselves as this opens. Otherwise they are all
+  /// there.
   final bool play;
+
+  /// Whether they can be played again. The teacher who wrote them need not.
+  final bool replay;
 
   @override
   State<MarkedSheet> createState() => _MarkedSheetState();
@@ -43,12 +48,15 @@ class MarkedSheet extends StatefulWidget {
 
 class _MarkedSheetState extends State<MarkedSheet>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this)
-    ..addListener(_follow)
-    ..addStatusListener((_) => setState(() {}));
+  late final AnimationController _controller =
+      AnimationController(
+          vsync: this,
+          value: widget.play && !context.calm ? 0 : 1,
+        )
+        ..addListener(_follow)
+        ..addStatusListener((_) => setState(() {}));
   TeacherMarks? _marks;
   PenFollower? _follower;
-  bool _started = false;
 
   @override
   void dispose() {
@@ -56,8 +64,6 @@ class _MarkedSheetState extends State<MarkedSheet>
     _marks?.dispose();
     super.dispose();
   }
-
-  bool get _plays => widget.play && !context.calm;
 
   void _start() {
     final page = Scrollable.maybeOf(context);
@@ -67,12 +73,21 @@ class _MarkedSheetState extends State<MarkedSheet>
       ..forward(from: 0);
   }
 
+  void _skip() {
+    _controller.value = 1;
+    _bringIntoView();
+  }
+
+  void _follow() {
+    if (_controller.isAnimating) _bringIntoView();
+  }
+
   /// Room for the button below the sheet, and for the edge of the screen.
   static const _below = 84.0;
 
-  void _follow() {
-    final marks = _marks;
-    if (marks == null || !_controller.isAnimating) return;
+  /// Moves the page to what the pen is writing, or to the score at the end.
+  void _bringIntoView() {
+    final marks = _marks!;
     final area = marks.areaAt(_controller.value);
     final foot = marks.foot;
     _follower?.show(context.findRenderObject()!, [
@@ -97,18 +112,14 @@ class _MarkedSheetState extends State<MarkedSheet>
       next.dispose();
       return _marks!;
     }
-    _marks?.dispose();
-    _marks = next;
-    if (!_started) {
-      _started = true;
-      if (_plays) {
-        // The length of the replay is only known once it has been laid out.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _start();
-        });
-      }
+    if (_marks == null && _controller.value == 0) {
+      // The length of the replay is only known once it has been laid out.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _start();
+      });
     }
-    return next;
+    _marks?.dispose();
+    return _marks = next;
   }
 
   @override
@@ -116,6 +127,7 @@ class _MarkedSheetState extends State<MarkedSheet>
     final p = context.colors;
     final look = PaperLook.of(context);
     final work = widget.work;
+    final playing = _controller.value < 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -136,35 +148,41 @@ class _MarkedSheetState extends State<MarkedSheet>
                     width: width,
                     child: Stack(
                       children: [
-                        RepaintBoundary(
-                          child: CustomPaint(
-                            foregroundPainter: MarksPainter(
-                              marks,
-                              animation: _controller,
-                              still: !_plays,
-                              look: (ink: p.pen, cone: look.back),
-                            ),
-                            child: Sheet.handedIn(
-                              work,
-                              homework: widget.homework,
-                              name: widget.name,
-                              foot: Semantics(
-                                label:
-                                    'Marked ${marks.spokenScore}. '
-                                    '${work.comment} ${widget.signature}',
-                                child: Container(
-                                  height: marks.footHeight,
-                                  decoration: BoxDecoration(
-                                    border: Border(
-                                      top: BorderSide(
-                                        color: look.margin,
-                                        width: 1.2,
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          // The button below says the same out loud.
+                          excludeFromSemantics: true,
+                          onTap: playing ? _skip : null,
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                              foregroundPainter: MarksPainter(
+                                marks,
+                                animation: _controller,
+                                still: context.calm,
+                                look: (ink: p.pen, cone: look.back),
+                              ),
+                              child: Sheet.handedIn(
+                                work,
+                                homework: widget.homework,
+                                name: widget.name,
+                                foot: Semantics(
+                                  label:
+                                      'Marked ${marks.spokenScore}. '
+                                      '${work.comment} ${widget.signature}',
+                                  child: Container(
+                                    height: marks.footHeight,
+                                    decoration: BoxDecoration(
+                                      border: Border(
+                                        top: BorderSide(
+                                          color: look.margin,
+                                          width: 1.2,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
+                                child: SheetPage(layout, who: widget.name),
                               ),
-                              child: SheetPage(layout, who: widget.name),
                             ),
                           ),
                         ),
@@ -183,22 +201,22 @@ class _MarkedSheetState extends State<MarkedSheet>
             );
           },
         ),
-        if (_plays)
+        if (widget.replay && !context.calm)
           UnderSheet(
-            child: _controller.value < 1
+            child: playing
                 ? AppButton(
                     'Skip to the end',
                     key: const ValueKey('skip'),
                     small: true,
                     kind: ButtonKind.soft,
                     icon: Symbols.skip_next_rounded,
-                    onPressed: () => _controller.value = 1,
+                    onPressed: _skip,
                   )
                 : AppButton(
                     'Play again',
                     key: const ValueKey('again'),
                     small: true,
-                    kind: ButtonKind.soft,
+                    kind: ButtonKind.plain,
                     icon: Symbols.replay_rounded,
                     onPressed: _start,
                   ),

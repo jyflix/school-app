@@ -43,6 +43,7 @@ class SheetWriting extends StatelessWidget {
       // size. Once handed in it takes the layout everyone shares.
       final zoom = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
       final style = SheetLayout.writing(look.ink, unit * zoom);
+      final pitch = SheetLayout.pitchAt(unit * zoom);
       final top = SheetLayout.top * unit * zoom;
       final room = SheetLayout.least * unit - top - 20 * unit;
       return CustomPaint(
@@ -66,9 +67,7 @@ class SheetWriting extends StatelessWidget {
                       focusNode: focus,
                       onChanged: onChanged,
                       style: style,
-                      minLines: photo == null
-                          ? (room / (SheetLayout.pitch * unit * zoom)).floor()
-                          : 3,
+                      minLines: photo == null ? (room / pitch).floor() : 3,
                       maxLines: null,
                       keyboardType: TextInputType.multiline,
                       textCapitalization: TextCapitalization.sentences,
@@ -91,7 +90,7 @@ class SheetWriting extends StatelessWidget {
                   // A blank page offers the other way to fill it.
                   if (photo == null)
                     Positioned(
-                      top: SheetLayout.pitch * unit * zoom * 1.4,
+                      top: pitch * 1.4,
                       child: ListenableBuilder(
                         listenable: controller,
                         builder: (context, _) => AnimatedSwitcher(

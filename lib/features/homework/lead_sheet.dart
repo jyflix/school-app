@@ -172,7 +172,7 @@ class _OnLines extends StatelessWidget {
 
   /// From one ruled line to the next, at the phone's text size.
   static double pitchOf(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(16) / 16 * SheetLayout.pitch;
+      SheetLayout.pitchAt(MediaQuery.textScalerOf(context).scale(16) / 16);
 
   @override
   Widget build(BuildContext context) {

@@ -36,7 +36,13 @@ class SheetLayout {
   static const head = 44.0;
 
   /// From one ruled line to the next.
-  static const pitch = 29.7;
+  static const pitch = 30.0;
+
+  /// The same when everything is drawn at this [scale]. A line of words is
+  /// always a whole number of pixels high, and ruled lines that are not would
+  /// run through them further down the page.
+  static double pitchAt(double scale) => (pitch * scale).roundToDouble();
+
   static const top = 22.0;
   static const left = 34.0;
   static const right = 18.0;
@@ -76,7 +82,7 @@ class SheetLayout {
   static TextStyle writing(Color ink, [double scale = 1]) => TextStyle(
     fontFamily: AppType.bodyFont,
     fontSize: 16 * scale,
-    height: pitch / 16,
+    height: pitchAt(scale) / (16 * scale),
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
     color: ink,
@@ -128,13 +134,16 @@ class SheetPainter extends CustomPainter {
       ..save()
       ..scale(unit);
     final bottom = size.height / unit;
+    final pitch = layout == null
+        ? SheetLayout.pitchAt(unit * zoom) / unit
+        : SheetLayout.pitch;
     final line = Paint()
       ..color = look.rule
       ..strokeWidth = 1;
     for (
       var y = (SheetLayout.top + SheetLayout.ruleDrop) * zoom;
       y < bottom - 6;
-      y += SheetLayout.pitch * zoom
+      y += pitch
     ) {
       canvas.drawLine(Offset(0, y), Offset(SheetLayout.width, y), line);
     }

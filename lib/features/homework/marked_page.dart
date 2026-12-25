@@ -97,6 +97,7 @@ class _MarkedPage extends StatelessWidget {
               '${directory.nameOf(store.markerOf(work))}, '
               '${context.fmt.dayInline(work.returnedAt!)}',
           play: false,
+          replay: false,
         ),
         WordsLarge(work.text),
         TheTask(homework),
