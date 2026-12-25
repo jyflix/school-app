@@ -20,7 +20,8 @@ class BookLook {
 
   /// The look for a page in light or dark mode.
   factory BookLook.of(Book book, {required bool dark}) {
-    final look = _cache.putIfAbsent('${book.id}/${book.title}', () {
+    final key = '${book.id}/${book.title}/${book.pages}';
+    final look = _cache.putIfAbsent(key, () {
       final (cloth, foil, pop) =
           _cloths[stableHash('$_clothSalt/${book.id}') % _cloths.length];
       final height = (shelf * (.85 + stableUnit('tall/${book.id}') * .15))

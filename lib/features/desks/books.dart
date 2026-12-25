@@ -5,7 +5,6 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'add_book.dart';
-import 'book_open.dart';
 import 'catalogue.dart';
 import 'desk_rows.dart';
 
@@ -32,22 +31,11 @@ class _BooksPageState extends State<BooksPage> {
   }
 
   Future<void> _add() async {
-    final draft = await context.push<NewBook>(const AddBookPage());
+    final draft = await context.push<Book>(const AddBookPage());
     if (draft == null || !mounted) return;
     final library = context.read<LibraryStore>();
-    final before = {for (final b in library.books) b.id};
     // Added now that the shelf is showing again, so it can be seen to arrive.
-    library.addBook(
-      title: draft.title,
-      author: draft.author,
-      genre: draft.genre,
-      year: draft.year,
-      pages: draft.pages,
-      shelf: draft.shelf,
-      copies: draft.copies,
-      blurb: draft.blurb,
-    );
-    final book = library.books.firstWhere((b) => !before.contains(b.id));
+    final book = library.addBook(draft);
     _search.clear();
     setState(() {
       _pick = everyBook;
@@ -57,10 +45,8 @@ class _BooksPageState extends State<BooksPage> {
       context,
       '${book.title} is on shelf ${book.shelf}',
       icon: Symbols.shelves_rounded,
-      action: 'Open',
-      onAction: () {
-        if (mounted) openBook(context, book, place: 'books');
-      },
+      action: 'Undo',
+      onAction: () => library.removeBook(book.id),
     );
   }
 

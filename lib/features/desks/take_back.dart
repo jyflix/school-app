@@ -51,6 +51,11 @@ class _TakeBackState extends State<_TakeBack> {
     setState(() => _done = true);
   }
 
+  void _undo() {
+    context.read<LibraryStore>().undoReturn(widget.loan);
+    setState(() => _done = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryStore>();
@@ -138,11 +143,26 @@ class _TakeBackState extends State<_TakeBack> {
           value: _done,
           alignment: Alignment.center,
           child: _done
-              ? AppButton(
-                  'Done',
-                  kind: ButtonKind.soft,
-                  wide: true,
-                  onPressed: () => Navigator.pop(context),
+              ? Row(
+                  children: [
+                    if (library.canUndoReturn(loan))
+                      Expanded(
+                        child: AppButton(
+                          'Undo',
+                          kind: ButtonKind.plain,
+                          wide: true,
+                          onPressed: _undo,
+                        ),
+                      ),
+                    Expanded(
+                      child: AppButton(
+                        'Done',
+                        kind: ButtonKind.soft,
+                        wide: true,
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ),
+                  ],
                 )
               : AppButton(
                   late > 0 ? 'Fine paid, take it back' : 'Take it back',

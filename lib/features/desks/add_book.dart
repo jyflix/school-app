@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -7,22 +9,13 @@ import '../../data/data.dart';
 import 'book_art.dart';
 import 'shelf_wood.dart';
 
-/// A book as it was typed in, ready to go into the catalogue.
-typedef NewBook = ({
-  String title,
-  String author,
-  Genre genre,
-  int year,
-  int pages,
-  String shelf,
-  int copies,
-  String blurb,
-});
-
-/// Writes up a new book. Its paper jacket fills in as you type, and it gets its
-/// cloth when it goes on the shelf. Returns a [NewBook], or nothing.
+/// Writes up a new book, or corrects [book]. A new one wears a paper jacket that
+/// fills in as you type, and gets its cloth when it goes on the shelf. Returns
+/// the [Book] as it was typed in, or nothing.
 class AddBookPage extends StatefulWidget {
-  const AddBookPage({super.key});
+  const AddBookPage({super.key, this.book});
+
+  final Book? book;
 
   @override
   State<AddBookPage> createState() => _AddBookPageState();
@@ -43,13 +36,29 @@ class _AddBookPageState extends State<AddBookPage> {
   Genre _genre = Genre.adventure;
   int _copies = 1;
 
+  /// Copies that are out or kept for someone stay the library's.
+  int _fewest = 1;
+
   /// Set after the first try, so nothing is marked wrong before it is typed.
   bool _tried = false;
 
   @override
   void initState() {
     super.initState();
-    _shelf.text = _markFor(_genre);
+    final book = widget.book;
+    if (book == null) {
+      _shelf.text = _markFor(_genre);
+      return;
+    }
+    _title.text = book.title;
+    _author.text = book.author;
+    _genre = book.genre;
+    _year.text = '${book.year}';
+    _pages.text = '${book.pages}';
+    _shelf.text = book.shelf;
+    _copies = book.copies;
+    _fewest = math.max(1, context.read<LibraryStore>().inUse(book.id));
+    _blurb.text = book.blurb;
   }
 
   @override
@@ -122,16 +131,20 @@ class _AddBookPageState extends State<AddBookPage> {
       wrong.$2.requestFocus();
       return;
     }
-    Navigator.pop<NewBook>(context, (
-      title: _title.text.trim(),
-      author: _author.text.trim(),
-      genre: _genre,
-      year: int.parse(_year.text),
-      pages: int.parse(_pages.text),
-      shelf: _shelf.text.trim().toUpperCase(),
-      copies: _copies,
-      blurb: _blurb.text.trim(),
-    ));
+    Navigator.pop(
+      context,
+      Book(
+        id: widget.book?.id ?? '',
+        title: _title.text.trim(),
+        author: _author.text.trim(),
+        genre: _genre,
+        year: int.parse(_year.text),
+        pages: int.parse(_pages.text),
+        shelf: _shelf.text.trim().toUpperCase(),
+        copies: _copies,
+        blurb: _blurb.text.trim(),
+      ),
+    );
   }
 
   String? _shown(String? error) => _tried ? error : null;
@@ -143,11 +156,16 @@ class _AddBookPageState extends State<AddBookPage> {
     return KeepWriting(
       fields: [_title, _author, _year, _pages, _shelf, _blurb],
       child: PageFrame(
-        title: 'Add a book',
-        bottom: AppButton('Put it on the shelf', wide: true, onPressed: _save),
+        title: widget.book == null ? 'Add a book' : 'Change this book',
+        bottom: AppButton(
+          widget.book == null ? 'Put it on the shelf' : 'Save changes',
+          wide: true,
+          onPressed: _save,
+        ),
         slivers: [
           SliverToBoxAdapter(
             child: _Preview(
+              of: widget.book?.id,
               title: _title.text.trim(),
               author: _author.text.trim(),
               genre: _genre,
@@ -234,7 +252,9 @@ class _AddBookPageState extends State<AddBookPage> {
             focusNode: _shelfFocus,
             capitalization: TextCapitalization.characters,
             maxLength: 3,
-            help: 'Filled in from the kind of book. Change it if you like.',
+            help: widget.book == null
+                ? 'Filled in from the kind of book. Change it if you like.'
+                : null,
             error: _shown(_shelfError),
             onChanged: typed,
           ),
@@ -242,10 +262,15 @@ class _AddBookPageState extends State<AddBookPage> {
           CountField(
             label: 'Copies',
             value: _copies,
-            min: 1,
+            min: _fewest,
             max: 30,
             onChanged: (v) => setState(() => _copies = v),
           ),
+          if (_fewest > 1)
+            Text(
+              '$_fewest are out or kept at the desk.',
+              style: context.type.small,
+            ),
           const SizedBox(height: 18),
           AppField(
             label: 'What it is about',
@@ -260,12 +285,15 @@ class _AddBookPageState extends State<AddBookPage> {
 /// The book so far, in a plain paper jacket, on the shelf it will go to.
 class _Preview extends StatelessWidget {
   const _Preview({
+    required this.of,
     required this.title,
     required this.author,
     required this.genre,
     required this.shelf,
   });
 
+  /// The id of a book that has its cloth already.
+  final String? of;
   final String title;
   final String author;
   final Genre genre;
@@ -274,7 +302,7 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final draft = Book(
-      id: 'draft-${genre.name}',
+      id: of ?? 'draft-${genre.name}',
       title: title.isEmpty ? 'Title' : title,
       author: author.isEmpty ? 'Author' : author,
       genre: genre,
@@ -294,7 +322,7 @@ class _Preview extends StatelessWidget {
               draft,
               key: ValueKey(genre),
               width: 124,
-              blank: true,
+              blank: of == null,
             ),
           ),
           Board(child: Center(child: shelf == null ? null : ShelfTab(shelf!))),

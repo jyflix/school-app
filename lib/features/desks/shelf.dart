@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -84,9 +85,7 @@ class _BookcaseState extends State<Bookcase>
       WidgetsBinding.instance.addPostFrameCallback((_) => _showNewest());
     }
     final width = _width;
-    if (width == null || _standing(old.books) == _standing(widget.books)) {
-      return;
-    }
+    if (width == null || listEquals(old.books, widget.books)) return;
     _arrange(width);
     context.calm ? _controller.value = 1 : _controller.forward(from: 0);
   }
@@ -101,10 +100,6 @@ class _BookcaseState extends State<Bookcase>
       curve: Motion.move,
     );
   }
-
-  /// Only the order and size of the books matter to the arrangement.
-  String _standing(List<Book> books) =>
-      [for (final b in books) '${b.id}${b.shelf}${b.title}'].join('|');
 
   @override
   void dispose() {
@@ -178,7 +173,7 @@ class _BookcaseState extends State<Bookcase>
   Widget _figure(_Actor a, LibraryStore library) {
     final book = a.book;
     if (book == null) return const Bookend();
-    final out = library.available(book.id) == 0;
+    final out = library.inUse(book.id) >= book.copies;
     final spine = Pressable(
       onTap: () => openBook(context, book, place: widget.place),
       label: '${book.title} by ${book.author}${out ? ', all copies out' : ''}',

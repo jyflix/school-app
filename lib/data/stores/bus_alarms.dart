@@ -73,7 +73,9 @@ mixin AlarmRecords on SchoolStore {
       ),
     );
     final link = 'transport:${alarm.routeId}';
-    inbox.markAbout(by, link);
+    inbox
+      ..markAbout(by, link)
+      ..withdraw('$alarmId/dealt');
     final who = directory.nameOf(by);
     void tell(Iterable<String> ids, String title, String link) => inbox.notify(
       ids,
@@ -87,8 +89,11 @@ mixin AlarmRecords on SchoolStore {
     tell(_office.difference({by}), '$who dealt with the call for help', link);
   }
 
-  /// Takes [dealWith] back.
+  /// Takes [dealWith] back. Whoever had read that somebody has it is told that
+  /// nobody does.
   void reopenAlarm(String alarmId) {
+    final alarm = _alarms.where((a) => a.id == alarmId).firstOrNull;
+    if (alarm == null || alarm.isOpen) return;
     commit(
       () => _alarms = replaceWhere(
         _alarms,
@@ -96,6 +101,21 @@ mixin AlarmRecords on SchoolStore {
         (a) => a.reopen(),
       ),
     );
-    inbox.withdraw('$alarmId/dealt');
+    final who = directory.nameOf(alarm.dealtBy!);
+    for (final id in inbox.withdraw('$alarmId/dealt')) {
+      final own = id == alarm.driverId;
+      inbox.notify(
+        [id],
+        kind: own ? AlertKind.bus : AlertKind.urgent,
+        title: own
+            ? 'Nobody has your call for help yet'
+            : 'Help still needed on ${route(alarm.routeId).name}',
+        body: own
+            ? '$who marked it by mistake. The office can still see it.'
+            : '$who marked it as dealt with by mistake.',
+        link: own ? 'trip' : 'transport:${alarm.routeId}',
+        about: '$alarmId/dealt',
+      );
+    }
   }
 }

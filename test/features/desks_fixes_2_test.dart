@@ -129,6 +129,123 @@ void main() {
     await shot(tester, 'pass-not-used');
   });
 
+  testWidgets('a late book taken back by mistake goes back out', (
+    tester,
+  ) async {
+    final s = demoSchool();
+    final late = s.library.overdue.first;
+    final fine = s.library.fineFor(late);
+    useScreen(tester, Screens.phone);
+    await pumpPage(
+      tester,
+      s,
+      appPages.build(Feature.overdue),
+      role: Role.librarian,
+    );
+    await settle(tester);
+    await _tap(tester, find.text(s.library.book(late.bookId).title));
+    await _tap(tester, find.text('Take back'));
+    await _tap(tester, find.text('Fine paid, take it back'));
+    expect(s.library.loan(late.id)!.isOut, isFalse);
+    await shot(tester, 'take-back-done');
+    await _tap(tester, find.text('Undo'));
+    expect(s.library.loan(late.id)!.isOut, isTrue);
+    expect(s.library.fineFor(s.library.loan(late.id)!), fine);
+    expect(find.text('Fine paid, take it back'), findsOneWidget);
+    expect(find.text('BACK'), findsNothing);
+    await shot(tester, 'take-back-undone');
+  });
+
+  group('a new book with a slip in it', () {
+    late School s;
+
+    Future<void> add(WidgetTester tester) async {
+      s = demoSchool();
+      useScreen(tester, Screens.phone);
+      await pumpPage(
+        tester,
+        s,
+        appPages.build(Feature.books),
+        role: Role.librarian,
+      );
+      await settle(tester);
+      await _tap(tester, find.text('Add a book'));
+      for (final (label, text) in [
+        ('Title', 'Tresure Island'),
+        ('Author', 'Robert Louis Stevenson'),
+        ('Year', '1883'),
+        ('Pages', '292'),
+      ]) {
+        final field = find.widgetWithText(AppField, label);
+        await tester.ensureVisible(field);
+        await tester.enterText(field, text);
+        await tester.pump();
+      }
+      await _tap(tester, find.text('Put it on the shelf'));
+      await settle(tester, 1800);
+      expect(s.library.search('Tresure'), hasLength(1));
+    }
+
+    testWidgets('comes off the shelf again from the toast', (tester) async {
+      await add(tester);
+      await shot(tester, 'book-added');
+      await tester.tap(find.text('Undo'));
+      await settle(tester, 1200);
+      expect(s.library.search('Tresure'), isEmpty);
+      expect(find.bySemanticsLabel(RegExp('^Tresure')), findsNothing);
+    });
+
+    testWidgets('is put right in the form it was written in', (tester) async {
+      await add(tester);
+      await settle(tester, 6000);
+      await _tap(tester, find.bySemanticsLabel(RegExp('^Tresure Island')));
+      await settle(tester, 900);
+      await _tap(tester, find.text('Change'));
+      final title = find.widgetWithText(AppField, 'Tresure Island');
+      await tester.ensureVisible(title);
+      await tester.enterText(title, 'Treasure Island');
+      await shot(tester, 'book-change');
+      await _tap(tester, find.text('Save changes'));
+      expect(find.text('Treasure Island'), findsWidgets);
+      expect(s.library.search('Tresure'), isEmpty);
+      await shot(tester, 'book-changed');
+      // The shelf behind it has the new title too.
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await settle(tester, 1500);
+      expect(find.bySemanticsLabel(RegExp('^Tresure')), findsNothing);
+    });
+  });
+
+  testWidgets('a badge hung back up does not push the others aside at once', (
+    tester,
+  ) async {
+    final s = demoSchool();
+    useScreen(tester, Screens.phone);
+    await pumpPage(
+      tester,
+      s,
+      appPages.build(Feature.visitors),
+      role: Role.frontDesk,
+    );
+    await settle(tester);
+    final [first, second, ...] = s.frontDesk.inside;
+    double left(Visitor v) => tester
+        .getTopLeft(find.bySemanticsLabel(RegExp('^${v.name}, badge')).first)
+        .dx;
+    final (home, beside) = (left(first), left(second));
+    s.frontDesk.signOut(first.id);
+    await settle(tester, 1500);
+    expect(left(second), closeTo(home, 1));
+
+    s.frontDesk.undoSignOut(first.id);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(left(second), closeTo(home, 40));
+    await settle(tester, 2500);
+    expect(left(first), closeTo(home, 1));
+    expect(left(second), closeTo(beside, 1));
+  });
+
   group('a phone left open overnight', () {
     final evening = DateTime(2026, 3, 17, 15, 50);
     final morning = DateTime(2026, 3, 18, 6, 50);

@@ -49,6 +49,9 @@ class _BadgeRailState extends State<BadgeRail> {
   /// Signed in while another page covers this one. Their badge is on its way.
   String? _expected;
 
+  /// Signed out by mistake. Their badge goes back up the way it fell.
+  final _back = <String>{};
+
   /// Counts landings, so each one swings its badge.
   final _landings = <String, int>{};
 
@@ -78,68 +81,77 @@ class _BadgeRailState extends State<BadgeRail> {
     for (final v in widget.visitors) {
       if (known.contains(v.id)) continue;
       final covered = !(ModalRoute.of(context)?.isCurrent ?? true);
-      if (covered) _expected = v.id;
+      if (covered) {
+        _expected = v.id;
+      } else if (!context.calm) {
+        _back.add(v.id);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final inside = {for (final v in widget.visitors) v.id};
-    return Stack(
-      children: [
-        const Positioned(left: 0, right: 0, top: 0, child: Board(height: 22)),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          padding: EdgeInsets.fromLTRB(
-            widget.margin,
-            5,
-            math.max(0, widget.margin - _gap),
-            0,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: _hung.isEmpty
-                ? [
-                    for (var i = 0; i < 3; i++)
-                      SizedBox(
-                        width: widget.badge + _gap,
-                        height: widget.badge * .3,
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: _gap),
-                          child: OverflowBox(
-                            alignment: Alignment.topCenter,
-                            maxHeight: double.infinity,
-                            child: SizedBox(
-                              height: widget.badge * VisitorBadge.ratio,
-                              child: const BadgeClip(closed: 1),
+    // An empty rail takes less room. Badges swing and fall past its edges.
+    return Resize(
+      clip: Clip.none,
+      child: Stack(
+        children: [
+          const Positioned(left: 0, right: 0, top: 0, child: Board(height: 22)),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: EdgeInsets.fromLTRB(
+              widget.margin,
+              5,
+              math.max(0, widget.margin - _gap),
+              0,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: _hung.isEmpty
+                  ? [
+                      for (var i = 0; i < 3; i++)
+                        SizedBox(
+                          width: widget.badge + _gap,
+                          height: widget.badge * .3,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: _gap),
+                            child: OverflowBox(
+                              alignment: Alignment.topCenter,
+                              maxHeight: double.infinity,
+                              child: SizedBox(
+                                height: widget.badge * VisitorBadge.ratio,
+                                child: const BadgeClip(closed: 1),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ]
-                : [
-                    for (final v in _hung)
-                      _Hung(
-                        v,
-                        key: ValueKey(v.id),
-                        place: widget.place,
-                        width: widget.badge,
-                        leaving: !inside.contains(v.id),
-                        landing: _landings[v.id] ?? 0,
-                        onTap: () => widget.onTap(v),
-                        onGone: () => setState(
-                          () => _hung = [
-                            for (final h in _hung)
-                              if (h.id != v.id) h,
-                          ],
+                    ]
+                  : [
+                      for (final v in _hung)
+                        _Hung(
+                          v,
+                          key: ValueKey(v.id),
+                          place: widget.place,
+                          width: widget.badge,
+                          leaving: !inside.contains(v.id),
+                          back: _back.contains(v.id),
+                          landing: _landings[v.id] ?? 0,
+                          onTap: () => widget.onTap(v),
+                          onGone: () => setState(
+                            () => _hung = [
+                              for (final h in _hung)
+                                if (h.id != v.id) h,
+                            ],
+                          ),
+                          below: widget.below,
                         ),
-                        below: widget.below,
-                      ),
-                  ],
+                    ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -151,6 +163,7 @@ class _Hung extends StatefulWidget {
     required this.place,
     required this.width,
     required this.leaving,
+    required this.back,
     required this.landing,
     required this.onTap,
     required this.onGone,
@@ -161,6 +174,9 @@ class _Hung extends StatefulWidget {
   final String place;
   final double width;
   final bool leaving;
+
+  /// Starts at the foot of its fall, and rises.
+  final bool back;
   final int landing;
   final VoidCallback onTap;
   final VoidCallback onGone;
@@ -177,8 +193,11 @@ class _HungState extends State<_Hung> with TickerProviderStateMixin {
       AnimationController(
         vsync: this,
         duration: const Duration(milliseconds: 760),
+        value: widget.back ? 1 : 0,
       )..addStatusListener((s) {
         if (s.isCompleted) widget.onGone();
+        // Hung up again, so it swings a little.
+        if (s.isDismissed) _swing.forward(from: _lands);
       });
 
   /// Waits for the badge to arrive, then lets it swing.
@@ -191,6 +210,12 @@ class _HungState extends State<_Hung> with TickerProviderStateMixin {
   static final _lands =
       BadgeHero.flight.inMilliseconds /
       (BadgeHero.flight + _settle).inMilliseconds;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.back) _leave.reverse();
+  }
 
   @override
   void didUpdateWidget(_Hung old) {
