@@ -61,9 +61,11 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
   final owed = person is Student
       ? finance.unpaidFor(person.id).fold(0, (sum, i) => sum + i.balance)
       : 0;
-  final unpaid = person is Staff
-      ? finance.unpaidMonths(staffId: person.id)
-      : const <DateTime>[];
+  final unpaid = [
+    if (person is Staff)
+      for (final m in finance.unpaidMonths(staffId: person.id))
+        if (finance.payslipFor(person.id, m) == null) m,
+  ];
   final route = context.read<TransportStore>().routeOfDriver(person.id);
   final sure = await confirm(
     context,

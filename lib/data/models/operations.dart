@@ -30,6 +30,7 @@ final class LeaveRequest {
     this.reply = '',
     this.decidedAt,
     this.backOn,
+    this.knownTo = const {},
   });
 
   final String id;
@@ -51,6 +52,10 @@ final class LeaveRequest {
 
   /// The first day back, when the leave was cut short.
   final DateTime? backOn;
+
+  /// Who it has waited with before and knows of it. It is no news to them if it
+  /// comes back.
+  final Set<String> knownTo;
 
   /// The last school day away. It is before [from] for someone who was back the
   /// same day.
@@ -79,8 +84,12 @@ final class LeaveRequest {
   LeaveRequest decide(LeaveStatus status, String reply, DateTime at) =>
       _with(status: status, reply: reply, decidedAt: at);
 
-  /// The same request, waiting with someone else.
-  LeaveRequest sendTo(String approverId) => _with(approverId: approverId);
+  /// The same request, waiting with someone else. [known] is whether the one it
+  /// waited with until now has read of it.
+  LeaveRequest sendTo(String approverId, {required bool known}) => _with(
+    approverId: approverId,
+    knownTo: {...knownTo, if (known) this.approverId},
+  );
 
   /// The same request, waiting for an answer again.
   LeaveRequest reopen() => _with(status: LeaveStatus.pending, reply: '');
@@ -94,6 +103,7 @@ final class LeaveRequest {
     String? reply,
     DateTime? decidedAt,
     DateTime? backOn,
+    Set<String>? knownTo,
   }) => LeaveRequest(
     id: id,
     personId: personId,
@@ -110,6 +120,7 @@ final class LeaveRequest {
         ? null
         : decidedAt ?? this.decidedAt,
     backOn: backOn,
+    knownTo: knownTo ?? this.knownTo,
   );
 
   Json toJson() => {
@@ -126,6 +137,7 @@ final class LeaveRequest {
     'reply': reply,
     'decidedAt': decidedAt?.toIso8601String(),
     'backOn': backOn?.toIso8601String(),
+    'knownTo': [...knownTo],
   };
 
   factory LeaveRequest.fromJson(Json j) => LeaveRequest(
@@ -142,6 +154,7 @@ final class LeaveRequest {
     reply: j.str('reply'),
     decidedAt: j.dateOr('decidedAt'),
     backOn: j.dateOr('backOn'),
+    knownTo: j.strings('knownTo').toSet(),
   );
 }
 

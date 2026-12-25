@@ -33,6 +33,13 @@ class PayslipsPage extends StatelessWidget {
         ],
       );
     }
+    // Whole months, or the rest of one that was paid in part.
+    final due = [
+      for (final (i, m) in finance.unpaidMonths(staffId: me.id).indexed)
+        finance.payslipFor(me.id, m) == null
+            ? fmt.month(m)
+            : '${i == 0 ? 'The' : 'the'} rest of ${fmt.month(m)}',
+    ];
     return PageFrame(
       title: 'Payslips',
       slivers: [
@@ -40,10 +47,9 @@ class PayslipsPage extends StatelessWidget {
           context,
           sliver: SliverList.list(
             children: [
-              if (finance.unpaidMonths(staffId: me.id) case final due
-                  when due.isNotEmpty) ...[
+              if (due.isNotEmpty) ...[
                 Note(
-                  '${Fmt.list([for (final m in due) fmt.month(m)])} '
+                  '${Fmt.list(due)} '
                   '${due.length == 1 ? 'is' : 'are'} not paid yet. '
                   '${_usually(slips)}',
                   icon: Symbols.schedule_rounded,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/feature.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/money/bits.dart';
 import 'package:school_app/features/progress/exam_overview.dart';
 
 import '../support/harness.dart';
@@ -211,4 +212,74 @@ void main() {
       expect(find.textContaining('Too late'), findsOneWidget);
     });
   });
+
+  testWidgets('leaving again does not promise pay that has gone out', (
+    tester,
+  ) async {
+    final s = demoSchool();
+    s.directory.setActive(Cast.whitlock, active: false);
+    s.finance.runPayroll(DateTime(2026, 3));
+    s.directory.setActive(Cast.whitlock, active: true);
+    await openPage(tester, s, Feature.people, arg: Cast.whitlock, as: Cast.cho);
+    await press(tester, button('Mark as left'));
+    expect(find.text('Mark Mr Whitlock as left?'), findsOne);
+    expect(find.textContaining('has not gone out yet'), findsNothing);
+    await press(tester, button('Mark as left').last);
+    expect(s.finance.unpaidMonths(), isEmpty);
+  });
+
+  for (final (tag, size, scale, brightness) in looks) {
+    testWidgets('someone back after all is paid the rest of the month, $tag', (
+      tester,
+    ) async {
+      final s = demoSchool();
+      final march = DateTime(2026, 3);
+      final phone = Size(size.width, size == Screens.phone ? 1900 : 2900);
+      Future<void> look(String who, Feature feature) => openPage(
+        tester,
+        s,
+        feature,
+        as: who,
+        size: phone,
+        textScale: scale,
+        brightness: brightness,
+      );
+      s.directory.setActive(Cast.whitlock, active: false);
+      s.finance.runPayroll(march);
+      s.directory.setActive(Cast.whitlock, active: true);
+
+      // He reads what he has had so far, and that there is more to come.
+      await look(Cast.whitlock, Feature.payslips);
+      expect(
+        find.textContaining('The rest of March is not paid yet.'),
+        findsOne,
+      );
+      await press(tester, find.text('See how it adds up'), 1200);
+      expect(find.text('Gross pay, 17 of 31 days'), findsOne);
+      await shot(tester, 'rest-his-$tag');
+
+      await look(Cast.bell, Feature.payroll);
+      expect(find.text('Still to pay 1 person'), findsOne);
+      expect(find.text('Mr Whitlock'), findsOne);
+      await shot(tester, 'rest-payroll-$tag');
+      await press(tester, find.text('Mr Whitlock'));
+      expect(find.text('Gross pay, 14 of 31 days'), findsOne);
+      await shot(tester, 'rest-due-$tag');
+      await tester.binding.handlePopRoute();
+      await settle(tester, 900);
+
+      tester.widget<MoneySlide>(find.byType(MoneySlide)).onDone!();
+      await settle(tester, 2600);
+      expect(find.text('Paid out to 20 people'), findsOne);
+      expect(find.text('Mr Whitlock'), findsOne);
+      await press(tester, find.text('Mr Whitlock'));
+      expect(find.text('Gross pay'), findsOne);
+      await shot(tester, 'rest-paid-$tag');
+      expect(tester.takeException(), isNull);
+
+      await look(Cast.whitlock, Feature.payslips);
+      expect(find.textContaining('not paid yet'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 }

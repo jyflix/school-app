@@ -145,7 +145,8 @@ class LeaveStore extends SchoolStore {
     final moved = [
       for (final r in _requests)
         if (r.status == LeaveStatus.pending)
-          if (_waitsWith(r) case final id when id != r.approverId) r.sendTo(id),
+          if (_waitsWith(r) case final id when id != r.approverId)
+            r.sendTo(id, known: inbox.unreadBy(r.id).isEmpty),
     ];
     if (moved.isEmpty) return;
     commit(() {
@@ -155,7 +156,7 @@ class LeaveStore extends SchoolStore {
     });
     for (final r in moved) {
       inbox.withdraw(r.id);
-      _tellApprover(r);
+      if (!r.knownTo.contains(r.approverId)) _tellApprover(r);
     }
   }
 

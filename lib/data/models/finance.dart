@@ -106,19 +106,22 @@ final class Invoice {
     _ => InvoiceState.due,
   };
 
-  Invoice copyWith({int? paid, int? writtenOff, DateTime? remindedAt}) =>
-      Invoice(
-        id: id,
-        studentId: studentId,
-        title: title,
-        lines: lines,
-        issuedOn: issuedOn,
-        dueOn: dueOn,
-        batch: batch,
-        paid: paid ?? this.paid,
-        writtenOff: writtenOff ?? this.writtenOff,
-        remindedAt: remindedAt ?? this.remindedAt,
-      );
+  Invoice copyWith({
+    int? paid,
+    int? writtenOff,
+    DateTime? Function()? remindedAt,
+  }) => Invoice(
+    id: id,
+    studentId: studentId,
+    title: title,
+    lines: lines,
+    issuedOn: issuedOn,
+    dueOn: dueOn,
+    batch: batch,
+    paid: paid ?? this.paid,
+    writtenOff: writtenOff ?? this.writtenOff,
+    remindedAt: remindedAt == null ? this.remindedAt : remindedAt(),
+  );
 
   Json toJson() => {
     'id': id,
@@ -219,6 +222,15 @@ final class Payslip {
   final DateTime paidAt;
 
   int get net => gross - deductions;
+
+  /// One payslip for the month, once the [rest] of it has been paid too.
+  Payslip and(Payslip rest) => Payslip(
+    staffId: staffId,
+    month: month,
+    gross: gross + rest.gross,
+    deductions: deductions + rest.deductions,
+    paidAt: rest.paidAt,
+  );
 
   Json toJson() => {
     'staffId': staffId,
