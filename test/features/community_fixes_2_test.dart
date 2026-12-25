@@ -99,6 +99,107 @@ void main() {
       }
     });
 
+    testWidgets('the principal gives their club to someone else', (
+      tester,
+    ) async {
+      await _look(
+        tester,
+        s,
+        'club-left',
+        Feature.clubs,
+        as: Cast.anita,
+        arg: 'cl-garden',
+      );
+      expect(find.text('Needs someone to run it'), findsOneWidget);
+      expect(find.text('Run by'), findsNothing);
+      expect(find.text('Choose someone'), findsNothing);
+
+      await _look(tester, s, 'today-left', Feature.today, as: Cast.cho);
+      await _tap(tester, find.textContaining('club needs someone to run it'));
+      await shot(tester, 'club-left-cho');
+      await _tap(tester, find.text('Choose someone'));
+      await shot(tester, 'club-choose');
+      await tester.enterText(find.byType(TextField), 'okafor');
+      await settle(tester, 300);
+      expect(find.text('Mr Okafor'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'petrov');
+      await settle(tester, 300);
+      await _tap(tester, find.text('Mr Petrov'));
+      String? leader() =>
+          s.community.leaderOf(s.community.club('cl-garden'))?.id;
+      expect(leader(), Cast.petrov);
+      expect(find.text('Run by'), findsOneWidget);
+      await shot(tester, 'club-chosen');
+      await _tap(tester, find.text('Undo'));
+      expect(leader(), isNull);
+      expect(find.text('Needs someone to run it'), findsOneWidget);
+    });
+
+    testWidgets('they are not counted among those coming', (tester) async {
+      s.community.reply('ev-fair', Cast.okafor, Rsvp.going);
+      String going() =>
+          tester.widget<Text>(find.textContaining(RegExp(r'^\d+ going'))).data!;
+      await _open(tester, s, Feature.calendar, as: Cast.maya, arg: 'ev-fair');
+      final without = going();
+      s.directory.setActive(Cast.okafor, active: true);
+      await _open(tester, s, Feature.calendar, as: Cast.maya, arg: 'ev-fair');
+      expect(
+        int.parse(going().split(' ').first),
+        int.parse(without.split(' ').first) + 1,
+      );
+    });
+
+    testWidgets('nobody is asked for marks they can no longer give', (
+      tester,
+    ) async {
+      await _look(tester, s, 'exams-left', Feature.exams, as: Cast.cho);
+      expect(find.text('Mr Okafor has left'), findsOneWidget);
+      final row = find.ancestor(
+        of: find.text('Mr Okafor has left'),
+        matching: find.byType(RowTile),
+      );
+      expect(
+        find.descendant(of: row, matching: find.text('Message')),
+        findsNothing,
+      );
+      await _tap(tester, row);
+      expect(find.text('Mr Okafor'), findsWidgets);
+      await shot(tester, 'exams-left-lessons');
+    });
+
+    testWidgets('their page says so, and their chat takes no more messages', (
+      tester,
+    ) async {
+      await _look(
+        tester,
+        s,
+        'person-left',
+        Feature.directory,
+        as: Cast.maya,
+        arg: Cast.okafor,
+      );
+      expect(find.text('Mr Okafor has left the school.'), findsOneWidget);
+      for (final gone in ['Message', 'Call', 'Email', 'At school']) {
+        expect(find.text(gone), findsNothing, reason: gone);
+      }
+      await _look(
+        tester,
+        s,
+        'chat-left',
+        Feature.chat,
+        as: Cast.maya,
+        arg: 'ch-maya-okafor',
+      );
+      expect(find.byType(TextField), findsNothing);
+      expect(find.textContaining('has left the school'), findsOneWidget);
+      final before = s.chat.thread('ch-maya-okafor')!.messages.length;
+      s.chat.send('ch-maya-okafor', Cast.maya, 'Are you there?');
+      expect(s.chat.thread('ch-maya-okafor')!.messages, hasLength(before));
+      // Others are still in the group.
+      await _open(tester, s, Feature.chat, as: Cast.maya, arg: 'ch-8b-science');
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
     testWidgets('an open question says who will answer it', (tester) async {
       s.directory.setActive(Cast.okafor, active: true);
       s.learning.ask(
@@ -120,6 +221,26 @@ void main() {
       expect(find.textContaining('has left the school'), findsOneWidget);
       expect(find.textContaining('when Mr Okafor replies'), findsNothing);
     });
+  });
+
+  testWidgets('marking someone as left says what they leave behind', (
+    tester,
+  ) async {
+    for (final (name, who, what) in [
+      ('teacher', Cast.okafor, 'Eco garden will need someone to run it.'),
+    ]) {
+      await _open(
+        tester,
+        s,
+        Feature.people,
+        as: Cast.cho,
+        arg: who,
+        size: const Size(390, 1500),
+      );
+      await _tap(tester, find.text('Mark as left'));
+      await shot(tester, 'leaving-$name');
+      expect(find.textContaining(what), findsOneWidget, reason: name);
+    }
   });
 
   testWidgets('the principal hears that a day off calls meetings off', (
@@ -214,6 +335,28 @@ void main() {
     await _open(tester, s, Feature.lostFound, as: Cast.anita);
     await _tap(tester, find.text('Blue water bottle'));
     expect(find.text('It is not mine after all'), findsNothing);
+  });
+
+  testWidgets('whoever runs a club can close it', (tester) async {
+    await _open(tester, s, Feature.clubs, as: Cast.petrov, arg: 'cl-robot');
+    expect(find.text('Close the club'), findsNothing);
+    await _look(
+      tester,
+      s,
+      'club-lead',
+      Feature.clubs,
+      as: Cast.zhang,
+      arg: 'cl-robot',
+    );
+    await _open(tester, s, Feature.clubs, as: Cast.zhang);
+    await _tap(tester, find.text('Robotics'));
+    await _tap(tester, find.text('Close the club'));
+    await shot(tester, 'club-close');
+    expect(find.textContaining('14 members'), findsWidgets);
+    await _tap(tester, find.text('Close the club').last);
+    expect(find.text('Robotics'), findsNothing);
+    expect(find.text('Robotics has closed'), findsOneWidget);
+    expect(find.text('Start a club'), findsOneWidget);
   });
 
   group('writing begun in a sheet is not lost', () {

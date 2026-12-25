@@ -102,6 +102,11 @@ class _Decisions extends StatelessWidget {
       for (final c in directory.classes)
         if (classTeacher(directory, c) == null) c,
     ];
+    final community = context.watch<CommunityStore>();
+    final clubs = [
+      for (final c in community.clubs)
+        if (community.leaderOf(c) == null) c,
+    ];
     final leave = [...context.watch<LeaveStore>().pendingFor(me.id)]
       ..sort((a, b) => a.from.compareTo(b.from));
     final waitingFamilies = [
@@ -150,6 +155,18 @@ class _Decisions extends StatelessWidget {
               '${_left(directory, {for (final c in alone) c.homeroomTeacherId})}',
           feature: Feature.school,
           arg: 'classes',
+        ),
+      if (clubs.isNotEmpty)
+        _Decision(
+          count: clubs.length,
+          title: clubs.length == 1
+              ? 'club needs someone to run it'
+              : 'clubs need someone to run them',
+          detail:
+              '${Fmt.list([for (final c in clubs) c.name])}. '
+              '${_left(directory, {for (final c in clubs) c.leadId})}',
+          feature: Feature.clubs,
+          arg: clubs.length == 1 ? clubs.single.id : null,
         ),
       if (leave.isNotEmpty)
         _Decision(

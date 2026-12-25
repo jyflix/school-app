@@ -450,11 +450,11 @@ final class Club {
 
   bool get isFull => memberIds.length >= capacity;
 
-  Club copyWith({Set<String>? memberIds}) => Club(
+  Club copyWith({Set<String>? memberIds, String? leadId}) => Club(
     id: id,
     name: name,
     about: about,
-    leadId: leadId,
+    leadId: leadId ?? this.leadId,
     weekday: weekday,
     time: time,
     place: place,

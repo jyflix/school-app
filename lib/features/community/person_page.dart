@@ -30,22 +30,37 @@ class PersonPage extends StatelessWidget {
         ],
       );
     }
+    Widget portrait({bool live = false}) => Center(
+      child: Reveal(
+        scale: .7,
+        from: Offset.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Avatar(person, size: 132, live: live),
+        ),
+      ),
+    );
+    if (!person.active) {
+      return PageFrame(
+        title: person.displayName,
+        children: [
+          portrait(),
+          const SizedBox(height: 18),
+          Text(
+            '${person.displayName} has left the school.',
+            textAlign: TextAlign.center,
+            style: context.type.body,
+          ),
+        ],
+      );
+    }
     final self = person.id == me.id;
     final (where, live) = _whereabouts(context, person, me);
     return PageFrame(
       title: person.displayName,
       subtitle: describe(context, person),
       children: [
-        Center(
-          child: Reveal(
-            scale: .7,
-            from: Offset.zero,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Avatar(person, size: 132, live: live),
-            ),
-          ),
-        ),
+        portrait(live: live),
         const SizedBox(height: 18),
         if (!self) _Reach(person, me: me),
         if (where != null) ...[

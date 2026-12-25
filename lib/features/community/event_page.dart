@@ -297,7 +297,17 @@ class _Guests extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final directory = context.read<DirectoryStore>();
+    final directory = context.watch<DirectoryStore>();
+    // Whoever has left is not coming. What was said before an event that is
+    // over stays as it was.
+    final event = over
+        ? this.event
+        : this.event.copyWith(
+            rsvps: {
+              for (final MapEntry(:key, :value) in this.event.rsvps.entries)
+                if (directory.find(key)?.active ?? false) key: value,
+            },
+          );
     final going = event.count(Rsvp.going);
     final maybe = event.count(Rsvp.maybe);
     final known = [

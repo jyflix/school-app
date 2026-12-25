@@ -47,6 +47,12 @@ class ChatStore extends SchoolStore {
       ? null
       : directory.find(thread.memberIds.where((id) => id != me).firstOrNull);
 
+  /// Whether everyone else in a conversation has left the school, so that
+  /// nobody would read what is written.
+  bool isOver(ChatThread thread, String me) => !thread.memberIds.any(
+    (id) => id != me && (directory.find(id)?.active ?? false),
+  );
+
   String titleOf(ChatThread thread, String me) =>
       thread.title ?? partner(thread, me)?.displayName ?? 'Conversation';
 
@@ -85,7 +91,7 @@ class ChatStore extends SchoolStore {
   void send(String threadId, String senderId, String text) {
     final at = now;
     final t = thread(threadId);
-    if (t == null || text.trim().isEmpty) return;
+    if (t == null || text.trim().isEmpty || isOver(t, senderId)) return;
     final message = ChatMessage(
       id: newId('msg'),
       senderId: senderId,

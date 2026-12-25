@@ -11,6 +11,9 @@ export 'club_page.dart';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
+/// Who may start a club and run it.
+bool runsClubs(Role role) => role == Role.teacher || role == Role.admin;
+
 /// Every club, by day, with the ones you are in sewn onto your sash.
 class ClubsPage extends StatelessWidget {
   const ClubsPage({super.key});
@@ -28,7 +31,12 @@ class ClubsPage extends StatelessWidget {
             for (final c in community.clubs)
               if (c.leadId == me.id) c,
           ];
-    final runs = me.role == Role.teacher || me.role == Role.admin;
+    final leaderless = [
+      if (me.role == Role.admin)
+        for (final c in community.clubs)
+          if (community.leaderOf(c) == null) c,
+    ];
+    final runs = runsClubs(me.role);
     void open(Club c) => context.open(Feature.clubs, arg: c.id);
     return PageFrame(
       title: 'Clubs',
@@ -41,6 +49,15 @@ class ClubsPage extends StatelessWidget {
           : null,
       children: [
         const ChildSwitch(),
+        if (leaderless.isNotEmpty)
+          Section(
+            title: 'Without a leader',
+            top: 4,
+            child: Rows(
+              indent: 70,
+              children: [for (final c in leaderless) _ClubRow(c, onTap: open)],
+            ),
+          ),
         if (student != null) ...[
           PatchSash(mine, onTap: open),
           const SizedBox(height: 10),
@@ -57,7 +74,7 @@ class ClubsPage extends StatelessWidget {
         ] else if (mine.isNotEmpty)
           Section(
             title: 'You run',
-            top: 4,
+            top: leaderless.isEmpty ? 4 : 28,
             child: Rows(
               indent: 70,
               children: [for (final c in mine) _ClubRow(c, onTap: open)],

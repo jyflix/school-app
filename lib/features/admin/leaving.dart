@@ -52,6 +52,10 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
     for (final c in directory.classes)
       if (c.homeroomTeacherId == person.id) c.id,
   ];
+  final clubs = [
+    for (final c in context.read<CommunityStore>().clubs)
+      if (c.leadId == person.id) c.name,
+  ];
   final sure = await confirm(
     context,
     title: 'Mark ${person.displayName} as left?',
@@ -66,6 +70,9 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
         'Nobody else has this job. Until someone does, messages for the '
             '${person.role.label.toLowerCase()} come to you.',
       if (leads.isNotEmpty) '${Fmt.list(leads)} will need a new class teacher.',
+      if (clubs.isNotEmpty)
+        '${Fmt.list(clubs)} will need someone to run '
+            '${clubs.length == 1 ? 'it' : 'them'}.',
       if (lessons > 0)
         'Their ${Fmt.count(lessons, 'lesson')} a week '
             '${lessons == 1 ? 'needs' : 'need'} cover until you give '

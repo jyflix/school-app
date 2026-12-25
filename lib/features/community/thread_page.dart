@@ -89,6 +89,9 @@ class _ThreadPageState extends State<ThreadPage> {
         if (mounted) chat.markRead(thread.id, me);
       });
     }
+    // Someone in it may leave the school.
+    context.watch<DirectoryStore>();
+    final over = chat.isOver(thread, me);
     final p = context.colors;
     final messages = thread.messages.reversed.toList();
     final last = messages.firstOrNull;
@@ -104,9 +107,10 @@ class _ThreadPageState extends State<ThreadPage> {
                   ? Center(
                       child: SingleChildScrollView(
                         child: EmptyState(
-                          title: 'Say hello',
-                          message:
-                              'This is the start of your chat with $title.',
+                          title: over ? 'No messages' : 'Say hello',
+                          message: over
+                              ? null
+                              : 'This is the start of your chat with $title.',
                           compact: true,
                         ),
                       ),
@@ -146,19 +150,51 @@ class _ThreadPageState extends State<ThreadPage> {
                       },
                     ),
             ),
-            Composer(
-              about: thread.id,
-              hint: 'Message $title',
-              quick: last == null || last.senderId == me
-                  ? const []
-                  : const ['Thank you', 'Got it', 'Can we talk later?'],
-              onSend: _send,
-            ),
+            if (over)
+              _Over(thread.isGroup ? 'Everyone else' : title)
+            else
+              Composer(
+                about: thread.id,
+                hint: 'Message $title',
+                quick: last == null || last.senderId == me
+                    ? const []
+                    : const ['Thank you', 'Got it', 'Can we talk later?'],
+                onSend: _send,
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Where the box for writing would be, once nobody is left to read it.
+class _Over extends StatelessWidget {
+  const _Over(this.who);
+
+  final String who;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.colors.line)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: PageFrame.margin(context),
+          vertical: 18,
+        ),
+        child: Text(
+          '$who has left the school, so this chat is closed.',
+          textAlign: TextAlign.center,
+          style: context.type.small,
+        ),
+      ),
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {
@@ -173,6 +209,7 @@ class _Header extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final partner = context.read<ChatStore>().partner(thread, me);
+    final here = _here(context);
     return Container(
       padding: EdgeInsets.fromLTRB(
         8,
@@ -218,12 +255,10 @@ class _Header extends StatelessWidget {
                         ),
                         Text(
                           partner == null
-                              ? Fmt.count(
-                                  thread.memberIds.length,
-                                  'person',
-                                  'people',
-                                )
-                              : describe(context, partner),
+                              ? Fmt.count(here.length, 'person', 'people')
+                              : partner.active
+                              ? describe(context, partner)
+                              : 'Has left the school',
                           style: type.caption,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -240,27 +275,32 @@ class _Header extends StatelessWidget {
     );
   }
 
+  /// The members who are still at the school.
+  List<Person> _here(BuildContext context) => [
+    for (final id in thread.memberIds)
+      if (context.read<DirectoryStore>().find(id) case final p? when p.active)
+        p,
+  ];
+
   void _showMembers(BuildContext context) {
-    final directory = context.read<DirectoryStore>();
-    final viewer = directory.person(me);
+    final viewer = context.read<SessionStore>().me;
     showSheet<void>(
       context,
       title: title,
       builder: (sheet) => Rows(
         indent: 58,
         children: [
-          for (final id in thread.memberIds)
-            if (directory.find(id) case final person?)
-              PersonTile(
-                person,
-                subtitle: id == me ? 'You' : null,
-                onTap: id == me || !canFind(viewer, person)
-                    ? null
-                    : () {
-                        Navigator.pop(sheet);
-                        context.open(Feature.directory, arg: id);
-                      },
-              ),
+          for (final person in _here(context))
+            PersonTile(
+              person,
+              subtitle: person.id == me ? 'You' : null,
+              onTap: person.id == me || !canFind(viewer, person)
+                  ? null
+                  : () {
+                      Navigator.pop(sheet);
+                      context.open(Feature.directory, arg: person.id);
+                    },
+            ),
         ],
       ),
     );
