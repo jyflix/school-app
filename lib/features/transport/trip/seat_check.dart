@@ -53,8 +53,7 @@ class _SeatCheckState extends State<SeatCheck>
     final names = [for (final s in widget.stillOn) s.firstName];
     final blocked = names.isNotEmpty;
     final words = blocked
-        ? '${Fmt.list(names.take(3).toList())}'
-              '${names.length > 3 ? ' and ${names.length - 3} more' : ''} '
+        ? '${Fmt.list([...names.take(3), if (names.length > 3) '${names.length - 3} more'])} '
               '${names.length == 1 ? 'is' : 'are'} still on the bus'
         : widget.checked
         ? 'Every seat is empty'

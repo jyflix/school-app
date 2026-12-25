@@ -112,6 +112,38 @@ void main() {
       expect(library.available(book.id), 0);
     });
 
+    test('put back as it was, has no more copies than it had', () {
+      final loan = lone();
+      final before = library.book(loan.bookId);
+      library
+        ..reserve(before.id, Cast.maya)
+        ..reserve(before.id, reader);
+      List<String> news(String id) => [
+        for (final a in s.inbox.forPerson(id))
+          if (a.link == 'library:${before.id}') a.title,
+      ];
+      final got = library.changeBook(before.copyWith(copies: 4));
+      expect(library.queueFor(before.id).every((r) => r.ready), isTrue);
+      s.inbox.markAllRead(Cast.maya);
+      library.undoChange(before, got);
+      expect(library.book(before.id).copies, 1);
+      expect(library.queueFor(before.id).any((r) => r.ready), isFalse);
+      // Only one of them had read that it was ready.
+      expect(news(Cast.maya), ['${before.title} is not ready yet']);
+      expect(news(reader), isEmpty);
+    });
+
+    test('put back as it was, still counts a copy that was collected', () {
+      final loan = lone();
+      final before = library.book(loan.bookId);
+      library.reserve(before.id, Cast.maya);
+      final got = library.changeBook(before.copyWith(copies: 2));
+      expect(library.issue(before.id, Cast.maya), isNotNull);
+      library.undoChange(before, got);
+      expect(library.book(before.id).copies, 2);
+      expect(out(before.id), 2);
+    });
+
     test('stays on the shelves until its last copy is back', () {
       final loan = lone();
       final book = library.book(loan.bookId);
@@ -141,6 +173,88 @@ void main() {
         library.popular(take: 1000).map((p) => p.book.id),
         isNot(contains(book.id)),
       );
+    });
+  });
+
+  group('whoever leaves the school', () {
+    late Loan loan;
+    late String title;
+    setUp(() {
+      loan = lone();
+      title = library.book(loan.bookId).title;
+      library
+        ..reserve(loan.bookId, Cast.maya)
+        ..reserve(loan.bookId, reader);
+    });
+
+    void isHere(String id, {required bool here}) =>
+        s.directory.setActive(id, active: here);
+    List<(String, bool)> line() => [
+      for (final r in library.queueFor(loan.bookId)) (r.personId, r.ready),
+    ];
+    List<String> news(String id) => [
+      for (final a in s.inbox.forPerson(id))
+        if (a.link == 'library:${loan.bookId}') a.title,
+    ];
+
+    test('is not in line for a book, until they are back', () {
+      isHere(Cast.maya, here: false);
+      expect(line(), [(reader, false)]);
+      expect(
+        library.reservations.map((r) => r.personId),
+        isNot(contains(Cast.maya)),
+      );
+      library.returnBook(loan.id);
+      expect(line(), [(reader, true)]);
+      expect(news(Cast.maya), isEmpty);
+      isHere(Cast.maya, here: true);
+      expect(line(), [(Cast.maya, false), (reader, true)]);
+    });
+
+    test('does not keep anyone from renewing', () {
+      isHere(Cast.maya, here: false);
+      expect(library.renewBlock(loan.id), 'Someone else is waiting for it');
+      isHere(reader, here: false);
+      expect(
+        library.renewBlock(loan.id),
+        isNot('Someone else is waiting for it'),
+      );
+    });
+
+    test('has a copy that was kept for them go to the next in line', () {
+      library.returnBook(loan.id);
+      expect(line(), [(Cast.maya, true), (reader, false)]);
+      s.inbox.markAllRead(Cast.maya);
+      isHere(Cast.maya, here: false);
+      expect(line(), [(reader, true)]);
+      expect(news(reader).first, '$title is ready');
+
+      // Back again, she must not go on thinking that it is there for her.
+      isHere(Cast.maya, here: true);
+      expect(line(), [(Cast.maya, false), (reader, true)]);
+      expect(news(Cast.maya).first, '$title is not ready yet');
+
+      // The copy is still the one that came back, if that was a mistake.
+      expect(library.canUndoReturn(loan), isTrue);
+      library.undoReturn(loan);
+      expect(line(), [(Cast.maya, false), (reader, false)]);
+      expect(library.loan(loan.id)!.isOut, isTrue);
+    });
+
+    test('finds it kept for them on their return, if nobody took it', () {
+      library
+        ..cancelReservation(
+          library.reservationOf(loan.bookId, reader)!.id,
+          by: reader,
+        )
+        ..returnBook(loan.id);
+      isHere(Cast.maya, here: false);
+      expect(library.available(loan.bookId), 1);
+      expect(news(Cast.maya), isEmpty);
+      isHere(Cast.maya, here: true);
+      expect(line(), [(Cast.maya, true)]);
+      expect(library.available(loan.bookId), 0);
+      expect(news(Cast.maya), ['$title is ready']);
     });
   });
 

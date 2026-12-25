@@ -15,7 +15,9 @@ class LibraryStore extends SchoolStore {
     required List<Reservation> reservations,
   }) : _books = {for (final b in books) b.id: b},
        _loans = [...loans],
-       _reservations = [...reservations];
+       _reservations = [...reservations] {
+    directory.addListener(_followReaders);
+  }
 
   final DirectoryStore directory;
   final InboxStore inbox;
@@ -84,15 +86,23 @@ class LibraryStore extends SchoolStore {
   }
 
   /// Corrects what is written down about a book. There are never fewer copies
-  /// than are [inUse], and new ones go to whoever is waiting.
-  void changeBook(Book changed) {
+  /// than are [inUse], and new ones go to whoever is waiting. Returns the
+  /// reservations that got one, for [undoChange].
+  List<String> changeBook(Book changed) {
     final b = changed.copyWith(
       copies: math.max(changed.copies, inUse(changed.id)),
     );
     commit(() => _books = {..._books, b.id: b});
-    for (var n = available(b.id); n > 0; n--) {
-      _holdForNext(b.id);
-    }
+    return [for (var n = available(b.id); n > 0; n--) ?_holdForNext(b.id)];
+  }
+
+  /// Puts a book back as it was. Whoever [got] a copy that is not there after
+  /// all is in line again, unless they have collected it.
+  void undoChange(Book before, List<String> got) {
+    _reservations
+        .where((r) => r.ready && got.contains(r.id))
+        .forEach((r) => _backInLine(r, 'It was marked as ready by mistake.'));
+    changeBook(before);
   }
 
   /// Takes a book off the shelves for good, once every copy is back. Whoever
@@ -242,24 +252,14 @@ class LibraryStore extends SchoolStore {
   void undoReturn(Loan before) {
     if (!canUndoReturn(before)) return;
     final kept = available(before.bookId) > 0 ? null : _keptFrom(before);
-    commit(() {
-      _loans = replaceWhere(_loans, (l) => l.id == before.id, (_) => before);
-      _reservations = replaceWhere(
-        _reservations,
-        (r) => r == kept,
-        (r) => r.markWaiting(),
-      );
-    });
-    if (kept == null) return;
-    inbox.notify(
-      inbox.withdraw('${kept.id}/ready'),
-      kind: AlertKind.library,
-      title: '${book(kept.bookId).title} is not ready yet',
-      body:
-          'It was marked as back by mistake. You will hear when a copy is in.',
-      link: 'library:${kept.bookId}',
-      about: '${kept.id}/ready',
+    commit(
+      () => _loans = replaceWhere(
+        _loans,
+        (l) => l.id == before.id,
+        (_) => before,
+      ),
     );
+    if (kept != null) _backInLine(kept, 'It was marked as back by mistake.');
   }
 
   /// Why a loan cannot be renewed, or null when it can.
@@ -324,8 +324,28 @@ class LibraryStore extends SchoolStore {
 
   // Reservations -------------------------------------------------------------
 
+  bool _here(String personId) => directory.find(personId)?.active ?? false;
+
+  /// Everyone who reserved a book. Someone who has left is not in line, but has
+  /// their place again if they come back.
   List<Reservation> get reservations =>
-      [..._reservations]..sort((a, b) => a.at.compareTo(b.at));
+      _reservations.where((r) => _here(r.personId)).toList()
+        ..sort((a, b) => a.at.compareTo(b.at));
+
+  /// Passes on what was kept for someone who has left, and keeps a copy for
+  /// someone who is back if there is one.
+  void _followReaders() {
+    for (final r in _reservations.where((r) => r.ready).toList()) {
+      if (_here(r.personId)) continue;
+      _backInLine(r, 'It was passed on while you were away.');
+      _holdForNext(r.bookId, fromLoan: r.fromLoan);
+    }
+    for (final r in reservations.where((r) => !r.ready)) {
+      if (available(r.bookId) > 0) _holdForNext(r.bookId);
+    }
+    // Whoever is only waiting comes and goes from the line without any of that.
+    notifyListeners();
+  }
 
   /// People waiting for a book, first come first served.
   List<Reservation> queueFor(String bookId) =>
@@ -392,11 +412,32 @@ class LibraryStore extends SchoolStore {
     ..withdraw(reservationId)
     ..withdraw('$reservationId/ready');
 
-  /// Keeps a free copy for whoever waits longest. [fromLoan] may have brought
-  /// it back.
-  void _holdForNext(String bookId, {String? fromLoan}) {
+  /// Puts someone back in line, because the copy they had is not there. They
+  /// hear [why] if they had read that it was ready.
+  void _backInLine(Reservation held, String why) {
+    commit(
+      () => _reservations = replaceWhere(
+        _reservations,
+        (r) => r.id == held.id,
+        (r) => r.markWaiting(),
+      ),
+    );
+    final about = '${held.id}/ready';
+    inbox.notify(
+      inbox.withdraw(about),
+      kind: AlertKind.library,
+      title: '${book(held.bookId).title} is not ready yet',
+      body: '$why You will hear when a copy is in.',
+      link: 'library:${held.bookId}',
+      about: about,
+    );
+  }
+
+  /// Keeps a free copy for whoever waits longest, and returns their
+  /// reservation. [fromLoan] may have brought it back.
+  String? _holdForNext(String bookId, {String? fromLoan}) {
     final next = queueFor(bookId).where((r) => !r.ready).firstOrNull;
-    if (next == null) return;
+    if (next == null) return null;
     commit(
       () => _reservations = replaceWhere(
         _reservations,
@@ -414,6 +455,7 @@ class LibraryStore extends SchoolStore {
       link: 'library:$bookId',
       about: about,
     );
+    return next.id;
   }
 
   @override

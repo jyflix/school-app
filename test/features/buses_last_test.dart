@@ -79,5 +79,164 @@ void main() {
       expect(titles(s, Cast.diallo), teacher);
       expect(t.whereabouts(Cast.leo), isA<OnBus>());
     });
+
+    testWidgets('that nobody closed ends with the school day', (tester) async {
+      await open(tester, s, Feature.today, Cast.anita);
+      s.session.pickChild(Cast.leo);
+      await settle(tester, 1500);
+      expect(find.text('In the sick bay'), findsWidgets);
+      at(19, 54);
+      s.clock.wake();
+      await settle(tester, 1500);
+      expect(find.text('In the sick bay'), findsNothing);
+      expect(find.text('School is over'), findsWidgets);
+      expect(
+        find.text('Was in the sick bay from 1:40 pm. Stomach ache.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('a stop', () {
+    testWidgets('where every child is away has nobody to tick', (tester) async {
+      final s = demoSchool(DateTime(2026, 3, 17, 7));
+      final t = s.transport;
+      Trip run() => t.trip('north', TripRun.morning);
+      for (final r in t.riders('north', stopId: t.stopsFor(run()).first.id)) {
+        t.setTravelling(
+          run(),
+          r.id,
+          travelling: false,
+          by: r.guardianIds.first,
+        );
+      }
+      t.start('north', TripRun.morning);
+      await open(tester, s, Feature.trip, Cast.nowak);
+      expect(find.text('Nobody gets on here today'), findsOneWidget);
+      expect(find.text('Everyone is on'), findsNothing);
+    });
+
+    testWidgets('that is the last one names who is still on', (tester) async {
+      final s = demoSchool(DateTime(2026, 3, 17, 15, 2));
+      final t = s.transport;
+      Trip run() => t.trip('north', TripRun.afternoon);
+      t.start('north', TripRun.afternoon);
+      for (final r in t.expected(run())) {
+        t.tickOn(run(), r.id);
+      }
+      while (!t.isLastStop(run())) {
+        t
+          ..depart(run())
+          ..arrive(run());
+      }
+      final on = [for (final r in t.onBoard(run())) r.firstName];
+      expect(on.length, greaterThan(4));
+      await open(tester, s, Feature.trip, Cast.nowak);
+      final words = find.textContaining('still on the bus');
+      await tester.scrollUntilVisible(words, 300);
+      expect(
+        tester.widget<Text>(words).data,
+        '${on[0]}, ${on[1]}, ${on[2]} and ${on.length - 3} more are still on '
+        'the bus',
+      );
+    });
+  });
+
+  group('a call for help', () {
+    testWidgets('the day after another shows the driver that it was heard', (
+      tester,
+    ) async {
+      final (s, advance) = tickingSchool(DateTime(2026, 3, 17, 14, 55));
+      s.transport.sos('north', Cast.nowak, 'At school.');
+      advance(const Duration(hours: 16, minutes: 5));
+      s.transport.start('north', TripRun.morning);
+      await open(tester, s, Feature.trip, Cast.nowak);
+      expect(find.text('Press and hold'), findsOneWidget);
+      s.transport.sos('north', Cast.nowak, 'At Mill Lane.');
+      await settle(tester);
+      expect(find.text('Office told 7:00 am'), findsOneWidget);
+    });
+
+    testWidgets('from each of two drivers has a way to call them both', (
+      tester,
+    ) async {
+      final s = demoSchool(DateTime(2026, 3, 17, 14, 55));
+      final other = s.transport.route('east').driverId;
+      s.transport
+        ..sos('north', Cast.nowak, 'At school.')
+        ..giveRoute('north', other, by: Cast.cho);
+      await open(tester, s, Feature.transport, Cast.cho, arg: 'north');
+      expect(find.text('2:55 pm. At school.'), findsOneWidget);
+      expect(find.text('Call Mr Nowak'), findsOneWidget);
+      expect(find.text('Call Ms Siddiqui'), findsNothing);
+
+      s.transport.sos('north', other, 'Near Cedar Park.');
+      await settle(tester);
+      expect(find.text('2:55 pm, Mr Nowak. At school.'), findsOneWidget);
+      expect(
+        find.text('2:55 pm, Ms Siddiqui. Near Cedar Park.'),
+        findsOneWidget,
+      );
+      expect(find.text('Call Mr Nowak'), findsOneWidget);
+      expect(find.text('Call Ms Siddiqui'), findsOneWidget);
+    });
+  });
+
+  group('the library', () {
+    const hound = 'bk-hound';
+    const ready = 'The Hound of the Baskervilles is ready';
+    Finder more() => find.bySemanticsLabel(RegExp('^More, Copies'));
+
+    testWidgets('lists nobody who has left among those waiting', (
+      tester,
+    ) async {
+      final s = demoSchool();
+      await open(tester, s, Feature.reservations, Cast.duarte);
+      expect(find.textContaining('Maya Fernandes'), findsOneWidget);
+      s.directory.setActive(Cast.maya, active: false);
+      await settle(tester);
+      expect(find.textContaining('Maya Fernandes'), findsNothing);
+      expect(find.textContaining('Yusuf Meyer'), findsOneWidget);
+    });
+
+    testWidgets('asks before another number of copies or kind is lost', (
+      tester,
+    ) async {
+      final s = demoSchool();
+      await open(tester, s, Feature.books, Cast.duarte, arg: hound);
+      Future<void> change(Finder Function()? what) async {
+        await tap(tester, find.text('Change'), 1800);
+        if (what != null) await tap(tester, what());
+        await tap(tester, roundButton('Back'));
+      }
+
+      await change(null);
+      expect(find.text('Leave without finishing?'), findsNothing);
+      for (final what in [more, () => find.text('Poetry')]) {
+        await change(what);
+        expect(find.text('Leave without finishing?'), findsOneWidget);
+        await tap(tester, find.text('Leave'));
+      }
+      expect(find.text('Save changes'), findsNothing);
+      expect(s.library.book(hound).copies, 1);
+    });
+
+    testWidgets('takes back a change that was a slip, with the copy it gave', (
+      tester,
+    ) async {
+      final s = demoSchool();
+      final before = titles(s, Cast.maya);
+      await open(tester, s, Feature.books, Cast.duarte, arg: hound);
+      await tap(tester, find.text('Change'), 1800);
+      await tap(tester, more());
+      await tap(tester, find.text('Save changes'));
+      expect(s.library.book(hound).copies, 2);
+      expect(titles(s, Cast.maya), [ready, ...before]);
+
+      await tap(tester, find.text('Undo'));
+      expect(s.library.book(hound).copies, 1);
+      expect(s.library.reservationOf(hound, Cast.maya)!.ready, isFalse);
+      expect(titles(s, Cast.maya), before);
+    });
   });
 }

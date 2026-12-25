@@ -62,11 +62,14 @@ class _AlarmButtonState extends State<AlarmButton>
     if (sure && mounted) await raiseAlarm(context, widget.trip);
   }
 
-  /// What has become of the last call for help. Null when there was none, or it
-  /// was dealt with long enough ago to have been about another run.
+  /// What has become of the driver's last call for help. Null when there was
+  /// none, or it was dealt with long enough ago to have been about another run.
   String? _told(BuildContext context) {
     final fmt = context.fmt;
-    final last = context.watch<TransportStore>().lastAlarm(widget.trip.routeId);
+    final last = context.watch<TransportStore>().lastAlarm(
+      widget.trip.routeId,
+      driverId: context.watch<SessionStore>().me.id,
+    );
     return switch (last) {
       null => null,
       BusAlarm(isOpen: true) => 'Office told ${fmt.time(last.at)}',
@@ -284,6 +287,7 @@ class _WhatHappenedState extends State<_WhatHappened> {
     final directory = context.watch<DirectoryStore>();
     final alarm = context.watch<TransportStore>().lastAlarm(
       widget.trip.routeId,
+      driverId: context.watch<SessionStore>().me.id,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

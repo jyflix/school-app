@@ -423,6 +423,67 @@ void main() {
     });
   });
 
+  group('a call for help is added to an open one', () {
+    late School s;
+    late void Function(Duration) advance;
+    List<List<String>> said() => [
+      for (final a in s.transport.openAlarms('north')) a.said,
+    ];
+    setUp(() {
+      (s, advance) = tickingSchool(DateTime(2026, 3, 17, 14, 55));
+      s.transport
+        ..sos('north', Cast.nowak, 'At school.')
+        ..sos('north', Cast.nowak, 'Someone is hurt.');
+    });
+
+    test('from the same driver', () {
+      expect(said(), [
+        ['At school.', 'Someone is hurt.'],
+      ]);
+    });
+
+    test('but not from the driver before', () {
+      final other = s.transport.route('east').driverId;
+      s.transport
+        ..giveRoute('north', other, by: Cast.cho)
+        ..sos('north', other, 'Near Cedar Park.')
+        ..sos('north', Cast.nowak, 'They called an ambulance.');
+      expect(said(), [
+        ['At school.', 'Someone is hurt.', 'They called an ambulance.'],
+        ['Near Cedar Park.'],
+      ]);
+      expect(
+        s.transport.lastAlarm('north', driverId: Cast.nowak)?.said.length,
+        3,
+      );
+      expect(s.transport.lastAlarm('north', driverId: other)?.said.length, 1);
+
+      // Each driver hears about their own.
+      for (final a in s.transport.openAlarms('north')) {
+        s.transport.dealWith(a.id, by: Cast.cho);
+      }
+      for (final (id, words) in [
+        (Cast.nowak, 'At school.'),
+        (other, 'Near Cedar Park.'),
+      ]) {
+        final news = s.inbox
+            .forPerson(id)
+            .where((a) => a.title == 'Dr Cho has your call for help');
+        expect(news.single.body, contains(words));
+      }
+    });
+
+    test('but not from the day before', () {
+      advance(const Duration(hours: 16));
+      s.transport.sos('north', Cast.nowak, 'At Mill Lane.');
+      expect(said(), [
+        ['At school.', 'Someone is hurt.'],
+        ['At Mill Lane.'],
+      ]);
+      expect(s.transport.lastAlarm('north')?.at, s.clock.now);
+    });
+  });
+
   test('whoever read that somebody has a call for help hears it is open', () {
     final s = demoSchool();
     final t = s.transport..sos('north', Cast.nowak, 'At Lakeside.');

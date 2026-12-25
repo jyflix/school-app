@@ -47,10 +47,13 @@ class AlarmBanner extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final fmt = context.fmt;
+    final directory = context.read<DirectoryStore>();
     // Whoever called, also when someone else drives the route by now.
-    final driver = context.read<DirectoryStore>().find(
-      alarms.lastOrNull?.driverId ?? route.driverId,
-    )!;
+    final callers = {for (final a in alarms) a.driverId};
+    String heading(BusAlarm a) => [
+      sameDay(a.at, fmt.now) ? fmt.time(a.at) : fmt.dayTime(a.at),
+      if (callers.length > 1) directory.nameOf(a.driverId),
+    ].join(', ');
     return Unfold(
       open: alarms.isNotEmpty,
       child: alarms.isEmpty
@@ -85,10 +88,7 @@ class AlarmBanner extends StatelessWidget {
                                 for (final (i, words) in a.said.indexed) ...[
                                   const SizedBox(height: 4),
                                   Text(
-                                    i > 0
-                                        ? words
-                                        : '${sameDay(a.at, fmt.now) ? fmt.time(a.at) : fmt.dayTime(a.at)}. '
-                                              '$words',
+                                    i > 0 ? words : '${heading(a)}. $words',
                                     style: type.body,
                                   ),
                                 ],
@@ -102,11 +102,12 @@ class AlarmBanner extends StatelessWidget {
                       spacing: 10,
                       runSpacing: 8,
                       children: [
-                        AppButton(
-                          'Call ${driver.displayName}',
-                          icon: Symbols.call_rounded,
-                          onPressed: () => callNumber(context, driver.phone),
-                        ),
+                        for (final c in callers.map(directory.person))
+                          AppButton(
+                            'Call ${c.displayName}',
+                            icon: Symbols.call_rounded,
+                            onPressed: () => callNumber(context, c.phone),
+                          ),
                         AppButton(
                           'Dealt with',
                           kind: ButtonKind.plain,

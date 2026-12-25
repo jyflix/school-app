@@ -69,6 +69,13 @@ class ChildStatus {
         tone: Tone.warn,
         where: where,
       ),
+      // Nobody closed the visit, but nobody is still lying there either.
+      InSickBay(:final visit) when _over(context) => ChildStatus(
+        'School is over',
+        'Was in the sick bay from ${fmt.time(visit.at)}. ${visit.complaint}.',
+        icon: Symbols.done_all_rounded,
+        where: where,
+      ),
       InSickBay(:final visit) => ChildStatus(
         'In the sick bay',
         '${visit.complaint}, at ${fmt.time(visit.at)}. ${visit.care}',
@@ -114,6 +121,9 @@ class ChildStatus {
     };
   }
 
+  static bool _over(BuildContext context) =>
+      context.read<SchoolClock>().minuteOfDay >= TimetableStore.dayEnd;
+
   /// Where the bus is that they are on.
   static String _ride(TransportStore transport, Trip trip, Student child) {
     final route = transport.route(trip.routeId);
@@ -146,7 +156,7 @@ class ChildStatus {
       Tone tone = Tone.good,
     }) => ChildStatus(title, detail, icon: icon, tone: tone, where: where);
 
-    if (minute >= TimetableStore.dayEnd) {
+    if (_over(context)) {
       return here(
         'School is over',
         'The last bell went at ${fmt.minute(TimetableStore.dayEnd)}.',
