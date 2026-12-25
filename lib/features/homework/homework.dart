@@ -9,7 +9,7 @@ import 'set_detail.dart';
 import 'set_form.dart';
 import 'set_list.dart';
 import 'student_list.dart';
-import 'student_work.dart';
+import 'whose_copy.dart';
 
 /// Pages for this part of the app.
 final homeworkPages = <Feature, PageBuilder>{
@@ -17,8 +17,9 @@ final homeworkPages = <Feature, PageBuilder>{
   Feature.marking: (arg) => arg == null ? const MarkingTab() : MarkingLink(arg),
 };
 
-/// Homework looks different from each side of the desk. [arg] is a homework's
-/// id, or for teachers `new` or `new-8B` to set some.
+/// Homework looks different from each side of the desk. [arg] is a homework, or
+/// `homework/student` for a parent. For teachers it can also be `new` or
+/// `new-8B`, to set some.
 class _Homework extends StatelessWidget {
   const _Homework(this.arg);
 
@@ -26,7 +27,7 @@ class _Homework extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final teaches = context.select((SessionStore s) => s.role == Role.teacher);
+    final teaches = context.watch<SessionStore>().role == Role.teacher;
     return switch (arg) {
       null => teaches ? const SetList() : const StudentList(),
       'new' when teaches => const SetForm(announce: true),
@@ -34,7 +35,7 @@ class _Homework extends StatelessWidget {
         classId: a.substring(4),
         announce: true,
       ),
-      final id => teaches ? SetDetail(id) : StudentWork(id),
+      final a => teaches ? SetDetail(a) : WhoseCopy(a),
     };
   }
 }

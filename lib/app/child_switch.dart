@@ -11,15 +11,20 @@ class ChildSwitch extends StatelessWidget {
   const ChildSwitch({
     super.key,
     this.padding = const EdgeInsets.only(bottom: 16),
+    this.among,
   });
 
   final EdgeInsets padding;
+
+  /// The children to choose from, on a page that is not about all of them.
+  final List<Student>? among;
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionStore>();
     if (session.role != Role.parent) return const SizedBox.shrink();
-    final children = context.watch<DirectoryStore>().childrenOf(session.me.id);
+    final children =
+        among ?? context.watch<DirectoryStore>().childrenOf(session.me.id);
     if (children.length < 2) return const SizedBox.shrink();
     final focus = session.focusStudent.id;
     return Padding(

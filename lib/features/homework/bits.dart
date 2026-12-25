@@ -28,19 +28,15 @@ class GonePage extends StatelessWidget {
   );
 }
 
-/// The student whose copy of a homework this person may see: themself, or the
-/// child it was set for. A link can be about a child who is not the one picked.
-Student? studentFor(BuildContext context, Homework homework) {
-  final session = context.watch<SessionStore>();
-  final directory = context.watch<DirectoryStore>();
-  final focus = session.focusStudent;
-  if (focus.classId == homework.classId) return focus;
-  if (session.role != Role.parent) return null;
-  return directory
-      .childrenOf(session.me.id)
-      .where((c) => c.classId == homework.classId)
-      .firstOrNull;
-}
+/// Opens one student's copy of a homework. Two children can have the same one,
+/// so for a parent the link says whose.
+void openCopy(BuildContext context, Homework homework, Student student) =>
+    context.open(
+      Feature.homework,
+      arg: context.read<SessionStore>().role == Role.parent
+          ? '${homework.id}/${student.id}'
+          : homework.id,
+    );
 
 /// First names, with as much of the last name as it takes to tell two people
 /// in one class apart.

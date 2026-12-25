@@ -100,7 +100,8 @@ class ParentTask {
             action: 'See it',
             kind: TaskKind.homework,
             late: true,
-            onTap: () => context.open(Feature.homework, arg: h.id),
+            onTap: () =>
+                context.open(Feature.homework, arg: '${h.id}/${child.id}'),
           ),
       if (canteen.balance(child.id) < CanteenStore.lowBalance)
         ParentTask(

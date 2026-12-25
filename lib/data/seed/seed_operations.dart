@@ -1953,7 +1953,7 @@ List<AppAlert> demoAlerts(DateTime now) {
       5,
       "Maya's homework came back",
       'Food web of a rock pool: 18 out of 20.',
-      'homework:hw-8b-web',
+      'homework:hw-8b-web/${Cast.maya}',
       about: 'hw-8b-web/${Cast.maya}',
     ),
     a(

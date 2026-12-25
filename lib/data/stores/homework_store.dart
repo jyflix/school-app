@@ -43,15 +43,20 @@ class HomeworkStore extends SchoolStore {
     final student = directory.student(studentId);
     return [
       for (final h in _homework)
-        if (_sent(h.id, studentId) || _owes(student, h)) h,
+        if (isFor(h, student)) h,
     ]..sort((a, b) => a.dueOn.compareTo(b.dueOn));
   }
+
+  /// Whether a homework is one of a student's: still to do, or handed in,
+  /// perhaps with another class.
+  bool isFor(Homework homework, Student student) =>
+      _sent(homework.id, student.id) || _owes(student, homework);
 
   /// Everyone a homework was set for, in roll order, and after them anyone who
   /// handed it in and is in another class now.
   List<Student> studentsFor(Homework homework) => [
     for (final s in directory.studentsIn(homework.classId))
-      if (_sent(homework.id, s.id) || _owes(s, homework)) s,
+      if (isFor(homework, s)) s,
     for (final s in directory.students)
       if (s.classId != homework.classId && _sent(homework.id, s.id)) s,
   ];
@@ -278,7 +283,7 @@ class HomeworkStore extends SchoolStore {
             "${student.firstName}'s homework "
             '${again ? 'was marked again' : 'came back'}',
         body: '${homework.title}: ${again ? 'now ' : ''}$marks.',
-        link: 'homework:$homeworkId',
+        link: 'homework:${next.id}',
         about: next.id,
       );
   }

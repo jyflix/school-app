@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/nav.dart';
+import '../../app/child_switch.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'bits.dart';
@@ -19,9 +19,18 @@ import 'sheet_writing.dart';
 /// One piece of homework, for the student it was set for and their parents:
 /// the page to write on, the page on its way, or the page with its marks.
 class StudentWork extends StatefulWidget {
-  const StudentWork(this.homeworkId, {super.key});
+  const StudentWork({
+    super.key,
+    required this.homework,
+    required this.student,
+    required this.copies,
+  });
 
-  final String homeworkId;
+  final Homework homework;
+  final Student student;
+
+  /// Everyone whose copy a parent could read here instead.
+  final List<Student> copies;
 
   @override
   State<StudentWork> createState() => _StudentWorkState();
@@ -37,6 +46,8 @@ class _StudentWorkState extends State<StudentWork>
   final _sheet = GlobalKey();
   final _button = GlobalKey();
   late final TextEditingController _text;
+
+  String get _homeworkId => widget.homework.id;
 
   /// Why it was not handed in, or why there is no photo.
   String? _problem;
@@ -55,7 +66,7 @@ class _StudentWorkState extends State<StudentWork>
     _text = TextEditingController(
       text: context
           .read<HomeworkStore>()
-          .submission(widget.homeworkId, context.read<SessionStore>().me.id)
+          .submission(_homeworkId, context.read<SessionStore>().me.id)
           ?.text,
     );
     _fetchPhoto();
@@ -78,7 +89,7 @@ class _StudentWorkState extends State<StudentWork>
 
   void _save(String text) {
     context.read<HomeworkStore>().saveDraft(
-      widget.homeworkId,
+      _homeworkId,
       context.read<SessionStore>().me.id,
       text: text,
     );
@@ -91,7 +102,7 @@ class _StudentWorkState extends State<StudentWork>
     _focus.unfocus();
     final store = context.read<HomeworkStore>();
     final me = context.read<SessionStore>().me.id;
-    store.awaitPhoto(widget.homeworkId, me);
+    store.awaitPhoto(_homeworkId, me);
     final (:photo, :problem) = await takePhoto(context);
     store.photoCame(photo);
     if (!mounted) return;
@@ -103,21 +114,19 @@ class _StudentWorkState extends State<StudentWork>
   /// is then put on the page it was for, once that is open again.
   Future<void> _fetchPhoto() async {
     final store = context.read<HomeworkStore>();
-    if (store.awaitsPhoto(
-      widget.homeworkId,
-      context.read<SessionStore>().me.id,
-    )) {
+    if (store.awaitsPhoto(_homeworkId, context.read<SessionStore>().me.id)) {
       store.photoCame(await photoLeftBehind());
     }
   }
 
   void _removePhoto() => context.read<HomeworkStore>().saveDraft(
-    widget.homeworkId,
+    _homeworkId,
     context.read<SessionStore>().me.id,
     clearPhoto: true,
   );
 
-  void _handIn(Homework homework) {
+  void _handIn() {
+    final homework = widget.homework;
     final store = context.read<HomeworkStore>();
     final me = context.read<SessionStore>().me.id;
     // A second tap can arrive before the button has gone.
@@ -195,16 +204,9 @@ class _StudentWorkState extends State<StudentWork>
 
   @override
   Widget build(BuildContext context) {
+    final homework = widget.homework;
+    final student = widget.student;
     final store = context.watch<HomeworkStore>();
-    final homework = store.find(widget.homeworkId);
-    final student = homework == null ? null : studentFor(context, homework);
-    if (homework == null || student == null) {
-      return const GonePage(
-        Feature.homework,
-        title: 'That homework is gone',
-        message: 'Everything set for you is under Homework.',
-      );
-    }
     // Late by itself while the page is open, without anyone touching it.
     context.select((SchoolClock c) => homework.dueOn.isBefore(c.now));
     final own = context.watch<SessionStore>().role == Role.student;
@@ -228,83 +230,86 @@ class _StudentWorkState extends State<StudentWork>
               _Saved(on: !_sending && store.isStarted(homework.id, student.id)),
           ],
           controller: _scroll,
-          bottom: open && own ? _handInBar(homework) : null,
-          children: switch (status) {
-            _ when open && own => [
-              TaskAhead(homework),
-              Padding(
-                padding: const EdgeInsets.only(top: 22),
-                child: SheetWidth(
-                  child: Visibility.maintain(
-                    visible: _sent == null,
-                    child: Shake(
-                      trigger: _refused,
-                      child: RepaintBoundary(
-                        key: _sheet,
-                        child: Sheet(
-                          name: student.name,
-                          date: context.fmt.shortDate(context.fmt.now),
-                          child: SheetWriting(
-                            controller: _text,
-                            focus: _focus,
-                            onChanged: _save,
-                            photo: work?.photo,
-                            onAddPhoto: _addPhoto,
-                            onRemovePhoto: _removePhoto,
+          bottom: open && own ? _handInBar() : null,
+          children: [
+            ChildSwitch(among: widget.copies),
+            ...switch (status) {
+              _ when open && own => [
+                TaskAhead(homework),
+                Padding(
+                  padding: const EdgeInsets.only(top: 22),
+                  child: SheetWidth(
+                    child: Visibility.maintain(
+                      visible: _sent == null,
+                      child: Shake(
+                        trigger: _refused,
+                        child: RepaintBoundary(
+                          key: _sheet,
+                          child: Sheet(
+                            name: student.name,
+                            date: context.fmt.shortDate(context.fmt.now),
+                            child: SheetWriting(
+                              controller: _text,
+                              focus: _focus,
+                              onChanged: _save,
+                              photo: work?.photo,
+                              onAddPhoto: _addPhoto,
+                              onRemovePhoto: _removePhoto,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              // An empty page asks for a photo on the page itself.
-              if (store.isStarted(homework.id, student.id))
-                UnderSheet(
-                  child: AppButton(
-                    work?.photo == null ? 'Add a photo' : 'Change the photo',
-                    small: true,
-                    kind: ButtonKind.soft,
-                    icon: Symbols.add_a_photo_rounded,
-                    onPressed: _addPhoto,
-                  ),
-                )
-              else
+                // An empty page asks for a photo on the page itself.
+                if (store.isStarted(homework.id, student.id))
+                  UnderSheet(
+                    child: AppButton(
+                      work?.photo == null ? 'Add a photo' : 'Change the photo',
+                      small: true,
+                      kind: ButtonKind.soft,
+                      icon: Symbols.add_a_photo_rounded,
+                      onPressed: _addPhoto,
+                    ),
+                  )
+                else
+                  const SizedBox.shrink(),
+              ],
+              HomeworkStatus.returned => [
+                MarkedSheet(
+                  key: ValueKey(work!.id),
+                  work: work,
+                  points: homework.points,
+                  name: student.name,
+                  date: context.fmt.shortDate(work.submittedAt!),
+                  signature:
+                      '$teacher, ${context.fmt.dayInline(work.returnedAt!)}',
+                ),
+                WordsLarge(work.text),
+                TheTask(homework),
+              ],
+              HomeworkStatus.submitted => [
+                HandedIn(
+                  homework: homework,
+                  work: work!,
+                  student: student,
+                  own: own,
+                  fresh: _sending,
+                ),
+                SentCopy(key: ValueKey(work.id), work: work, student: student),
+                TheTask(homework),
+              ],
+              _ => [
+                TaskAhead(homework),
+                _NotIn(
+                  student: student,
+                  started: store.isStarted(homework.id, student.id),
+                ),
                 const SizedBox.shrink(),
-            ],
-            HomeworkStatus.returned => [
-              MarkedSheet(
-                key: ValueKey(work!.id),
-                work: work,
-                points: homework.points,
-                name: student.name,
-                date: context.fmt.shortDate(work.submittedAt!),
-                signature:
-                    '$teacher, ${context.fmt.dayInline(work.returnedAt!)}',
-              ),
-              WordsLarge(work.text),
-              TheTask(homework),
-            ],
-            HomeworkStatus.submitted => [
-              HandedIn(
-                homework: homework,
-                work: work!,
-                student: student,
-                own: own,
-                fresh: _sending,
-              ),
-              SentCopy(work: work, student: student),
-              TheTask(homework),
-            ],
-            _ => [
-              TaskAhead(homework),
-              _NotIn(
-                student: student,
-                started: store.isStarted(homework.id, student.id),
-              ),
-              const SizedBox.shrink(),
-            ],
-          },
+              ],
+            },
+          ],
         ),
         if (_sent case final sent?)
           Positioned.fill(
@@ -319,7 +324,7 @@ class _StudentWorkState extends State<StudentWork>
     );
   }
 
-  Widget _handInBar(Homework homework) => Column(
+  Widget _handInBar() => Column(
     key: _button,
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -336,7 +341,7 @@ class _StudentWorkState extends State<StudentWork>
         'Hand in',
         wide: true,
         icon: Symbols.send_rounded,
-        onPressed: _sending ? null : () => _handIn(homework),
+        onPressed: _sending ? null : _handIn,
       ),
     ],
   );
