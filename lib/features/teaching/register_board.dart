@@ -24,7 +24,7 @@ class RegisterBoard extends StatelessWidget {
   /// What is written by hand, if anything.
   final String? chalk;
 
-  /// The time on the stamp, or null while the register is open.
+  /// What the stamp says of when it was taken. Null while the register is open.
   final String? takenAt;
 
   static const _frame = 6.0;

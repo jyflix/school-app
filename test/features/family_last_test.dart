@@ -352,6 +352,26 @@ void main() {
     });
   });
 
+  testWidgets('a register taken on a later day says which day that was', (
+    tester,
+  ) async {
+    final (s, forward) = tickingSchool();
+    forward(const Duration(hours: 23));
+    s.clock.wake();
+    for (final day in [_tuesday, _wednesday]) {
+      s.attendance.take(
+        classId: '8B',
+        date: day,
+        marks: s.attendance.suggested('8B', day),
+        by: Cast.okafor,
+      );
+    }
+    await openPage(tester, s, Feature.register, as: Cast.okafor, arg: '8B');
+    expect(find.text('9:24 am'), findsOne);
+    await press(tester, find.text('17'), 1000);
+    expect(find.text('Wed 9:24 am'), findsOne);
+  });
+
   group('half a mark typed over one that families can see', () {
     const paper = 'ex-mid-8B-science';
     late School s;

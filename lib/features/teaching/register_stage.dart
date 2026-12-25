@@ -61,7 +61,12 @@ class RegisterStage extends StatelessWidget {
           child: RegisterBoard(
             title: sheet.schoolClass.id,
             place: '$room\n${fmt.weekday(sheet.date)}',
-            takenAt: taken == null ? null : fmt.time(taken.takenAt),
+            takenAt: switch (taken?.takenAt) {
+              null => null,
+              final at when sameDay(at, sheet.date) => fmt.time(at),
+              // Only the registers of one week are shown here.
+              final at => '${fmt.dayName(at)} ${fmt.time(at)}',
+            },
             chalk: taken != null
                 ? 'Taken by $takenBy'
                 // Rows have a button for each mark and need no telling.
