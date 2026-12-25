@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_app/data/data.dart';
 
@@ -8,20 +6,6 @@ import '../support/school.dart';
 /// The app is closed and opened all the time. What was saved comes back as it
 /// was, and nobody hears old news twice, although the stores follow each other.
 void main() {
-  Map<String, String> saved(School s) => {
-    for (final store in s.stores) store.key: jsonEncode(store.toJson()),
-  };
-
-  /// The same school, after the app was closed and opened.
-  School reopen(School s) {
-    final kept = saved(s);
-    final again = demoSchool(s.clock.now);
-    for (final store in again.stores) {
-      store.restore((jsonDecode(kept[store.key]!) as Map).cast());
-    }
-    return again;
-  }
-
   /// Has every store look again at who is here and who teaches what.
   void stir(School s) {
     s.directory.updatePerson(s.directory.person(Cast.maya));
@@ -111,11 +95,11 @@ void main() {
     test('after a day when $day', () {
       final s = demoSchool();
       happens(s);
-      final before = saved(s);
-      final again = reopen(s);
-      expect(saved(again), before);
+      final before = savedForm(s);
+      final again = reopened(s);
+      expect(savedForm(again), before);
       stir(again);
-      expect(saved(again), before);
+      expect(savedForm(again), before);
     });
   }
 }
