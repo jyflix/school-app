@@ -150,11 +150,14 @@ class _DirectoryPageState extends State<DirectoryPage> {
           .add(DirectoryStore.subject(t.subjectId).name);
     }
     final lead = directory.homeroomTeacherOf(student.id);
+    final own = classTeacher(directory, directory.classById(student.classId));
     return [
       (
         lead,
         [
-          'Class teacher',
+          own == null
+              ? 'Looks after ${student.classId} for now'
+              : 'Class teacher',
           if (subjects[lead.id] case final s?) Fmt.list(s),
         ].join(', '),
       ),

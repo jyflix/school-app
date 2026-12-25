@@ -94,6 +94,58 @@ void main() {
     });
   });
 
+  group('leaving', () {
+    test(
+      'parents with no other child here go and come back with a student',
+      () {
+        bool here(String id) => s.directory.person(id).active;
+        final only = s.directory.students.firstWhere(
+          (x) => s.directory.childrenOf(x.guardianIds.single).length == 1,
+        );
+        s.directory
+          ..setActive(only.id, active: false)
+          ..setActive(Cast.maya, active: false);
+        expect(here(only.guardianIds.single), isFalse);
+        // Leo is still here.
+        expect(here(Cast.anita), isTrue);
+        s.directory.setActive(only.id, active: true);
+        expect(here(only.guardianIds.single), isTrue);
+      },
+    );
+
+    test('a parent who was gone before their child does not come back', () {
+      final (s, pass) = tickingSchool();
+      final maya = s.directory.student(Cast.maya);
+      const other = Guardian(
+        id: 'par-other',
+        name: 'Rohan Fernandes',
+        email: 'rohan@example.org',
+        phone: '+1 555 0102',
+        childIds: [Cast.maya],
+      );
+      s.directory
+        ..updatePerson(other)
+        ..updatePerson(
+          maya.copyWith(guardianIds: [...maya.guardianIds, other.id]),
+        )
+        ..setActive(other.id, active: false);
+      pass(const Duration(days: 1));
+      s.directory
+        ..setActive(Cast.maya, active: false)
+        ..setActive(Cast.maya, active: true);
+      expect(s.directory.guardiansOf(Cast.maya).map((g) => g.id), [Cast.anita]);
+    });
+
+    test('the day someone left stays when they are marked once more', () {
+      final (s, pass) = tickingSchool();
+      s.directory.setActive(Cast.okafor, active: false);
+      final day = s.clock.today;
+      pass(const Duration(days: 1));
+      s.directory.setActive(Cast.okafor, active: false);
+      expect(s.directory.person(Cast.okafor).leftOn, day);
+    });
+  });
+
   test('a new class teacher hears of it, and so do the families', () {
     List<String> news(String id) => [
       for (final a in s.inbox.forPerson(id)) a.title,

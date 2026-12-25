@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/child_switch.dart';
 import '../../app/nav.dart';
+import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'child_merits.dart';
@@ -18,7 +19,9 @@ class ChildPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = context.watch<SessionStore>().focusStudent;
-    final teacher = context.watch<DirectoryStore>().homeroomTeacherOf(child.id);
+    final directory = context.watch<DirectoryStore>();
+    final teacher = directory.homeroomTeacherOf(child.id);
+    final own = classTeacher(directory, directory.classById(child.classId));
     return PageFrame(
       title: child.name,
       children: [
@@ -34,7 +37,9 @@ class ChildPage extends StatelessWidget {
                 teacher,
                 leading: Avatar(teacher),
                 title: teacher.displayName,
-                subtitle: 'Class teacher of ${child.classId}',
+                subtitle: own == null
+                    ? 'Looks after ${child.classId} for now'
+                    : 'Class teacher of ${child.classId}',
               ),
             ],
           ),

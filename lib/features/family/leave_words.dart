@@ -43,8 +43,9 @@ class LeaveTag extends StatelessWidget implements Roomy {
 /// One thing a request would affect.
 typedef LeaveEffect = ({IconData icon, String text, Tone tone});
 
-/// What saying yes would mean: lessons to cover for a teacher; marks it would
-/// change, days already missed and exams in the way for a student.
+/// What saying yes would mean: lessons to cover and meetings to call off for a
+/// teacher; marks it would change, days already missed and exams in the way for
+/// a student.
 List<LeaveEffect> leaveEffects(
   BuildContext context, {
   required Person person,
@@ -114,6 +115,11 @@ List<LeaveEffect> leaveEffects(
       for (final l in timetable.teacherDay(person.id, d))
         (day: d, lesson: l.lesson),
   ];
+  final meetings = context
+      .watch<FamilyStore>()
+      .slots(teacherId: person.id)
+      .where((s) => s.isBooked && within(s.startsAt))
+      .length;
   final days = {for (final l in lessons) l.day};
   final classes = {for (final l in lessons) l.lesson.classId}.toList()..sort();
   return [
@@ -133,6 +139,16 @@ List<LeaveEffect> leaveEffects(
             '${Fmt.list(classes)}, first ${fmt.dayInline(lessons.first.day)} '
             'at ${fmt.minute(TimetableStore.periodForSlot(lessons.first.lesson.slot).start)}',
         tone: Tone.plain,
+      ),
+    if (meetings > 0)
+      (
+        icon: Symbols.event_busy_rounded,
+        text: meetings == 1
+            ? 'A family has booked a meeting then. Saying yes calls it off and '
+                  'tells them.'
+            : '$meetings families have booked a meeting then. Saying yes calls '
+                  'those off and tells them.',
+        tone: Tone.warn,
       ),
   ];
 }

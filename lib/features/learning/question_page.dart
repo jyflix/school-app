@@ -127,8 +127,13 @@ class _Conversation extends StatelessWidget {
                 : Bubble(
                     waiting: true,
                     child: Text(
-                      'No answer yet. You will get a notification when '
-                      '$name replies.',
+                      teacher?.active ?? false
+                          ? 'No answer yet. You will get a notification when '
+                                '$name replies.'
+                          : 'No answer yet. $name has left the school, so your '
+                                'question goes to whoever teaches '
+                                '${DirectoryStore.subject(doubt.subjectId).name} '
+                                'next.',
                       style: type.body.copyWith(color: p.inkSoft),
                     ),
                   ),

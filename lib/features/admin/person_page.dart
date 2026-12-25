@@ -374,7 +374,7 @@ class _Leave extends StatelessWidget {
           icon: Symbols.door_open_rounded,
           action: 'Bring them back',
           onAction: () {
-            bringBack(context, person);
+            directory.setActive(person.id, active: true);
             Haptic.success(context);
           },
         ),

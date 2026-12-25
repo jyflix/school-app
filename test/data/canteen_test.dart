@@ -78,6 +78,26 @@ void main() {
     expect(s.inbox.forPerson(Cast.mbeki).first.about, isNot(order.id));
   });
 
+  test('a student who left is not cooked for, but is again if they return', () {
+    final (s, pass) = tickingSchool();
+    final today = s.clock.today;
+    final tomorrow = nextSchoolDay(today);
+    final before = s.canteen.balance(Cast.maya);
+    orderFor(s, today);
+    final dish = orderFor(s, tomorrow);
+    s.directory.setActive(Cast.maya, active: false);
+    expect(s.canteen.orderFor(Cast.maya, today), isNull);
+    expect(s.canteen.orderFor(Cast.maya, tomorrow), isNull);
+    expect(s.canteen.balance(Cast.maya), before);
+
+    // The next morning it was all a mistake. One lunch has gone by.
+    pass(const Duration(hours: 22));
+    s.directory.setActive(Cast.maya, active: true);
+    expect(s.canteen.orderFor(Cast.maya, today), isNull);
+    expect(s.canteen.orderFor(Cast.maya, tomorrow)?.dishIds, [dish.id]);
+    expect(s.canteen.balance(Cast.maya), before - dish.price);
+  });
+
   test("today's lunch can be changed and cancelled until orders close", () {
     final (s, pass) = tickingSchool();
     final today = s.clock.today;

@@ -517,6 +517,10 @@ final class MeetingSlot {
   bool get isBooked => guardianId != null;
   DateTime get endsAt => startsAt.add(Duration(minutes: minutes));
 
+  /// Whether nobody could be at both.
+  bool overlaps(MeetingSlot other) =>
+      startsAt.isBefore(other.endsAt) && other.startsAt.isBefore(endsAt);
+
   MeetingSlot book(String guardianId, String studentId, String topic) =>
       MeetingSlot(
         id: id,

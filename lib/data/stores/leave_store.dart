@@ -9,7 +9,8 @@ import 'timetable_store.dart';
 /// approving a teacher's leave opens cover for their lessons.
 ///
 /// A request waits with whoever looks after the class now. When that changes,
-/// the request moves on to them.
+/// the request moves on to them. While the person it is for has left, it waits
+/// with nobody, and is on no list.
 class LeaveStore extends SchoolStore {
   LeaveStore(
     super.clock, {
@@ -35,12 +36,15 @@ class LeaveStore extends SchoolStore {
 
   List<LeaveRequest> _requests;
 
+  Iterable<LeaveRequest> get _listed =>
+      _requests.where((r) => r.approverId.isNotEmpty);
+
   LeaveRequest? request(String id) =>
-      _requests.where((r) => r.id == id).firstOrNull;
+      _listed.where((r) => r.id == id).firstOrNull;
 
   /// Requests someone made (for themselves or a child), newest first.
   List<LeaveRequest> madeBy(String personId) =>
-      _requests.where((r) => r.requestedBy == personId).toList()
+      _listed.where((r) => r.requestedBy == personId).toList()
         ..sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
 
   /// Requests waiting on, or decided by, an approver. Pending first.
@@ -94,7 +98,7 @@ class LeaveStore extends SchoolStore {
 
   void _tellApprover(LeaveRequest r) {
     // The principal's own time off comes back to them.
-    if (r.approverId == r.requestedBy) return;
+    if (r.approverId == r.requestedBy || r.approverId.isEmpty) return;
     inbox.notify(
       [r.approverId],
       kind: AlertKind.leave,
@@ -107,15 +111,18 @@ class LeaveStore extends SchoolStore {
     );
   }
 
+  String _waitsWith(LeaveRequest r) {
+    final person = directory.person(r.personId);
+    return person.active ? approverFor(person).id : '';
+  }
+
   /// Passes waiting requests on after a class teacher has left or changed, or a
-  /// student has moved class.
+  /// student has moved class or left.
   void _handOver() {
     final moved = [
       for (final r in _requests)
         if (r.status == LeaveStatus.pending)
-          if (approverFor(directory.person(r.personId)).id case final id
-              when id != r.approverId)
-            r.sendTo(id),
+          if (_waitsWith(r) case final id when id != r.approverId) r.sendTo(id),
     ];
     if (moved.isEmpty) return;
     commit(() {

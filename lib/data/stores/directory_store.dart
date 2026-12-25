@@ -164,14 +164,40 @@ class DirectoryStore extends SchoolStore {
   void updatePerson(Person person) =>
       commit(() => _people = {..._people, person.id: person});
 
-  /// Marks someone as left today, or as back.
+  /// The parents who go when a student does, having no other child here.
+  List<Guardian> parentsLeavingWith(Student student) => [
+    for (final g in guardiansOf(student.id))
+      if (childrenOf(g.id).every((c) => c.id == student.id)) g,
+  ];
+
+  /// Marks someone as left today, or as back. Parents with no other child here
+  /// go with a student, and come back with them.
   void setActive(String personId, {required bool active}) {
+    final who = person(personId);
+    if (who.active == active) return;
+    final parents = switch (who) {
+      Student s when active => [
+        for (final id in s.guardianIds)
+          // Not one who was gone before the student left.
+          if (_people[id] case final Guardian g
+              when !(g.leftOn?.isBefore(s.leftOn!) ?? true))
+            g,
+      ],
+      Student s => parentsLeavingWith(s),
+      _ => const <Guardian>[],
+    };
     DateTime? leftOn() => active ? null : clock.today;
-    updatePerson(switch (person(personId)) {
-      Student s => s.copyWith(leftOn: leftOn),
-      Guardian g => g.copyWith(leftOn: leftOn),
-      Staff s => s.copyWith(leftOn: leftOn),
-    });
+    commit(
+      () => _people = {
+        ..._people,
+        for (final p in [who, ...parents])
+          p.id: switch (p) {
+            Student s => s.copyWith(leftOn: leftOn),
+            Guardian g => g.copyWith(leftOn: leftOn),
+            Staff s => s.copyWith(leftOn: leftOn),
+          },
+      },
+    );
   }
 
   /// Moves a student to another class, where they get the next roll number, and

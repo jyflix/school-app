@@ -62,6 +62,19 @@ void main() {
     );
   });
 
+  test('nobody decides about someone who has left, unless they come back', () {
+    final r = ask(Cast.maya, Cast.anita, thursday);
+    bool waits() => s.leave.pendingFor(Cast.okafor).any((x) => x.id == r.id);
+    int news() => alerts(Cast.okafor).where((a) => a.about == r.id).length;
+    s.directory.setActive(Cast.maya, active: false);
+    expect(waits(), isFalse);
+    expect(news(), 0);
+    expect(s.leave.madeBy(Cast.anita).map((x) => x.id), isNot(contains(r.id)));
+    s.directory.setActive(Cast.maya, active: true);
+    expect(waits(), isTrue);
+    expect(news(), 1);
+  });
+
   test('a waiting request follows a child who changes class', () {
     final r = ask(Cast.maya, Cast.anita, thursday);
     s.directory.moveToClass(Cast.maya, '5A');

@@ -27,7 +27,9 @@ class _OfferTimesState extends State<OfferTimes> {
     final me = context.watch<SessionStore>().me.id;
     final clock = context.watch<SchoolClock>();
     final taken = context.watch<FamilyStore>().slots(teacherId: me);
-    final lessons = context.watch<TimetableStore>().teacherDay(me, _day);
+    final timetable = context.watch<TimetableStore>();
+    final lessons = timetable.teacherDay(me, _day);
+    final away = timetable.isAway(me, _day);
     final out = <({DateTime at, String? not})>[];
     for (var m = _from; m + _minutes <= _to; m += _minutes) {
       final at = atMinute(_day, m);
@@ -40,7 +42,9 @@ class _OfferTimesState extends State<OfferTimes> {
       );
       out.add((
         at: at,
-        not: !at.isAfter(clock.now)
+        not: away
+            ? 'on a day you have off'
+            : !at.isAfter(clock.now)
             ? 'already past'
             : already
             ? 'already on your sheet'

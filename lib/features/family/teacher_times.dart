@@ -153,7 +153,7 @@ class _Times extends StatefulWidget {
   final Student child;
   final List<MeetingSlot> free;
 
-  /// Whether this teacher has put up any times at all.
+  /// Whether this teacher has any times, free or taken.
   final bool offered;
   final void Function(MeetingSlot slot, Rect? from) onBooked;
 
@@ -211,7 +211,8 @@ class _TimesState extends State<_Times> {
             widget.offered
                 ? 'Every time $name offered is taken. Send a message to ask '
                       'for another.'
-                : '$name has not offered any times. Send a message to ask.',
+                : '$name has no times to book at the moment. Send a message '
+                      'to ask.',
             style: type.small,
           ),
           const SizedBox(height: 12),
@@ -229,9 +230,7 @@ class _TimesState extends State<_Times> {
     // The other meetings this parent has, which would overlap.
     final me = context.watch<SessionStore>().me;
     final booked = context.watch<FamilyStore>().slots(guardianId: me.id);
-    bool busy(MeetingSlot s) => booked.any(
-      (b) => b.startsAt.isBefore(s.endsAt) && s.startsAt.isBefore(b.endsAt),
-    );
+    bool busy(MeetingSlot s) => booked.any(s.overlaps);
 
     // Someone may take the chosen time while a topic is being typed.
     final picked = widget.free.where((s) => s.id == _picked?.id).firstOrNull;

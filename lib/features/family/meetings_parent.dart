@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/child_switch.dart';
 import '../../app/nav.dart';
+import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'booked_meeting.dart';
@@ -101,8 +102,9 @@ class _ParentMeetingsState extends State<ParentMeetings> {
       guardianId: session.me.id,
     );
     final child = session.focusStudent;
-    final classTeacher = directory.homeroomTeacherOf(child.id).id;
-    final teachers = <String, List<String>>{classTeacher: []};
+    // Nobody, while the principal stands in: she has no times to give.
+    final lead = classTeacher(directory, directory.classById(child.classId));
+    final teachers = <String, List<String>>{?lead?.id: []};
     for (final t in context.watch<TimetableStore>().teachersOf(child.classId)) {
       (teachers[t.teacherId] ??= []).add(
         DirectoryStore.subject(t.subjectId).name,
@@ -162,7 +164,7 @@ class _ParentMeetingsState extends State<ParentMeetings> {
                           teacher: teacher,
                           child: child,
                           role: [
-                            if (id == classTeacher) 'Class teacher',
+                            if (id == lead?.id) 'Class teacher',
                             ...subjects,
                           ].join(', '),
                           open: _open == id,

@@ -45,6 +45,33 @@ void main() {
     }
   });
 
+  test('someone who has left is not one of the teachers of a class', () {
+    final s = demoSchool();
+    Iterable<String> teachers() =>
+        s.timetable.teachersOf('8B').map((t) => t.teacherId);
+    expect(teachers(), contains(Cast.okafor));
+    s.directory.setActive(Cast.okafor, active: false);
+    expect(teachers(), isNot(contains(Cast.okafor)));
+    s.directory.setActive(Cast.okafor, active: true);
+    expect(teachers(), contains(Cast.okafor));
+  });
+
+  test('a stand-in gives the lesson back when its teacher returns', () {
+    final s = demoSchool();
+    s.directory.setActive(Cast.costa, active: false);
+    final open = s.timetable.covers.firstWhere(
+      (c) => c.absentTeacherId == Cast.costa,
+    );
+    final standIn = s.timetable.freeTeachers(open.date, open.slot).first;
+    s.timetable.assignCover(open.id, standIn.id);
+    s.directory.setActive(Cast.costa, active: true);
+    expect(s.timetable.coverFor(open.date, open.classId, open.slot), isNull);
+    expect(
+      s.inbox.forPerson(standIn.id).first.title,
+      'You are no longer covering ${open.classId}',
+    );
+  });
+
   test('the bell schedule has no gaps or overlaps', () {
     for (var i = 1; i < TimetableStore.bells.length; i++) {
       expect(TimetableStore.bells[i].start, TimetableStore.bells[i - 1].end);
