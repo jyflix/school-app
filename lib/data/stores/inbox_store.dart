@@ -13,9 +13,9 @@ class InboxStore extends SchoolStore {
 
   List<AppAlert> _alerts;
 
-  /// Whether what a piece of news says is still so. [HomeworkStore] knows when
-  /// homework stops being a student's, and says so here. Such news is out of
-  /// sight for as long as that lasts.
+  /// Whether a piece of news still holds. [HomeworkStore] answers for homework,
+  /// which stops being a student's when they change class. News that does not
+  /// hold is out of sight until it does again.
   bool Function(AppAlert news) holds = (_) => true;
 
   bool _shows(AppAlert news, String personId) =>

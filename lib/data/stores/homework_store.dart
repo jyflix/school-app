@@ -255,7 +255,7 @@ class HomeworkStore extends SchoolStore {
 
   /// Tells those who know a homework about its new day, unless it is the one
   /// they have in mind. That is the day it [was] or, for someone who has not
-  /// read about the last move yet, the day before that.
+  /// read about the last move yet, the day they knew until then.
   void _tellDay(Homework homework, {required DateTime was}) {
     final unaware = _news.withdrawDay(homework.id);
     final knowing = _knowing(homework, except: _yetToRead(homework));
