@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/close_page.dart';
 import '../../app/nav.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
@@ -259,14 +260,17 @@ class _NoticePageState extends State<NoticePage> {
     final yes = await confirm(
       context,
       title: 'Take this notice down?',
-      message: 'Nobody will be able to read it any more.',
+      message:
+          'Nobody will be able to read it any more. '
+          '${everyoneWith(context, notice.authorId)} who has read it will '
+          'hear that it is gone.',
       action: 'Take it down',
       danger: true,
     );
     if (!yes || !mounted) return;
-    Navigator.pop(context);
+    final me = context.read<SessionStore>().me.id;
     Toast.show(context, 'Notice taken down', icon: Symbols.delete_rounded);
-    community.removeNotice(notice.id, by: context.read<SessionStore>().me.id);
+    await closeThen(context, () => community.removeNotice(notice.id, by: me));
   }
 
   @override
@@ -279,14 +283,17 @@ class _NoticePageState extends State<NoticePage> {
         .where((n) => n.id == widget.noticeId)
         .firstOrNull;
     if (notice == null) {
-      return const PageFrame(
+      return PageFrame(
         title: 'Noticeboard',
         children: [
-          EmptyState(
-            title: 'This notice was taken down',
-            message: 'The person who wrote it may have posted a newer one.',
-            moment: 1.25,
-          ),
+          if (community.notice(widget.noticeId) case final other?)
+            notForYou('notice', other.audience)
+          else
+            const EmptyState(
+              title: 'This notice was taken down',
+              message: 'The person who wrote it may have posted a newer one.',
+              moment: 1.25,
+            ),
         ],
       );
     }

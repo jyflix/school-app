@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/close_page.dart';
 import '../../app/contact.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
@@ -50,9 +51,9 @@ class _ApplicantPageState extends State<ApplicantPage> {
       danger: true,
     );
     if (!sure || !context.mounted) return;
-    context.read<AdmissionsStore>().remove(a.id);
-    Navigator.pop(context);
+    final store = context.read<AdmissionsStore>();
     Toast.show(context, '${a.name} is off the list');
+    await closeThen(context, () => store.remove(a.id));
   }
 
   @override

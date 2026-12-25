@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/child_switch.dart';
+import '../../app/close_page.dart';
 import '../../app/nav.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
@@ -213,9 +214,9 @@ class ClubPage extends StatelessWidget {
       danger: true,
     );
     if (!yes || !context.mounted) return;
-    Navigator.pop(context);
+    final community = context.read<CommunityStore>();
     Toast.show(context, '${club.name} has closed');
-    context.read<CommunityStore>().closeClub(club.id, by: me);
+    await closeThen(context, () => community.closeClub(club.id, by: me));
   }
 }
 

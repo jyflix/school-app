@@ -26,6 +26,16 @@ String? reasonToStay(DirectoryStore directory, Person person, String meId) {
   }
 }
 
+/// What has to happen before someone who has left can come back, or null when
+/// they can come back right away.
+String? wayBack(DirectoryStore directory, Person person) {
+  if (directory.canComeBack(person)) return null;
+  final children = directory.childrenOnRecord(person.id);
+  return 'A parent is here for as long as a child is. Bring '
+      '${children.length == 1 ? children.single.firstName : 'one of the children'} '
+      'back first.';
+}
+
 /// Asks, then marks someone as left. Nothing is deleted. True when they were.
 Future<bool> markAsLeft(BuildContext context, Person person) async {
   final directory = context.read<DirectoryStore>();

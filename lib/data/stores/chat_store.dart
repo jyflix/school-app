@@ -47,11 +47,29 @@ class ChatStore extends SchoolStore {
       ? null
       : directory.find(thread.memberIds.where((id) => id != me).firstOrNull);
 
+  /// The members of a conversation who are still at the school.
+  List<Person> membersHere(ChatThread thread) => [
+    for (final id in thread.memberIds)
+      if (directory.find(id) case final p? when p.active) p,
+  ];
+
   /// Whether everyone else in a conversation has left the school, so that
   /// nobody would read what is written.
-  bool isOver(ChatThread thread, String me) => !thread.memberIds.any(
-    (id) => id != me && (directory.find(id)?.active ?? false),
-  );
+  bool isOver(ChatThread thread, String me) =>
+      membersHere(thread).every((p) => p.id == me);
+
+  /// Whether everyone a message went to has read it. Those who have left the
+  /// school only count when nobody else is there any more.
+  bool isSeen(ChatThread thread, ChatMessage message) {
+    final readers = isOver(thread, message.senderId)
+        ? thread.memberIds
+        : [for (final p in membersHere(thread)) p.id];
+    return readers.every(
+      (id) =>
+          id == message.senderId ||
+          !(thread.readAt[id] ?? DateTime(2000)).isBefore(message.sentAt),
+    );
+  }
 
   String titleOf(ChatThread thread, String me) =>
       thread.title ?? partner(thread, me)?.displayName ?? 'Conversation';

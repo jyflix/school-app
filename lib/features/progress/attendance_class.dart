@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/nav.dart';
+import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'attendance_facts.dart';
@@ -52,14 +53,17 @@ class _ClassAttendanceState extends State<ClassAttendance> {
     final today = context.select((SchoolClock c) => c.today);
     final register = attendance.register(classId, today);
     final teaches = me.role == Role.teacher && isSchoolDay(today);
+    final schoolClass = directory.classById(classId);
     return PageFrame(
       title: widget.classId == null
           ? Feature.attendance.title
-          : directory.classById(classId).label,
+          : schoolClass.label,
       subtitle: widget.classId == null
           ? null
-          : 'Class teacher: '
-                '${directory.leadOf(classId).displayName}',
+          : switch (classTeacher(directory, schoolClass)) {
+              final t? => 'Class teacher: ${t.displayName}',
+              null => 'No class teacher',
+            },
       bottom: teaches
           ? AppButton(
               register == null
@@ -116,8 +120,7 @@ class _ClassToday extends StatelessWidget {
     final register = this.register;
     final size = directory.studentsIn(classId).length;
     if (register == null) {
-      final teacher = directory.leadOf(classId);
-      final own = teacher.id == me.id;
+      final teacher = classTeacher(directory, directory.classById(classId));
       return Row(
         children: [
           IconMark(
@@ -142,7 +145,9 @@ class _ClassToday extends StatelessWidget {
                 Text(
                   !isSchoolDay(today)
                       ? 'Registers are taken on school days.'
-                      : own
+                      : teacher == null
+                      ? 'Whoever teaches $classId can take it.'
+                      : teacher.id == me.id
                       ? 'Your ${Fmt.count(size, 'student')} are waiting for '
                             'their register.'
                       : '${teacher.displayName} takes this register.',

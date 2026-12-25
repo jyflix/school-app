@@ -11,7 +11,7 @@ String describe(BuildContext context, Person person) {
   return switch (person) {
     Student s => directory.classById(s.classId).label,
     Guardian g =>
-      "${Fmt.list([for (final c in directory.childrenOf(g.id)) c.firstName])}'s "
+      "${Fmt.list([for (final c in directory.childrenOnRecord(g.id)) c.firstName])}'s "
           '${g.relation.toLowerCase()}',
     Staff s => s.title,
   };
@@ -121,6 +121,18 @@ Staff? classTeacher(DirectoryStore directory, SchoolClass c) =>
 /// Their name, or that there is nobody.
 String classTeacherName(DirectoryStore directory, SchoolClass c) =>
     classTeacher(directory, c)?.displayName ?? 'no class teacher';
+
+/// Who to go to about a class: `Mr Okafor`, or `Dr Cho, for now` while the
+/// principal stands in.
+String classLeadName(DirectoryStore directory, SchoolClass c) =>
+    classTeacher(directory, c)?.displayName ??
+    '${directory.leadOf(c.id).displayName}, for now';
+
+/// What that person is to the class.
+String classLeadRole(DirectoryStore directory, SchoolClass c) =>
+    classTeacher(directory, c) == null
+    ? 'Looks after ${c.id} for now'
+    : 'Class teacher';
 
 /// Picks a class from the ones given, or from every class.
 Future<SchoolClass?> pickClass(

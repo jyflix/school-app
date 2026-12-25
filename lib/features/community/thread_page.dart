@@ -208,8 +208,8 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    final partner = context.read<ChatStore>().partner(thread, me);
-    final here = _here(context);
+    final chat = context.read<ChatStore>();
+    final partner = chat.partner(thread, me);
     return Container(
       padding: EdgeInsets.fromLTRB(
         8,
@@ -255,7 +255,11 @@ class _Header extends StatelessWidget {
                         ),
                         Text(
                           partner == null
-                              ? Fmt.count(here.length, 'person', 'people')
+                              ? Fmt.count(
+                                  chat.membersHere(thread).length,
+                                  'person',
+                                  'people',
+                                )
                               : partner.active
                               ? describe(context, partner)
                               : 'Has left the school',
@@ -275,13 +279,6 @@ class _Header extends StatelessWidget {
     );
   }
 
-  /// The members who are still at the school.
-  List<Person> _here(BuildContext context) => [
-    for (final id in thread.memberIds)
-      if (context.read<DirectoryStore>().find(id) case final p? when p.active)
-        p,
-  ];
-
   void _showMembers(BuildContext context) {
     final viewer = context.read<SessionStore>().me;
     showSheet<void>(
@@ -290,7 +287,7 @@ class _Header extends StatelessWidget {
       builder: (sheet) => Rows(
         indent: 58,
         children: [
-          for (final person in _here(context))
+          for (final person in context.read<ChatStore>().membersHere(thread))
             PersonTile(
               person,
               subtitle: person.id == me ? 'You' : null,
@@ -417,15 +414,7 @@ class _Message extends StatelessWidget {
     final joinsBelow = _together(newer, message);
     final sender = directory.find(message.senderId);
     final seen =
-        mine &&
-        isLast &&
-        thread.memberIds
-            .where((id) => id != me)
-            .every(
-              (id) => !(thread.readAt[id] ?? DateTime(2000)).isBefore(
-                message.sentAt,
-              ),
-            );
+        mine && isLast && context.read<ChatStore>().isSeen(thread, message);
     const round = Radius.circular(20), tight = Radius.circular(6);
 
     final bubble = Pressable(

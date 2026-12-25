@@ -102,7 +102,10 @@ class _Lateness extends StatelessWidget {
           children: [
             _Reach(
               directory.homeroomTeacherOf(student.id),
-              as: 'Class teacher',
+              as: classLeadRole(
+                directory,
+                directory.classById(student.classId),
+              ),
             ),
             for (final g in directory.guardiansOf(student.id))
               _Reach(g, as: g.relation),

@@ -207,13 +207,20 @@ class LearningStore extends SchoolStore {
 
   // Questions to teachers ----------------------------------------------------
 
-  /// Newest first; unanswered before answered.
+  /// Whether there is someone to read an answer. The open questions of a student
+  /// who has left wait until they are back.
+  bool _askerHere(Doubt d) => directory.student(d.studentId).active;
+
+  /// Newest first; unanswered before answered. A teacher's are without the open
+  /// ones of students who have left.
   List<Doubt> doubts({String? studentId, String? teacherId}) =>
       _doubts
           .where(
             (d) =>
                 (studentId == null || d.studentId == studentId) &&
-                (teacherId == null || d.teacherId == teacherId),
+                (teacherId == null ||
+                    d.teacherId == teacherId &&
+                        (d.isAnswered || _askerHere(d))),
           )
           .toList()
         ..sort((a, b) {
@@ -269,7 +276,7 @@ class LearningStore extends SchoolStore {
   void _handOver() {
     final moved = [
       for (final d in _doubts)
-        if (!d.isAnswered)
+        if (!d.isAnswered && _askerHere(d))
           if (_answersNow(d) case final id when id != d.teacherId)
             d.copyWith(teacherId: id),
     ];

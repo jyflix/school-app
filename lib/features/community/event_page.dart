@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/close_page.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
@@ -23,14 +24,17 @@ class EventPage extends StatelessWidget {
         .where((e) => e.id == eventId)
         .firstOrNull;
     if (event == null) {
-      return const PageFrame(
+      return PageFrame(
         title: 'Calendar',
         children: [
-          EmptyState(
-            title: 'This event was removed',
-            message: 'Look in the calendar for what is coming up.',
-            moment: 1.25,
-          ),
+          if (community.event(eventId) case final other?)
+            notForYou('event', other.audience)
+          else
+            const EmptyState(
+              title: 'This event was removed',
+              message: 'Look in the calendar for what is coming up.',
+              moment: 1.25,
+            ),
         ],
       );
     }
@@ -159,9 +163,9 @@ class EventPage extends StatelessWidget {
       danger: true,
     );
     if (!yes || !context.mounted) return;
-    Navigator.pop(context);
+    final me = context.read<SessionStore>().me.id;
     Toast.show(context, 'Event removed', icon: Symbols.delete_rounded);
-    community.removeEvent(event.id, by: context.read<SessionStore>().me.id);
+    await closeThen(context, () => community.removeEvent(event.id, by: me));
   }
 }
 
@@ -298,14 +302,15 @@ class _Guests extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final directory = context.watch<DirectoryStore>();
-    // Whoever has left is not coming. What was said before an event that is
-    // over stays as it was.
+    // Whoever has left the school, or the class it is for, is not coming. What
+    // was said before an event that is over stays as it was.
+    final asked = {for (final p in directory.reach(this.event.audience)) p.id};
     final event = over
         ? this.event
         : this.event.copyWith(
             rsvps: {
               for (final MapEntry(:key, :value) in this.event.rsvps.entries)
-                if (directory.find(key)?.active ?? false) key: value,
+                if (asked.contains(key)) key: value,
             },
           );
     final going = event.count(Rsvp.going);

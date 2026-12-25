@@ -282,18 +282,14 @@ class PersonRow extends StatelessWidget {
   final bool showClass;
 
   @override
-  Widget build(BuildContext context) {
-    final directory = context.read<DirectoryStore>();
-    return PersonTile(
-      person,
-      subtitle: switch (person) {
-        Student s when !showClass => 'Roll number ${s.roll}',
-        Guardian g when directory.childrenOf(g.id).isEmpty => g.relation,
-        _ => null,
-      },
-      onTap: () => context.open(Feature.people, arg: person.id),
-    );
-  }
+  Widget build(BuildContext context) => PersonTile(
+    person,
+    subtitle: switch (person) {
+      Student s when !showClass => 'Roll number ${s.roll}',
+      _ => null,
+    },
+    onTap: () => context.open(Feature.people, arg: person.id),
+  );
 }
 
 /// The person who was just added, before the rest of the list.

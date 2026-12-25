@@ -158,10 +158,6 @@ class PollView extends StatelessWidget {
   Future<void> _takeBack(BuildContext context) async {
     final community = context.read<CommunityStore>();
     final me = context.read<SessionStore>().me.id;
-    final author = context.read<DirectoryStore>().find(poll.authorId);
-    final others = author != null && author.active && author.id != me
-        ? '${author.displayName} and everyone'
-        : 'Everyone';
     final votes = poll.votes.length;
     final yes = await confirm(
       context,
@@ -169,7 +165,8 @@ class PollView extends StatelessWidget {
       message:
           '${votes == 0 ? 'The question goes' : 'The question and its '
                     '${Fmt.count(votes, 'vote')} go'}. '
-          '$others who voted or read about it will hear.',
+          '${everyoneWith(context, poll.authorId)} who voted or read about '
+          'it will hear.',
       action: 'Take the poll back',
       danger: true,
     );

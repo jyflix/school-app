@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'exam_facts.dart';
@@ -42,7 +43,7 @@ class ReportCardData {
         for (final p in store.unmarked(student.id, exam.id))
           DirectoryStore.subject(p.subjectId).name,
       ],
-      teacher: directory.leadOf(schoolClass.id).displayName,
+      teacher: classTeacher(directory, schoolClass)?.displayName,
       principal: directory.staffMembers
           .where((s) => s.role == Role.admin)
           .map((s) => s.displayName)
@@ -59,7 +60,9 @@ class ReportCardData {
 
   /// Names of the subjects that have no mark yet.
   final List<String> unmarked;
-  final String teacher;
+
+  /// The class teacher, or null while the class has none.
+  final String? teacher;
   final String? principal;
 
   /// Only known for the class they are in now.

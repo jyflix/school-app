@@ -104,6 +104,24 @@ String audienceInline(Audience a) {
   return label[0].toLowerCase() + label.substring(1);
 }
 
+/// In place of something that was for someone when they heard of it and is not
+/// any more, such as the news of a class they are no longer in.
+EmptyState notForYou(String what, Audience audience) => EmptyState(
+  title: 'This $what is not for you any more',
+  message: 'It is for ${audienceInline(audience)}.',
+  moment: 1.25,
+);
+
+/// Who hears when something is taken back: "Everyone" or, when it is not the
+/// reader's own, "Mr Okafor and everyone".
+String everyoneWith(BuildContext context, String authorId) {
+  final author = context.read<DirectoryStore>().find(authorId);
+  final me = context.read<SessionStore>().me.id;
+  return author != null && author.active && author.id != me
+      ? '${author.displayName} and everyone'
+      : 'Everyone';
+}
+
 /// Staff the way their names are read: "Mr Okafor" under O.
 List<Staff> byLastName(List<Staff> staff) => [...staff]
   ..sort((a, b) {

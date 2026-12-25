@@ -47,7 +47,7 @@ class ProfilePage extends StatelessWidget {
                 ('House', s.house.label),
                 (
                   'Class teacher',
-                  directory.homeroomTeacherOf(s.id).displayName,
+                  classLeadName(directory, directory.classById(s.classId)),
                 ),
               ]),
             ),

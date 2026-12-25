@@ -110,7 +110,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           child: Facts([
             (
               'Class teacher',
-              directory.homeroomTeacherOf(person.id).displayName,
+              classLeadName(directory, directory.classById(person.classId)),
             ),
             ('Roll number', '${person.roll}'),
             ('Born', context.fmt.longDate(person.born)),
