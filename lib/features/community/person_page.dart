@@ -169,7 +169,7 @@ class PersonPage extends StatelessWidget {
     final directory = context.read<DirectoryStore>();
     String until(DayLesson l) => 'until ${fmt.bell(l.period.end)}';
     switch (person) {
-      case Staff s when s.role == Role.teacher:
+      case Staff s:
         if (context
             .watch<LeaveStore>()
             .staffAway(fmt.now)
@@ -183,6 +183,8 @@ class PersonPage extends StatelessWidget {
             true,
           );
         }
+        // Between lessons, the others are at a desk of their own.
+        if (s.role != Role.teacher) return (null, false);
         if (timetable.nextForTeacher(s.id) case final next?) {
           return ('Free until ${fmt.bell(next.period.start)}', false);
         }

@@ -161,7 +161,10 @@ class LeaveChange extends StatelessWidget {
       message: [
         if (person is Student)
           '${person.firstName} is marked as excused.'
-        else if (person.role == Role.teacher &&
+        else if (context
+                .read<TimetableStore>()
+                .teachingLoad(person.id)
+                .isNotEmpty &&
             !request.to.isBefore(dayOf(context.fmt.now)))
           'The lessons they miss are listed for cover.',
         '${directory.nameOf(request.requestedBy)} is told.',

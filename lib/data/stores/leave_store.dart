@@ -197,7 +197,8 @@ class LeaveStore extends SchoolStore {
     inbox.notify(
       [r.requestedBy],
       kind: AlertKind.leave,
-      title: '${approve ? 'Leave approved' : 'Leave not approved'}$again',
+      title:
+          '${_for(r, approve ? 'Leave approved' : 'Leave not approved')}$again',
       body: [
         if (reply.isNotEmpty)
           reply
@@ -215,6 +216,11 @@ class LeaveStore extends SchoolStore {
 
   static String _answer(LeaveRequest r) => '${r.id}/answer';
 
+  /// Says whom a request is for, to someone who asked for another person.
+  String _for(LeaveRequest r, String what) => r.requestedBy == r.personId
+      ? what
+      : '$what for ${directory.person(r.personId).firstName}';
+
   /// Whether an answer can be taken back as if it had never been given.
   bool canReopen(LeaveRequest r) =>
       r.status != LeaveStatus.pending && r.backOn == null;
@@ -228,7 +234,7 @@ class LeaveStore extends SchoolStore {
     inbox.notify(
       inbox.withdraw(_answer(r)),
       kind: AlertKind.leave,
-      title: 'Your request is waiting again',
+      title: '${_for(r, 'Your request')} is waiting again',
       body: [
         '${directory.nameOf(r.approverId)} answered it by mistake and will get '
             'back to you.',
@@ -345,7 +351,8 @@ class LeaveStore extends SchoolStore {
           }
         }
         return _orderLunches(r);
-      case Staff(role: Role.teacher):
+      case Staff():
+        // Not only teachers have lessons.
         timetable.realignCovers();
       case _:
         break;

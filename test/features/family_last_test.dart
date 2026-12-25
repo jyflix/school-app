@@ -304,7 +304,7 @@ void main() {
 
       await press(tester, button('Save register'));
       expect(s.attendance.markFor(Cast.maya, _tuesday), AttendanceMark.excused);
-      expect(news(), contains('Leave approved'));
+      expect(news(), contains('Leave approved for Maya'));
       expect(news(), isNot(contains('Maya was marked absent today')));
     });
 

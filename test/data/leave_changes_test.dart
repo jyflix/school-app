@@ -205,7 +205,7 @@ void main() {
         news(Cast.okafor, id).first,
         '${s.directory.nameOf(Cast.maya)} is back early',
       );
-      expect(news(Cast.anita, id), ['Leave approved']);
+      expect(news(Cast.anita, id), ['Leave approved for Maya']);
     });
 
     test('is expected back when the class teacher says so', () {
@@ -213,6 +213,33 @@ void main() {
       expect(s.attendance.isExcused(Cast.maya, wednesday), isFalse);
       expect(news(Cast.anita, id).first, 'Maya is back on Wednesday 18 March');
     });
+  });
+
+  test('a librarian who teaches needs cover as well', () {
+    final hers = s.timetable.weekly(teacherId: Cast.duarte, weekday: 3).length;
+    expect(hers, greaterThan(0));
+    List<Cover> open() => [
+      for (final c in s.timetable.covers)
+        if (c.absentTeacherId == Cast.duarte) c,
+    ];
+    final id = ask(
+      Cast.duarte,
+      Cast.duarte,
+      wednesday,
+      wednesday,
+      approve: true,
+    );
+    expect(open(), hasLength(hers));
+    s.leave.reopen(id);
+    expect(open(), isEmpty);
+  });
+
+  test('answers name the child, for a parent who asks for two', () {
+    for (final child in [Cast.maya, Cast.leo]) {
+      final id = ask(child, Cast.anita, friday, friday, approve: false);
+      final name = s.directory.person(child).firstName;
+      expect(news(Cast.anita, id), ['Leave not approved for $name']);
+    }
   });
 
   group('an answer given by mistake', () {
@@ -252,9 +279,9 @@ void main() {
       final id = ask(Cast.maya, Cast.anita, friday, friday, approve: false);
       s.inbox.markAllRead(Cast.anita);
       s.leave.reopen(id);
-      expect(news(Cast.anita, id), ['Your request is waiting again']);
+      expect(news(Cast.anita, id), ['Your request for Maya is waiting again']);
       s.leave.decide(id, approve: true);
-      expect(news(Cast.anita, id), ['Leave approved']);
+      expect(news(Cast.anita, id), ['Leave approved for Maya']);
     });
 
     test('can be undone twice without harm', () {
@@ -272,7 +299,7 @@ void main() {
       final id = ask(Cast.maya, Cast.anita, friday, friday, approve: false);
       s.inbox.markAllRead(Cast.anita);
       s.leave.decide(id, approve: true);
-      expect(news(Cast.anita, id), ['Leave approved after all']);
+      expect(news(Cast.anita, id), ['Leave approved for Maya after all']);
       expect(s.attendance.isExcused(Cast.maya, friday), isTrue);
     });
 

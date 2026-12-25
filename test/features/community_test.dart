@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
+import 'package:school_app/app/pages.dart';
 import 'package:school_app/app/people.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
@@ -410,6 +411,37 @@ void main() {
     await settle(tester, 900);
     expect(find.byType(Composer), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a librarian is teaching, at the desk or away', (tester) async {
+    useScreen(tester, Screens.phone);
+    // Every Wednesday Ms Duarte has Reading in the first lesson.
+    Future<void> open(DateTime at, {bool away = false}) async {
+      final s = demoSchool(at);
+      if (away) {
+        s.leave.apply(
+          personId: Cast.duarte,
+          requestedBy: Cast.duarte,
+          kind: LeaveKind.personal,
+          from: dayOf(at),
+          to: dayOf(at),
+          reason: 'Moving house',
+        );
+        final id = s.leave.madeBy(Cast.duarte).first.id;
+        s.leave.decide(id, approve: true);
+      }
+      await pumpPage(tester, s, appPages.build(Feature.directory, Cast.duarte));
+      await settle(tester, 700);
+    }
+
+    final lesson = DateTime(2026, 3, 18, 8, 30);
+    await open(lesson);
+    expect(find.textContaining('Teaching Grade'), findsOneWidget);
+    await open(DateTime(2026, 3, 18, 9, 30));
+    expect(find.textContaining('Teaching Grade'), findsNothing);
+    expect(find.textContaining('Free until'), findsNothing);
+    await open(lesson, away: true);
+    expect(find.text('Away today'), findsOneWidget);
   });
 
   testWidgets('tablet and dark pictures', (tester) async {

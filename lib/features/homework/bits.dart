@@ -45,11 +45,6 @@ void openCopy(BuildContext context, Homework homework, Student student) =>
           : homework.id,
     );
 
-/// For pages that say "today" or "was due". Builds them again every minute, so
-/// that none of them goes on saying it when it is no longer true.
-void watchMinute(BuildContext context) =>
-    context.select((SchoolClock c) => (c.today, c.minuteOfDay));
-
 /// First names, with as much of the last name as it takes to tell two people
 /// in one class apart.
 Map<String, String> shortNames(List<Student> students) {
