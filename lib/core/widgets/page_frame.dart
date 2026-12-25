@@ -71,18 +71,19 @@ class PageFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    final media = MediaQuery.of(context);
+    final inset = MediaQuery.paddingOf(context);
+    final scaler = MediaQuery.textScalerOf(context);
     final side = margin(context);
     final canPop = ModalRoute.canPopOf(context) ?? false;
 
     // The title may wrap, so measure it to know how tall the header is. It
     // shrinks when large text would break a word in two or need a fourth line.
-    final width = math.max(80.0, media.size.width - side * 2);
+    final width = math.max(80.0, MediaQuery.widthOf(context) - side * 2);
     var titleStyle = type.display;
     final painter = TextPainter(
       text: TextSpan(text: title, style: titleStyle),
       textDirection: Directionality.of(context),
-      textScaler: media.textScaler,
+      textScaler: scaler,
       maxLines: _titleLines,
     )..layout();
     final longestWord = painter.minIntrinsicWidth;
@@ -102,7 +103,7 @@ class PageFrame extends StatelessWidget {
     final small = TextPainter(
       text: TextSpan(text: subtitle ?? '', style: type.small),
       textDirection: Directionality.of(context),
-      textScaler: media.textScaler,
+      textScaler: scaler,
       maxLines: _subtitleLines,
     )..layout(maxWidth: width);
     final titleHeight =
@@ -134,7 +135,7 @@ class PageFrame extends StatelessWidget {
                               titleStyle: titleStyle,
                               subtitle: subtitle,
                               actions: actions,
-                              inset: media.padding.top,
+                              inset: inset.top,
                               titleHeight: titleHeight,
                               side: side,
                               canPop: canPop,
@@ -160,9 +161,7 @@ class PageFrame extends StatelessWidget {
                           SliverToBoxAdapter(
                             child: SizedBox(
                               height:
-                                  (bottom != null
-                                      ? 24
-                                      : media.padding.bottom + 32) +
+                                  (bottom != null ? 24 : inset.bottom + 32) +
                                   (floating != null ? 76 : 0),
                             ),
                           ),
@@ -174,7 +173,7 @@ class PageFrame extends StatelessWidget {
                     PositionedDirectional(
                       start: side,
                       end: side - FloatingAction.ring,
-                      bottom: 16 - FloatingAction.ring + media.padding.bottom,
+                      bottom: 16 - FloatingAction.ring + inset.bottom,
                       child: ToastFloor(
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
@@ -202,10 +201,7 @@ class PageFrame extends StatelessWidget {
                       side,
                       12,
                       side,
-                      12 +
-                          (media.viewInsets.bottom > 0
-                              ? 0
-                              : media.padding.bottom),
+                      12 + inset.bottom,
                     ),
                     child: bottom,
                   ),

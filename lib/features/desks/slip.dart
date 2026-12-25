@@ -101,7 +101,7 @@ class DueSlip extends StatelessWidget {
                 right: 0,
                 top: height * (_SlipPainter.head + _rows * _SlipPainter.row),
                 bottom: 0,
-                child: Center(child: top),
+                child: FittedBox(fit: BoxFit.scaleDown, child: top),
               ),
           ],
         ),

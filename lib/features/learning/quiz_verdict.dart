@@ -22,7 +22,6 @@ class QuizVerdict extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    final media = MediaQuery.of(context);
     final (text, icon, ink, fill) = choice == question.answer
         ? ('Right', Symbols.check_circle_rounded, p.goodText, p.tint(p.good))
         : choice < 0
@@ -37,13 +36,20 @@ class QuizVerdict extends StatelessWidget {
     return ColoredBox(
       color: fill,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(side, 16, side, 14 + media.padding.bottom),
+        padding: EdgeInsets.fromLTRB(
+          side,
+          16,
+          side,
+          14 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: media.size.height * .3),
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.heightOf(context) * .3,
+              ),
               child: SingleChildScrollView(
                 child: Semantics(
                   liveRegion: true,

@@ -150,7 +150,7 @@ class _TripPageState extends State<TripPage> {
     if (trip == null) return _NoRunToday(route);
 
     final p = context.colors;
-    final media = MediaQuery.of(context);
+    final inset = MediaQuery.paddingOf(context);
     final side = PageFrame.margin(context);
     final action = _action(context, trip);
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -182,7 +182,7 @@ class _TripPageState extends State<TripPage> {
                                   trip: trip,
                                   motion: buses.first,
                                   map: _map,
-                                  inset: media.padding.top,
+                                  inset: inset.top,
                                   height: box.maxHeight * share,
                                   room: box.maxHeight * _mapShare,
                                 ),
@@ -229,7 +229,7 @@ class _TripPageState extends State<TripPage> {
                           side,
                           12,
                           side,
-                          12 + media.padding.bottom,
+                          12 + inset.bottom,
                         ),
                         child: SizedBox(width: double.infinity, child: action),
                       ),

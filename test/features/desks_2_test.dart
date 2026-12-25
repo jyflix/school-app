@@ -9,6 +9,7 @@ import 'package:school_app/features/desks/add_book.dart';
 import 'package:school_app/features/desks/book_page.dart';
 import 'package:school_app/features/desks/desk_words.dart';
 import 'package:school_app/features/desks/lending_desk.dart';
+import 'package:school_app/features/desks/slip.dart';
 
 import '../support/harness.dart';
 
@@ -59,6 +60,24 @@ void main() {
   setUpAll(loadAppFonts);
 
   group('lending', () {
+    testWidgets('the stamp fits the slip on the smallest phone', (
+      tester,
+    ) async {
+      await _as(
+        tester,
+        demoSchool(),
+        Role.librarian,
+        appPages.build(Feature.reservations),
+        size: Screens.small,
+      );
+      await _tap(tester, find.text('Hand over').first);
+      await _tap(tester, find.text('Lend until 31 Mar'), 2200);
+      expect(tester.takeException(), isNull);
+      final slip = tester.getRect(find.byType(DueSlip));
+      final stamp = tester.getRect(find.byType(Stamp));
+      expect(slip.top <= stamp.top && stamp.bottom <= slip.bottom, isTrue);
+    });
+
     testWidgets('stamps the due date onto the slip', (tester) async {
       final s = demoSchool();
       await _as(tester, s, Role.librarian, appPages.build(Feature.desk));

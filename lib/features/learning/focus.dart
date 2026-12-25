@@ -239,7 +239,8 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    final media = MediaQuery.of(context);
+    final inset = MediaQuery.paddingOf(context);
+    final text = MediaQuery.textScalerOf(context).scale(16) / 16;
     final studying =
         _stage == FocusStage.running || _stage == FocusStage.paused;
     return PopScope(
@@ -257,14 +258,13 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
         body: LayoutBuilder(
           builder: (context, box) {
             final size = box.biggest;
-            final top = media.padding.top;
+            final top = inset.top;
             // Large text needs more of the hill and leaves less sky.
-            final need = 372 * math.min(media.textScaler.scale(16) / 16, 1.5);
-            final double horizon = (size.height - need - media.padding.bottom)
-                .clamp(
-                  math.min<double>(size.height * .3, 250),
-                  size.height * .56,
-                );
+            final need = 372 * math.min(text, 1.5);
+            final double horizon = (size.height - need - inset.bottom).clamp(
+              math.min<double>(size.height * .3, 250),
+              size.height * .56,
+            );
             final arc = SunArc(
               width: size.width,
               top: math.min(top + 92, horizon - 80),

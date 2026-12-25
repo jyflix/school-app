@@ -184,13 +184,13 @@ class _TimetableChartState extends State<TimetableChart>
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
     // The chart is a picture of the week, so its small print stops growing.
     // The list and what screen readers say carry the same words in full.
-    final text = media.textScaler.clamp(maxScaleFactor: 1.3);
+    final text = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
     final gutter = text.scale(34) + 4;
     // Tall enough to fill the screen without having to scroll.
-    final row = ((media.size.height - widget.above - 44) / 7).clamp(48.0, 70.0);
+    final screen = MediaQuery.heightOf(context);
+    final row = ((screen - widget.above - 44) / 7).clamp(48.0, 70.0);
     final week = widget.view == ChartView.week;
     return LayoutBuilder(
       builder: (context, box) {

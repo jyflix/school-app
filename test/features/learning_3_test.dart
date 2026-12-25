@@ -71,6 +71,28 @@ void main() {
       expect(stack.cards.last.card.front, deck.cards[1].front);
     });
 
+    testWidgets('one stack flies back, even right after a new round', (
+      tester,
+    ) async {
+      useScreen(tester, Screens.phone);
+      final s = demoSchool();
+      await pumpPage(tester, s, learningPages[Feature.flashcards]!(null));
+      await tapText(tester, 'Parts of a cell');
+      await tester.drag(find.byType(CardStack), const Offset(180, 0));
+      await settle(tester, 900);
+      await tester.tap(roundButton('Start over'));
+      await settle(tester, 700);
+      await tester.tap(find.text('Start over').last);
+      await tester.pump();
+      // The last round is still on its way out when the page is left.
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.byType(CardStack), findsNWidgets(2));
+      await tester.tap(roundButton('Back'));
+      await settle(tester, 900);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CardStack), findsNothing);
+    });
+
     testWidgets('a short drag springs back', (tester) async {
       final s = demoSchool();
       await openDeck(tester, s);
