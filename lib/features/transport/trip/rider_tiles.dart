@@ -38,7 +38,7 @@ class RidersHere extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
+    watchBuses(context);
     final riders = work.riders;
     if (riders.length <= _tooManyForRows) {
       return Column(

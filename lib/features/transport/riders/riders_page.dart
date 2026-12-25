@@ -45,8 +45,7 @@ class _RidersPageState extends State<RidersPage> {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final directory = context.watch<DirectoryStore>();
     final me = context.watch<SessionStore>().me;
     final route = transport.routeOfDriver(me.id);

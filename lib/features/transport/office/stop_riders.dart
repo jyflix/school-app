@@ -30,8 +30,7 @@ class _StopRiders extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final trip = transport.trip(shown.routeId, shown.run, date: shown.date);
     return Rows(
       indent: 58,

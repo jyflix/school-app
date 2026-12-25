@@ -171,6 +171,8 @@ class _PassCheckState extends State<PassCheck>
   @override
   Widget build(BuildContext context) {
     final desk = context.watch<FrontDeskStore>();
+    // A pass is for one day.
+    context.select((SchoolClock c) => c.today);
     final checked = _passId == null ? null : desk.pass(_passId!);
     final expecting = widget.expecting == null
         ? null
@@ -200,24 +202,37 @@ class _PassCheckState extends State<PassCheck>
 
   Widget? _foot(GatePass? checked) {
     final gone = checked?.state == PassState.used;
-    if (gone && !_released) return null;
+    if (gone && !_released && widget.expecting != null) return null;
+    // It can be cancelled while someone still looks for their card.
+    final opens =
+        checked != null &&
+        context.read<FrontDeskStore>().verify(checked.code) != null;
     return Resize(
       alignment: Alignment.bottomCenter,
       child: Swap(
-        value: (checked == null, gone, _round),
+        value: (checked == null, opens, _round),
         alignment: Alignment.bottomCenter,
         child: checked == null
             ? _keys()
-            : gone
-            ? AppButton(
-                widget.expecting == null ? 'Check another pass' : 'Done',
-                wide: true,
-                kind: ButtonKind.soft,
-                onPressed: widget.expecting == null
-                    ? _another
-                    : () => Navigator.maybePop(context),
-              )
-            : _slider(checked),
+            : opens
+            ? _slider(checked)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [
+                  if (!gone)
+                    Semantics(liveRegion: true, child: _Refusal(_reason())),
+                  AppButton(
+                    widget.expecting == null ? 'Check another pass' : 'Done',
+                    wide: true,
+                    kind: ButtonKind.soft,
+                    onPressed: widget.expecting == null
+                        ? _another
+                        : () => Navigator.maybePop(context),
+                  ),
+                ],
+              ),
       ),
     );
   }

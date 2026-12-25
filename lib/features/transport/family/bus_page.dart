@@ -53,11 +53,10 @@ class _BusPageState extends State<BusPage> {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
+    final transport = watchBuses(context);
     final session = context.watch<SessionStore>();
     final rider = session.focusStudent;
     final self = session.role == Role.student;
-    final transport = context.watch<TransportStore>();
 
     if (_asked case final asked? when asked != rider.routeId) {
       return _notMine(context, transport, asked, rider, self: self);

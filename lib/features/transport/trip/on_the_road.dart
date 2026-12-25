@@ -102,8 +102,7 @@ class OnTheRoad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final type = context.type;
     final p = context.colors;
     final work = StopWork.of(context, trip);

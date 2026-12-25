@@ -23,8 +23,7 @@ class _Roster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final trip = transport.trip(shown.routeId, shown.run, date: shown.date);
     final groups = {
       'On the bus': <Student>[],

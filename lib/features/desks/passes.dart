@@ -147,6 +147,8 @@ class PassRow extends StatelessWidget {
                 'Cancelled',
                 icon: Symbols.cancel_rounded,
               ),
+              PassState.active when pass.pickupAt.isBefore(fmt.now) =>
+                const Tag('Not used', icon: Symbols.schedule_rounded),
               PassState.active => Tag(fmt.day(pass.pickupAt)),
             },
       onTap: () => context.open(Feature.passes, arg: pass.id),
@@ -163,6 +165,7 @@ class PassPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final desk = context.watch<FrontDeskStore>();
+    context.select((SchoolClock c) => c.today);
     final pass = desk.pass(id);
     if (pass == null) {
       return PageFrame(
@@ -250,6 +253,8 @@ class _StubNote extends StatelessWidget {
         'Left ${fmt.dayInline(pass.usedAt ?? pass.pickupAt)} at '
             '${fmt.time(pass.usedAt ?? pass.pickupAt)}.',
       PassState.cancelled => 'This pass no longer opens the gate.',
+      PassState.active when daysBetween(fmt.now, pass.pickupAt) < 0 =>
+        'Nobody used this pass. The code no longer works.',
       PassState.active => 'The front desk checks the code when they leave.',
     }, style: context.type.body.copyWith(color: BadgeInk.ink));
   }

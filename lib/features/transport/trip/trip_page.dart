@@ -146,8 +146,7 @@ class _TripPageState extends State<TripPage> {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final me = context.watch<SessionStore>().me;
     final route = transport.routeOfDriver(me.id);
     if (route == null) return const _NoRoute();

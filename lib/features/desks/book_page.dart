@@ -26,6 +26,8 @@ class BookPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = context.watch<LibraryStore>();
     final session = context.watch<SessionStore>();
+    // "Due tomorrow" is due today after a night.
+    context.select((SchoolClock c) => c.today);
     final book = library.find(id);
     if (book == null) return const _Missing();
     final me = session.me;

@@ -5,6 +5,7 @@ import '../../../app/contact.dart';
 import '../../../app/nav.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../shared/words.dart';
 
 /// Every route's calls for help, for the top of a page that is not about buses.
 class BusAlarms extends StatelessWidget {
@@ -42,7 +43,7 @@ class AlarmBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final alarms = context.watch<TransportStore>().openAlarms(route.id);
+    final alarms = watchBuses(context).openAlarms(route.id);
     final p = context.colors;
     final type = context.type;
     final fmt = context.fmt;

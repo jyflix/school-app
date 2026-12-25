@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
+import 'package:school_app/app/shell.dart';
+import 'package:school_app/app/sun_bar.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/family/family.dart';
 import 'package:school_app/features/transport/transport.dart';
+import 'package:school_app/features/transport/trip/big_action.dart';
 
+import '../support/clock.dart';
 import '../support/harness.dart';
 
 /// Putting right who is on the bus, and what the family then reads.
@@ -191,6 +195,71 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('a phone left open overnight', () {
+    for (final page in [
+      Feature.today,
+      Feature.trip,
+      Feature.riders,
+      Feature.vehicleCheck,
+    ]) {
+      testWidgets('shows the driver the new day, ${page.name}', (tester) async {
+        await expectToFollowTheClock(
+          tester,
+          tickingSchool(DateTime(2026, 3, 17, 15, 50)),
+          page,
+          who: Cast.nowak,
+          until: DateTime(2026, 3, 18, 6, 50),
+        );
+      });
+    }
+
+    testWidgets('does not take yesterday\'s walk round the bus for today\'s', (
+      tester,
+    ) async {
+      final (school, advance) = tickingSchool(DateTime(2026, 3, 17, 6, 40));
+      await _show(tester, school, Feature.vehicleCheck, Cast.nowak);
+      await tester.tap(roundButton('Show as a list'));
+      await settle(tester, 600);
+      for (final fine in find.text('Fine').evaluate().toList()) {
+        await tester.ensureVisible(find.byWidget(fine.widget));
+        await tester.tap(find.byWidget(fine.widget));
+        await settle(tester, 300);
+      }
+      await tester.enterText(find.byType(EditableText).first, '84300');
+      await tester.tap(find.text('Save the check'));
+      await settle(tester);
+      expect(school.transport.checkToday('north'), isNotNull);
+
+      advance(const Duration(days: 1));
+      school.clock.wake();
+      await settle(tester);
+      await tester.tap(find.text('Save the check'));
+      await settle(tester);
+      expect(school.transport.checkToday('north'), isNull);
+      expect(find.textContaining('8 things to go'), findsOneWidget);
+      expect(find.text('84300'), findsNothing);
+    });
+  });
+
+  testWidgets('a driver sees the whole button for the check at once', (
+    tester,
+  ) async {
+    final (school, _) = tickingSchool(DateTime(2026, 3, 17, 6, 40));
+    useScreen(tester, Screens.phone);
+    await pumpPage(tester, school, const RoleShell(), role: Role.driver);
+    await settle(tester);
+    final button = tester.getRect(
+      find.ancestor(
+        of: find.text('Start the check'),
+        matching: find.byType(BigAction),
+      ),
+    );
+    expect(
+      button.bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(SunBar)).top),
+    );
   });
 
   testWidgets('a child who got off elsewhere is said to be there', (
