@@ -657,10 +657,8 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                   ),
                 ),
                 if (m.detail.isNotEmpty)
-                  Text(
+                  FitText(
                     m.detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: type.small.copyWith(color: Colors.white),
                   ),
               ],

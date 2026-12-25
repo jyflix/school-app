@@ -8,7 +8,7 @@ plugins {
 
 // Release builds are signed with the key described in android/key.properties.
 // Without that file they use the debug key, which is fine for trying the app on
-// a phone but is not accepted by the Play Store. See "Before you publish" in
+// a phone but is not accepted by the Play Store. See "Before you publish it" in
 // README.md.
 val keyFile = rootProject.file("key.properties")
 val keyDetails = Properties().apply {
