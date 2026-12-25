@@ -306,6 +306,7 @@ class DayStrip extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.marked,
+    this.begun,
   });
 
   /// Seven at most.
@@ -315,6 +316,10 @@ class DayStrip extends StatelessWidget {
 
   /// Puts a tick under days that are done, such as lunch already ordered.
   final bool Function(DateTime day)? marked;
+
+  /// Puts an open ring under days with something still to finish, such as lunch
+  /// that is chosen but not ordered.
+  final bool Function(DateTime day)? begun;
 
   @override
   Widget build(BuildContext context) {
@@ -355,6 +360,7 @@ class DayStrip extends StatelessWidget {
                   selected: i == index,
                   today: sameDay(d, fmt.now),
                   marked: marked?.call(d) ?? false,
+                  begun: begun?.call(d) ?? false,
                   onTap: () => onChanged(d),
                 ),
               ),
@@ -372,6 +378,7 @@ class _StripDay extends StatelessWidget {
     required this.selected,
     required this.today,
     required this.marked,
+    required this.begun,
     required this.onTap,
   });
 
@@ -380,6 +387,7 @@ class _StripDay extends StatelessWidget {
   final bool selected;
   final bool today;
   final bool marked;
+  final bool begun;
   final VoidCallback onTap;
 
   @override
@@ -393,7 +401,7 @@ class _StripDay extends StatelessWidget {
       label: [
         DateFormat('EEEE d MMMM').format(day),
         if (today) 'today',
-        if (marked) 'done',
+        if (begun) 'not finished' else if (marked) 'done',
       ].join(', '),
       dip: .92,
       child: Padding(
@@ -419,7 +427,14 @@ class _StripDay extends StatelessWidget {
             const SizedBox(height: 4),
             SizedBox(
               height: 14,
-              child: marked
+              child: begun
+                  ? Icon(
+                      Symbols.circle_rounded,
+                      size: 12,
+                      weight: 700,
+                      color: selected ? p.onAccent : p.accent,
+                    )
+                  : marked
                   ? Icon(
                       Symbols.check_rounded,
                       size: 14,

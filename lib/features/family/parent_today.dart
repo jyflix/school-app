@@ -210,11 +210,11 @@ class _Standing extends StatelessWidget {
           _ => Tone.accent,
         },
       ),
-      if (transport.staysUntil(child.id, today, lunchBell.start))
+      if (transport.staysUntil(child.id, today, CanteenStore.closesAt))
         (
           icon: Symbols.lunch_dining_rounded,
           label: 'Lunch',
-          minute: lunchBell.start,
+          minute: CanteenStore.closesAt,
           done: canteen.orderFor(child.id, today) != null || status.inSchool,
           tone: Tone.accent,
         ),

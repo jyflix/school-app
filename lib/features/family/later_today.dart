@@ -7,10 +7,6 @@ import '../../data/data.dart';
 import 'child_status.dart';
 import 'family_bits.dart';
 
-final lunchBell = TimetableStore.bells.firstWhere(
-  (b) => b.kind == PeriodKind.lunch,
-);
-
 /// How the next school day starts for a class: `Monday: Maths at 8:20 am`. Null
 /// when nothing is on the timetable.
 String? nextFirstLesson(BuildContext context, String classId) {
@@ -80,16 +76,17 @@ class LaterToday extends StatelessWidget {
   }
 
   _Coming? _lunch(BuildContext context) {
-    final (today, minute) = _now(context);
-    if (!_stays(context, lunchBell.start)) return null;
+    final (today, _) = _now(context);
+    final lunch = CanteenStore.closesAt;
+    if (!_stays(context, lunch)) return null;
     final canteen = context.watch<CanteenStore>();
     final order = canteen.orderFor(student.id, today);
-    final at = context.fmt.minute(lunchBell.start);
+    final at = context.fmt.minute(lunch);
     void open() => context.open(Feature.canteen, arg: student.id);
     if (order == null) {
       if (!canteen.isOpen(today) || canteen.menuOn(today).isEmpty) return null;
       return (
-        minute: lunchBell.start,
+        minute: lunch,
         row: ActionRow(
           leading: IconMark(Feature.canteen.icon, quiet: true),
           title: 'No lunch ordered',
@@ -99,9 +96,9 @@ class LaterToday extends StatelessWidget {
         ),
       );
     }
-    if (minute >= lunchBell.end) return null;
+    if (canteen.isOver(today)) return null;
     return (
-      minute: lunchBell.start,
+      minute: lunch,
       row: RowTile(
         leading: IconMark(Feature.canteen.icon, quiet: true),
         title: Fmt.list([

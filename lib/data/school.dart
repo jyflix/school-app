@@ -146,6 +146,15 @@ class School {
     );
     final buses = demoTransport(now, students);
     final lunch = demoCanteen(now, students);
+    final canteen = CanteenStore(
+      clock,
+      directory: directory,
+      inbox: inbox,
+      dishes: demoDishes,
+      weeklyMenu: demoMenu,
+      orders: lunch.orders,
+      wallet: lunch.wallet,
+    );
     final meetings = demoFamily(now, students, staff);
 
     return School._(
@@ -171,6 +180,7 @@ class School {
         inbox: inbox,
         attendance: attendance,
         timetable: timetable,
+        canteen: canteen,
         requests: away.requests,
       ),
       frontDesk: frontDesk,
@@ -207,15 +217,7 @@ class School {
         trips: buses.trips,
         checks: buses.checks,
       ),
-      canteen: CanteenStore(
-        clock,
-        directory: directory,
-        inbox: inbox,
-        dishes: demoDishes,
-        weeklyMenu: demoMenu,
-        orders: lunch.orders,
-        wallet: lunch.wallet,
-      ),
+      canteen: canteen,
       recognition: RecognitionStore(
         clock,
         directory: directory,

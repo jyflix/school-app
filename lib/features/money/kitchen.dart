@@ -29,6 +29,8 @@ class _KitchenPageState extends State<KitchenPage> {
     final after = nextSchoolDay(today);
     final day = _next ? after : today;
     final orders = canteen.ordersOn(day);
+    // Rebuilds when today's lunch is over.
+    final served = context.select((SchoolClock _) => canteen.isOver(day));
     final counts = canteen.kitchenCount(day);
     final menu = canteen.menuOn(day);
     // The menu's order, so a dish keeps its place whatever sells best.
@@ -69,7 +71,7 @@ class _KitchenPageState extends State<KitchenPage> {
             of: directory.students.length,
           ),
           // Ordered before the allergy was known.
-          if (stop.isNotEmpty)
+          if (stop.isNotEmpty && !served)
             Section(
               title: 'Do not serve',
               child: Rows(
