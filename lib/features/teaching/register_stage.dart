@@ -64,7 +64,7 @@ class RegisterStage extends StatelessWidget {
             takenAt: switch (taken?.takenAt) {
               null => null,
               final at when sameDay(at, sheet.date) => fmt.time(at),
-              // Only the registers of one week are shown here.
+              // Taken later. Only one week is shown, so the day needs no date.
               final at => '${fmt.dayName(at)} ${fmt.time(at)}',
             },
             chalk: taken != null
