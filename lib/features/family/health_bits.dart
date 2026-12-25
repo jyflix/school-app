@@ -22,7 +22,7 @@ extension CareLook on CareOutcome {
 
 /// What became of a visit. A rest that nobody noted the end of is over once the
 /// student has left, or the day has.
-class OutcomeTag extends StatelessWidget {
+class OutcomeTag extends StatelessWidget implements Roomy {
   const OutcomeTag(this.visit, {super.key});
 
   final HealthVisit visit;

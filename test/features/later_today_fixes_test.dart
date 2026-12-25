@@ -185,7 +185,7 @@ void main() {
       useScreen(tester, const Size(390, 2400));
       await pumpPage(tester, s, appPages.build(Feature.today));
       await settle(tester);
-      expect(find.text('Sent home'), findsOneWidget);
+      expect(find.textContaining('Sent home at'), findsOneWidget);
       expect(find.text('4:30 pm, about Maya'), findsOneWidget);
       await tester.tap(find.text('Meeting with Mr Okafor'));
       await settle(tester, 1300);
