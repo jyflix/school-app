@@ -28,6 +28,13 @@ class GonePage extends StatelessWidget {
   );
 }
 
+/// For a teacher, in place of homework that has been taken back.
+const goneHomework = GonePage(
+  Feature.homework,
+  title: 'That homework is gone',
+  message: 'Everything you have set is under Homework.',
+);
+
 /// Opens one student's copy of a homework. Two children can have the same one,
 /// so for a parent the link says whose.
 void openCopy(BuildContext context, Homework homework, Student student) =>

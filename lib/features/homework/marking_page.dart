@@ -145,6 +145,8 @@ class _MarkingPageState extends State<MarkingPage>
   /// Goes on with another homework. The last page need not reach the pile
   /// first.
   void _startOn(String homeworkId) {
+    // The next page is there at once, and a double tap would leave a tick on it.
+    TapGuard.of(context)?.hold();
     if (_turned != null) _turn.value = 1;
     setState(() => _begin(homeworkId));
   }

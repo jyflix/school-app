@@ -171,6 +171,8 @@ class _SetFormState extends State<SetForm> {
     final p = context.colors;
     final type = context.type;
     final change = widget.change;
+    final store = context.watch<HomeworkStore>();
+    if (change != null && store.find(change.id) == null) return goneHomework;
     final taught = _taught;
     if (change == null && _load.isEmpty) {
       return const GonePage(
@@ -183,8 +185,7 @@ class _SetFormState extends State<SetForm> {
     final subject = taught == null
         ? null
         : DirectoryStore.subject(taught.subjectId).name;
-    final begun =
-        change != null && context.watch<HomeworkStore>().isBegun(change.id);
+    final begun = change != null && store.isBegun(change.id);
     return KeepWriting(
       fields: [_title, _brief],
       child: PageFrame(

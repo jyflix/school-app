@@ -21,13 +21,7 @@ class SetDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.watch<HomeworkStore>();
     final homework = store.find(homeworkId);
-    if (homework == null) {
-      return const GonePage(
-        Feature.homework,
-        title: 'That homework is gone',
-        message: 'Everything you have set is under Homework.',
-      );
-    }
+    if (homework == null) return goneHomework;
     // Who is in the class, and who teaches it, can change while this is open.
     context
       ..watch<DirectoryStore>()

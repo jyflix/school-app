@@ -13,13 +13,21 @@ class InboxStore extends SchoolStore {
 
   List<AppAlert> _alerts;
 
+  /// Whether a piece of news still holds. [HomeworkStore] answers for homework,
+  /// which stops being a student's when they change class. News that does not
+  /// hold is out of sight until it does again.
+  bool Function(AppAlert news) holds = (_) => true;
+
+  bool _shows(AppAlert news, String personId) =>
+      news.personId == personId && holds(news);
+
   /// What is on someone's list, newest first.
   List<AppAlert> forPerson(String personId) =>
-      _alerts.where((a) => a.personId == personId && !a.cleared).toList()
+      _alerts.where((a) => _shows(a, personId) && !a.cleared).toList()
         ..sort((a, b) => b.at.compareTo(a.at));
 
   int unread(String personId) =>
-      _alerts.where((a) => a.personId == personId && !a.read).length;
+      _alerts.where((a) => _shows(a, personId) && !a.read).length;
 
   /// Who has news about a record that they have not read yet.
   Set<String> unreadBy(String about) => {
@@ -81,6 +89,11 @@ class InboxStore extends SchoolStore {
     };
   }
 
+  /// Puts other words into what was sent, where [change] has any. That is not
+  /// news itself, so each piece stays where it is, read or not.
+  void reword(AppAlert Function(AppAlert news) change) =>
+      commit(() => _alerts = _alerts.map(change).toList());
+
   void markRead(String alertId) => commit(
     () => _alerts = replaceWhere(
       _alerts,
@@ -104,7 +117,7 @@ class InboxStore extends SchoolStore {
   void markAllRead(String personId) => commit(
     () => _alerts = replaceWhere(
       _alerts,
-      (a) => a.personId == personId && !a.read,
+      (a) => _shows(a, personId) && !a.read,
       (a) => a.markRead(),
     ),
   );
@@ -116,7 +129,7 @@ class InboxStore extends SchoolStore {
   /// Takes what a person has already read off their list, and returns it so
   /// that it can be put back.
   List<AppAlert> clearRead(String personId) {
-    bool matches(AppAlert a) => a.personId == personId && a.read && !a.cleared;
+    bool matches(AppAlert a) => _shows(a, personId) && a.read && !a.cleared;
     final gone = _alerts.where(matches).toList();
     _clear(matches);
     return gone;
