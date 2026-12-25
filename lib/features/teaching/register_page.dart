@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -30,7 +29,6 @@ typedef _Key = (String classId, String day);
 class _RegisterPageState extends State<RegisterPage>
     with SingleTickerProviderStateMixin {
   final _scroll = ScrollController();
-  final _stage = GlobalKey();
 
   late final _wave = AnimationController(vsync: this)
     ..addListener(_feelRows)
@@ -42,6 +40,9 @@ class _RegisterPageState extends State<RegisterPage>
   int _rowsFelt = 0;
 
   late String? _classId = widget.classId ?? _waitingClass();
+
+  /// The class the page opened on.
+  late final _first = _classId;
   DateTime? _date;
 
   /// Seats or rows, once someone has chosen. Null follows the text size.
@@ -113,11 +114,14 @@ class _RegisterPageState extends State<RegisterPage>
       notes: _notes(context.watch<TransportStore>(), students, asking, date),
     );
     final canTake = !date.isAfter(today);
+    // The class they came for starts the line, so it is never off the end.
+    final known = {for (final c in directory.classes) c.id};
     final classes = {
+      ?_first,
       for (final c in teacherClasses(timetable, directory, me.id))
         c.schoolClass.id,
       schoolClass.id,
-    };
+    }.where(known.contains);
     final justSaved = sheet.isChanged ? null : _told[key];
     final told =
         justSaved ?? attendance.toTell(schoolClass.id, date, sheet.marks);
@@ -157,7 +161,6 @@ class _RegisterPageState extends State<RegisterPage>
           SliverToBoxAdapter(
             child: canTake
                 ? RegisterStage(
-                    key: _stage,
                     sheet: sheet,
                     room: now?.classId == schoolClass.id && sameDay(date, today)
                         ? now!.room
@@ -185,40 +188,46 @@ class _RegisterPageState extends State<RegisterPage>
           ),
           PageFrame.gutter(
             context,
-            sliver: SliverToBoxAdapter(
-              child: Section(
-                title: isSchoolDay(today) ? 'This week' : 'Last week',
-                child: DayStrip(
-                  days: schoolWeek(lastDay),
-                  value: date,
-                  marked: (d) => attendance.register(schoolClass.id, d) != null,
-                  onChanged: (d) {
-                    setState(() => _date = d);
-                    _toTop();
-                  },
+            sliver: SliverList.list(
+              children: [
+                // The seat says that they asked. The seats come first, so the
+                // rest of it stands below them.
+                for (final r in asking)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Note(
+                      '${directory.nameOf(r.requestedBy)} asked for time off '
+                      'for ${directory.person(r.personId).firstName}, and '
+                      '${sameDay(date, today) ? 'today' : 'this day'} is part '
+                      'of it.',
+                      icon: Feature.approvals.icon,
+                      action: 'Answer',
+                      onAction: () =>
+                          context.open(Feature.approvals, arg: r.id),
+                    ),
+                  ),
+                Section(
+                  title: isSchoolDay(today) ? 'This week' : 'Last week',
+                  child: DayStrip(
+                    days: schoolWeek(lastDay),
+                    value: date,
+                    marked: (d) =>
+                        attendance.register(schoolClass.id, d) != null,
+                    onChanged: (d) {
+                      setState(() => _date = d);
+                      _toTop();
+                    },
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
         children: [
-          for (final r in asking)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Note(
-                '${directory.nameOf(r.requestedBy)} asked for time off for '
-                '${directory.person(r.personId).firstName}, and '
-                '${sameDay(date, today) ? 'today' : 'this day'} is part of it.',
-                icon: Feature.approvals.icon,
-                action: 'Answer',
-                onAction: () => context.open(Feature.approvals, arg: r.id),
-              ),
-            ),
           if (classes.length > 1)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: Choices(
-                wrap: true,
                 options: [for (final c in classes) (c, c)],
                 icons: {
                   for (final c in classes)
@@ -333,7 +342,6 @@ class _RegisterPageState extends State<RegisterPage>
       (_drafts[key] ??= RegisterDraft()).ticked.addAll(waiting);
       _ripple(waiting, sheet.students.length);
     });
-    _follow();
   }
 
   void _save(_Key key, RegisterSheet sheet, List<Student> told, String me) {
@@ -384,21 +392,6 @@ class _RegisterPageState extends State<RegisterPage>
     if (row <= _rowsFelt || row > _rows) return;
     _rowsFelt = row;
     Haptic.tick(context);
-  }
-
-  /// Follows the wave down, so the back row is on screen when it lands.
-  void _follow() {
-    final box = _stage.currentContext?.findRenderObject();
-    if (box == null || !_wave.isAnimating) return;
-    final back = RenderAbstractViewport.of(box).getOffsetToReveal(box, 1);
-    if (back.offset <= _scroll.offset) return;
-    unawaited(
-      _scroll.animateTo(
-        back.offset.clamp(0, _scroll.position.maxScrollExtent),
-        duration: _wave.duration! * .8,
-        curve: Curves.easeInOut,
-      ),
-    );
   }
 
   void _toTop() {

@@ -153,22 +153,14 @@ class _GradebookPageState extends State<GradebookPage> {
               ),
             )
           else ...[
-            MarksSummary(average: average, marked: marks.length, left: left),
-            if (exam.published)
-              Padding(
-                padding: const EdgeInsets.only(top: 18),
-                child: Note(
-                  'Released. Students and parents can see these marks, so '
-                  'changing one asks first.'
-                  '${left > 0 ? ' A mark you add goes to them at once.' : ''}',
-                  icon: Symbols.visibility_rounded,
-                ),
-              ),
-            if (marks.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 26),
-                child: MarkSpread(marks: marks, maxMarks: paper.maxMarks),
-              ),
+            MarksSoFar(
+              paper: paper,
+              marks: marks,
+              average: average,
+              left: left,
+              released: exam.published,
+              typing: typingFor != null,
+            ),
             Padding(
               padding: const EdgeInsets.only(top: 22),
               child: Column(

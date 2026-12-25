@@ -8,7 +8,8 @@ import 'register_sheet.dart';
 
 /// The wave that ticks a class from the front of the room to the back.
 ///
-/// It spreads from the teacher's desk, so the middle of each row goes first.
+/// It spreads from where the teacher stands, so the middle of each row goes
+/// first.
 /// The seats and the crest on the floor both read their place from here, which
 /// is what keeps them together.
 abstract final class SeatWave {

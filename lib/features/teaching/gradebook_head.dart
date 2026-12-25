@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'gradebook_parts.dart';
 
 /// Which exam, then which class.
 class PaperPicker extends StatelessWidget {
@@ -83,6 +84,95 @@ class PaperPicker extends StatelessWidget {
   }
 }
 
+/// What the marks of a paper come to. The room for it opens and closes, so the
+/// class below never jumps.
+class MarksSoFar extends StatefulWidget {
+  const MarksSoFar({
+    super.key,
+    required this.paper,
+    required this.marks,
+    required this.average,
+    required this.left,
+    required this.released,
+    required this.typing,
+  });
+
+  final ExamPaper paper;
+  final List<double> marks;
+  final double? average;
+  final int left;
+
+  /// Whether students and parents can see the marks.
+  final bool released;
+
+  /// Whether the keypad is up.
+  final bool typing;
+
+  @override
+  State<MarksSoFar> createState() => _MarksSoFarState();
+}
+
+class _MarksSoFarState extends State<MarksSoFar> {
+  /// Whether the average and the chart are out.
+  late bool _open = widget.marks.isNotEmpty;
+
+  /// What the chart is about. For a class without marks it stays as it was,
+  /// and folds away.
+  late MarksSoFar _charted = widget;
+
+  /// How many times the bars have had to grow.
+  int _grown = 0;
+
+  @override
+  void didUpdateWidget(MarksSoFar old) {
+    super.didUpdateWidget(old);
+    final was = _open;
+    // The first marks of a class wait for the keypad to go. The chart would
+    // push the row that is being filled in down the page.
+    if (!widget.typing) _open = widget.marks.isNotEmpty;
+    if (!_open) return;
+    if (!was || widget.paper.id != old.paper.id) _grown++;
+    _charted = widget;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Resize(
+        child: MarksSummary(
+          average: _open ? widget.average : null,
+          marked: widget.marks.length,
+          left: widget.left,
+        ),
+      ),
+      Unfold(
+        open: widget.released,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: Note(
+            'Released. Students and parents can see these marks, so '
+            'changing one asks first.'
+            '${widget.left > 0 ? ' A mark you add goes to them at once.' : ''}',
+            icon: Symbols.visibility_rounded,
+          ),
+        ),
+      ),
+      Unfold(
+        open: _open,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 26),
+          child: MarkSpread(
+            marks: _charted.marks,
+            maxMarks: _charted.paper.maxMarks,
+            grown: _grown,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 /// The class average, and how far through the pile this is.
 class MarksSummary extends StatelessWidget {
   const MarksSummary({
@@ -130,17 +220,21 @@ class MarksSummary extends StatelessWidget {
         280;
     return Padding(
       padding: const EdgeInsets.only(top: 24),
-      child: beside
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 16,
-              children: [for (final f in facts) Expanded(child: f)],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 14,
-              children: facts,
-            ),
+      child: Swap(
+        value: average != null,
+        alignment: AlignmentDirectional.topStart,
+        child: beside
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 16,
+                children: [for (final f in facts) Expanded(child: f)],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: facts,
+              ),
+      ),
     );
   }
 }
