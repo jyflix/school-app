@@ -47,7 +47,7 @@ class SettingsPage extends StatelessWidget {
                 subtitle: clock.useRealTime
                     ? 'Following your phone\u2019s clock'
                     : clock.isShifted
-                    ? 'School hours are over, so it is always '
+                    ? 'The demo keeps to school hours, so it is '
                           '${context.fmt.time(clock.now)} here'
                     : 'After hours, the demo stays on a school morning',
                 value: clock.useRealTime,

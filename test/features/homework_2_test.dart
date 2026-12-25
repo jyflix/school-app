@@ -266,14 +266,23 @@ void main() {
     final school = await openApp(tester, Role.student, _reader);
     await _open(tester, 'homework:$_maths');
 
+    // The button ends this sentence, so the two come and go together.
+    const invitation = 'Write your work here, or';
+    expect(find.text(invitation), findsOneWidget);
+
     await addPhoto(tester);
     expect(find.byType(PhotoPrint), findsOneWidget);
+    expect(find.text('Add a photo'), findsNothing);
+    expect(find.text(invitation), findsNothing);
+    expect(find.text('Write more here if you like'), findsOneWidget);
     await shot(tester, 'photo-on-page');
     expect(school.homework.submission(_maths, Cast.maya)!.photo, isNotNull);
 
     await tester.tap(roundButton('Remove the photo'));
     await settle(tester, 500);
     expect(find.byType(PhotoPrint), findsNothing);
+    expect(find.text(invitation), findsOneWidget);
+    expect(find.text('Add a photo'), findsOneWidget);
     expect(school.homework.submission(_maths, Cast.maya)!.photo, isNull);
 
     await addPhoto(tester);

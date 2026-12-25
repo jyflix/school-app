@@ -43,10 +43,16 @@ abstract final class Toast {
       _host(context)?._show(_ToastData(message, icon, action, onAction, true));
 
   /// Something went wrong, in words that say what to do next.
-  static void problem(BuildContext context, String message) {
+  static void problem(
+    BuildContext context,
+    String message, {
+    String? action,
+    VoidCallback? onAction,
+  }) {
     Haptic.warn(context);
-    _host(context)
-        ?._show(_ToastData(message, Symbols.error_rounded, null, null, false));
+    _host(context)?._show(
+      _ToastData(message, Symbols.error_rounded, action, onAction, false),
+    );
   }
 
   /// Sends the current message away early, e.g. because it would cover a button.
@@ -143,8 +149,20 @@ class _ToastHostState extends State<ToastHost>
   void _show(_ToastData data) {
     setState(() => _data = data);
     _controller
-      ..duration = Duration(milliseconds: data.action == null ? 3200 : 5200)
+      ..duration = _stay(data)
       ..forward(from: 0);
+  }
+
+  /// Long enough to read all of it, and to reach its button. Whoever has the
+  /// screen read out gets there more slowly.
+  Duration _stay(_ToastData data) {
+    final reading = 1400 + 60 * data.message.length;
+    final ms = data.action == null
+        ? math.max(3200, reading)
+        : math.max(5200, reading + 2000);
+    return Duration(
+      milliseconds: MediaQuery.accessibleNavigationOf(context) ? ms * 3 : ms,
+    );
   }
 
   void _dismiss() {
@@ -218,6 +236,66 @@ class _ToastHostState extends State<ToastHost>
       Role.student,
       p.isDark ? Brightness.light : Brightness.dark,
     );
+    final words = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (data.icon != null) ...[
+          Icon(
+            data.icon,
+            size: 22,
+            fill: 1,
+            color: !data.tone
+                ? other.badText
+                : data.icon == Symbols.check_circle_rounded
+                ? other.goodText
+                : paper,
+          ),
+          const SizedBox(width: 10),
+        ],
+        Flexible(
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              0,
+              8,
+              data.action == null || context.cramped ? 12 : 0,
+              8,
+            ),
+            child: Text(
+              data.message,
+              maxLines: context.largeText ? 7 : 3,
+              overflow: TextOverflow.ellipsis,
+              style: context.type.label.copyWith(
+                color: paper,
+                fontSize: 15,
+                height: 1.3,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    final button = data.action == null
+        ? null
+        : Pressable(
+            onTap: () {
+              // The second half of a double tap.
+              if (_leaving) return;
+              _dismiss();
+              data.onAction?.call();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Text(
+                data.action!,
+                style: context.type.label.copyWith(
+                  color: paper,
+                  fontSize: 15,
+                  decoration: TextDecoration.underline,
+                  decorationColor: paper.withValues(alpha: .6),
+                ),
+              ),
+            ),
+          );
     return Semantics(
       liveRegion: true,
       child: Dismissible(
@@ -228,66 +306,24 @@ class _ToastHostState extends State<ToastHost>
           color: p.ink,
           borderRadius: BorderRadius.circular(18),
           child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              14,
-              data.action == null ? 13 : 5,
-              data.action == null ? 18 : 6,
-              data.action == null ? 13 : 5,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (data.icon != null) ...[
-                  Icon(
-                    data.icon,
-                    size: 22,
-                    fill: 1,
-                    color: !data.tone
-                        ? other.badText
-                        : data.icon == Symbols.check_circle_rounded
-                        ? other.goodText
-                        : paper,
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 5, 6, 5),
+            child: button == null
+                ? words
+                // Large words get the whole width, with the button below when
+                // they need it.
+                : context.cramped
+                ? Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [words, button],
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: words),
+                      button,
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                ],
-                Flexible(
-                  child: Text(
-                    data.message,
-                    maxLines: context.largeText ? 7 : 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.type.label.copyWith(
-                      color: paper,
-                      fontSize: 15,
-                      height: 1.3,
-                    ),
-                  ),
-                ),
-                if (data.action != null)
-                  Pressable(
-                    onTap: () {
-                      // The second half of a double tap.
-                      if (_leaving) return;
-                      _dismiss();
-                      data.onAction?.call();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      child: Text(
-                        data.action!,
-                        style: context.type.label.copyWith(
-                          color: paper,
-                          fontSize: 15,
-                          decoration: TextDecoration.underline,
-                          decorationColor: paper.withValues(alpha: .6),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
           ),
         ),
       ),

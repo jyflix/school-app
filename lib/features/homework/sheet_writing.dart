@@ -76,7 +76,13 @@ class SheetWriting extends StatelessWidget {
                       cursorHeight: 21 * unit * zoom,
                       scrollPadding: const EdgeInsets.fromLTRB(20, 80, 20, 48),
                       decoration: InputDecoration(
-                        hintText: 'Write your work here, or',
+                        // The button below ends the sentence, so without it
+                        // there is another one.
+                        hintText: photo == null
+                            ? 'Write your work here, or'
+                            : onRemovePhoto == null
+                            ? null
+                            : 'Write more here if you like',
                         hintStyle: style.copyWith(color: look.faint),
                         isCollapsed: true,
                         filled: false,
