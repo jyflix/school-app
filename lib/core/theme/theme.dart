@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/people.dart';
+import '../motion/page_turn.dart';
 import 'palette.dart';
 import 'type.dart';
 
@@ -29,6 +30,10 @@ extension AppThemeContext on BuildContext {
   Palette get colors => Theme.of(this).extension<Palette>()!;
   AppType get type => Theme.of(this).extension<AppType>()!;
 }
+
+const _fadeForwards = FadeForwardsPageTransitionsBuilder(
+  allowSnapshotting: false,
+);
 
 ThemeData buildTheme(Role role, Brightness brightness) =>
     themeFrom(Palette.of(role, brightness));
@@ -183,12 +188,14 @@ ThemeData themeFrom(Palette p) {
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.android: PageTurn(
+          PredictiveBackPageTransitionsBuilder(allowSnapshotting: false),
+        ),
+        TargetPlatform.iOS: PageTurn(CupertinoPageTransitionsBuilder()),
+        TargetPlatform.macOS: PageTurn(CupertinoPageTransitionsBuilder()),
+        TargetPlatform.windows: PageTurn(_fadeForwards),
+        TargetPlatform.linux: PageTurn(_fadeForwards),
+        TargetPlatform.fuchsia: PageTurn(_fadeForwards),
       },
     ),
   );
