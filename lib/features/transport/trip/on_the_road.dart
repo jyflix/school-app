@@ -49,6 +49,19 @@ class OnTheRoad extends StatelessWidget {
     );
   }
 
+  /// A child whose own stop is another one gets on or off here.
+  Future<void> _someoneElse(BuildContext context, StopWork work) async {
+    final rider = await pickOne<Student>(
+      context,
+      title: 'Who got ${work.boarding ? 'on' : 'off'} at ${work.stop.name}?',
+      options: work.others,
+      label: (s) => s.name,
+      detail: (s) => rideWords(context, work.trip, s),
+      leading: Avatar.new,
+    );
+    if (rider != null && context.mounted) _tick(context, rider);
+  }
+
   /// The hop itself. It always runs from the page's own context, which outlives
   /// the button that was pressed.
   Future<void> _hop(
@@ -159,6 +172,19 @@ class OnTheRoad extends StatelessWidget {
             RidersHere(work: work, onTick: (s) => _tick(context, s)),
           ] else if (!last)
             Text('Nobody gets off here today.', style: type.body),
+          if (work.others.isNotEmpty)
+            RowTile(
+              leading: IconMark(
+                work.boarding
+                    ? Symbols.person_add_rounded
+                    : Symbols.directions_walk_rounded,
+                size: 56,
+                quiet: true,
+              ),
+              title: 'Someone else got ${work.boarding ? 'on' : 'off'} here',
+              trailing: const SizedBox.shrink(),
+              onTap: () => _someoneElse(context, work),
+            ),
           if (last) ...[
             const SizedBox(height: 14),
             SeatCheck(
@@ -217,13 +243,13 @@ class _WhoIsNext extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final expected = work.expected;
+    final waiting = work.missing;
     final school = !work.boarding && work.trip.run == TripRun.morning;
-    final n = expected.length;
+    final n = waiting.length;
     return Row(
       children: [
-        if (expected.isNotEmpty) ...[
-          AvatarStack([...expected], size: 46, max: 5),
+        if (waiting.isNotEmpty) ...[
+          AvatarStack([...waiting], size: 46, max: 5),
           const SizedBox(width: 14),
         ],
         Expanded(

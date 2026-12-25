@@ -126,7 +126,7 @@ class _GoingHome extends StatelessWidget {
         onTap: () => context.open(Feature.bus),
       );
     }
-    final off = trip.dropped.contains(child.id);
+    final off = transport.gotOffStop(trip, child.id);
     final at = fmt.minute(transport.timeAt(trip, stop));
     final due =
         trip.state != TripState.waiting ||
@@ -143,8 +143,8 @@ class _GoingHome extends StatelessWidget {
     return RowTile(
       leading: IconMark(Feature.bus.icon, quiet: true),
       title: '${route!.name} bus',
-      subtitle: off
-          ? 'Got off at ${stop.name}'
+      subtitle: off != null
+          ? 'Got off at ${off.name}'
           : trip.state == TripState.finished
           ? 'The run home has finished'
           : [
@@ -154,7 +154,7 @@ class _GoingHome extends StatelessWidget {
               if (club != null)
                 'unless ${child.firstName} stays for ${club.name}',
             ].join(', '),
-      trailing: trip.state == TripState.running && !off
+      trailing: trip.state == TripState.running && off == null
           ? const Tag('On the way', tone: Tone.live)
           : null,
       onTap: () => context.open(Feature.bus),

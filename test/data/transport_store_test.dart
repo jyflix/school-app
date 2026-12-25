@@ -307,6 +307,99 @@ void main() {
     });
   });
 
+  group('who is on the bus', () {
+    /// The morning run, on its way since 7:02 with eight minutes between stops.
+    (School, Trip Function(), void Function(String)) morning() {
+      final (school, advance) = tickingSchool(DateTime(2026, 3, 17, 7, 2));
+      final t = school.transport..start('north', TripRun.morning);
+      Trip now() => t.trip('north', TripRun.morning);
+      return (
+        school,
+        now,
+        (stopId) {
+          while (t.currentStop(now()).id != stopId) {
+            t.depart(now());
+            advance(const Duration(minutes: 8));
+            t.arrive(now());
+          }
+        },
+      );
+    }
+
+    test('is put right after the bus has left, and the family told once', () {
+      final (s, now, driveTo) = morning();
+      final t = s.transport;
+      driveTo('n4');
+      t.tickOn(now(), Cast.leo);
+      s.inbox.markAllRead(Cast.anita);
+      driveTo('n5');
+      t.toggleBoarded(now(), Cast.leo);
+      expect(now().boarded, isEmpty);
+      expect(now().left, {Cast.leo});
+      AppAlert news() => buses(s, Cast.anita).first;
+      expect(titles(s, Cast.anita).where((x) => x.contains('Leo')), [
+        'The bus left without Leo',
+      ]);
+      expect(
+        news().body,
+        'It left Lakeside at 7:26. '
+        'The driver had marked Leo as on the bus by mistake.',
+      );
+
+      // They were on it after all, and had got on where they always do.
+      t.tickOn(now(), Cast.leo, at: t.route('north').stop('n4'));
+      expect(now().left, isEmpty);
+      expect(titles(s, Cast.anita).where((x) => x.contains('Leo')), [
+        'Leo is on the bus',
+      ]);
+      expect(news().body, 'Picked up at Lakeside.');
+      expect(t.gotOnAt(now(), Cast.leo), DateTime(2026, 3, 17, 7, 26));
+    });
+
+    test('is noted with the stop, which is kept when the app is closed', () {
+      final (s, now, driveTo) = morning();
+      final t = s.transport;
+      driveTo('n5');
+      t.tickOn(now(), Cast.leo);
+      expect(buses(s, Cast.anita).first.body, 'Picked up at Cedar Park.');
+      final (other, _) = tickingSchool(DateTime(2026, 3, 17, 7, 40));
+      other.transport.restore(t.toJson());
+      final trip = other.transport.trip('north', TripRun.morning);
+      expect(other.transport.gotOnStop(trip, Cast.leo)?.name, 'Cedar Park');
+    });
+
+    test('does not call a child left behind who was known to be away', () {
+      final s = demoSchool(DateTime(2026, 3, 17, 14, 52));
+      final t = s.transport..start('north', TripRun.afternoon);
+      Trip now() => t.trip('north', TripRun.afternoon);
+      final id = rider(s).id;
+      final parent = s.directory.student(id).guardianIds.first;
+      s.frontDesk.logHealthVisit(
+        studentId: id,
+        complaint: 'Fever',
+        care: 'Rested.',
+        outcome: CareOutcome.sentHome,
+      );
+      t
+        ..tickOn(now(), id)
+        ..depart(now())
+        ..toggleBoarded(now(), id);
+      expect(now().left, isEmpty);
+      expect(t.whyAway(now(), s.directory.student(id)), 'Sent home');
+      expect(titles(s, parent), isNot(contains('The bus left without')));
+      expect(titles(s, parent).where((x) => x.contains('on the bus')), isEmpty);
+    });
+
+    test('nobody waits at a stop for a bus their child is already on', () {
+      final (s, now, driveTo) = morning();
+      s.transport
+        ..tickOn(now(), Cast.leo)
+        ..tickOn(now(), Cast.maya);
+      driveTo('n5');
+      expect(titles(s, Cast.anita), isNot(contains('Bus is one stop away')));
+    });
+  });
+
   test('a family’s no survives a slip of the driver’s finger', () {
     final (s, _) = tickingSchool(DateTime(2026, 3, 17, 14, 52));
     final t = s.transport..start('north', TripRun.afternoon);

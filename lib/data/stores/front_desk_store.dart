@@ -40,10 +40,6 @@ class FrontDeskStore extends SchoolStore {
   /// Whoever answers requests: the principal and the front desk.
   Set<String> get _office => {directory.firstWithRole(Role.admin).id, _desk};
 
-  /// `11:30`. In school hours it is clear which half of the day that is.
-  static String _clock(DateTime t) =>
-      '${(t.hour + 11) % 12 + 1}:${t.minute.toString().padLeft(2, '0')}';
-
   /// `today`, `tomorrow`, `on Thursday`, `on 2 April`.
   String _day(DateTime t) => switch (daysBetween(now, t)) {
     0 => 'today',
@@ -161,7 +157,7 @@ class FrontDeskStore extends SchoolStore {
       reason: reason,
     );
     commit(() => _passes = [p, ..._passes]);
-    final day = _day(pickupAt), time = _clock(pickupAt);
+    final day = _day(pickupAt), time = clockTime(pickupAt);
     inbox
       ..notify(
         [_desk, directory.homeroomTeacherOf(studentId).id],
@@ -205,8 +201,8 @@ class FrontDeskStore extends SchoolStore {
             : 'Pickup cancelled for ${directory.nameOf(p.studentId)}',
         body: own
             ? '${directory.nameOf(p.createdBy)} cancelled the pickup at '
-                  '${_clock(p.pickupAt)}.'
-            : 'Nobody is collecting $day at ${_clock(p.pickupAt)} any more.',
+                  '${clockTime(p.pickupAt)}.'
+            : 'Nobody is collecting $day at ${clockTime(p.pickupAt)} any more.',
         link: own ? 'gatePass:$passId' : 'passes:$passId',
       );
     }
@@ -321,7 +317,7 @@ class FrontDeskStore extends SchoolStore {
           CareOutcome.resting =>
             '${student.firstName} is resting in the sick bay',
         },
-        body: '${v.complaint}, seen in the sick bay at ${_clock(v.at)}.',
+        body: '${v.complaint}, seen in the sick bay at ${clockTime(v.at)}.',
         link: 'health:${v.studentId}',
         about: visitId,
       );

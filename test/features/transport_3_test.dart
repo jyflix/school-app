@@ -209,13 +209,13 @@ void main() {
     await tester.tap(find.text('Wait at Lakeside'));
     await settle(tester);
     expect(now().moving, isFalse);
-    expect(now().skipped, isEmpty);
+    expect(now().left, isEmpty);
     await tester.tap(find.text('Leave Lakeside'));
     await settle(tester);
     await tester.tap(find.text('Leave without Leo'));
     await settle(tester);
     expect(now().moving, isTrue);
-    expect(now().skipped, {Cast.leo});
+    expect(now().left, {Cast.leo});
     expect(
       school.inbox.forPerson(Cast.anita).map((a) => a.title),
       contains('The bus left without Leo'),
@@ -229,7 +229,7 @@ void main() {
     expect(find.text('Reaches school in'), _once);
     await tester.tap(find.text('Leo'));
     await settle(tester);
-    expect(find.text('Leo is not on this bus'), _once);
+    expect(find.text('The bus left without Leo'), _once);
 
     // The rest of the way, and the last look down the bus.
     await _show(tester, school, Feature.trip, Cast.nowak);

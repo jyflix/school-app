@@ -47,6 +47,46 @@ String? delayWords(Trip trip) => trip.delayMinutes <= 0
     ? '${Fmt.minutes(trip.delayMinutes)} late'
     : '${Fmt.minutes(trip.delayMinutes)} late: ${trip.delayReason}';
 
+/// "The bus left without Leo at 7:28 am", for a rider who was not at [stop].
+String leftWithout(BuildContext context, Trip trip, BusStop stop, String who) =>
+    [
+      'The bus left without $who',
+      if (context.read<TransportStore>().leftAt(trip, stop) case final at?)
+        'at ${context.fmt.time(at)}',
+    ].join(' ');
+
+/// Where a rider got on or gets off, or why they are not coming, under their
+/// name: "From Lakeside, 7:28 am".
+String rideWords(BuildContext context, Trip trip, Student rider) {
+  final transport = context.read<TransportStore>();
+  final fmt = context.fmt;
+  String at(String how, BusStop? stop, DateTime? time) => [
+    '$how ${stop?.name ?? 'another stop'}',
+    if (time != null) fmt.time(time),
+  ].join(', ');
+  final id = rider.id;
+  if (transport.gotOffStop(trip, id) case final off?) {
+    return at('At', off, transport.gotOffAt(trip, id));
+  }
+  final own = transport.route(trip.routeId).stop(rider.stopId);
+  final aboard = trip.boarded.contains(id);
+  if (aboard && trip.run == TripRun.morning) {
+    return at(
+      'From',
+      transport.gotOnStop(trip, id),
+      transport.gotOnAt(trip, id),
+    );
+  }
+  // Their stop is on another route by now.
+  if (own == null) return aboard ? 'On the bus' : 'Uses another bus now';
+  if (aboard && transport.hasLeft(trip, own)) {
+    return 'Still on after ${own.name}';
+  }
+  final away = transport.whyAway(trip, rider);
+  return '${aboard ? 'To ' : ''}${own.name}, '
+      '${away?.toLowerCase() ?? fmt.minute(transport.timeAt(trip, own))}';
+}
+
 /// Watches everything [TransportStore.whyAway] looks at.
 void watchAway(BuildContext context) {
   context

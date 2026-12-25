@@ -17,6 +17,7 @@ import 'before_run.dart';
 import 'big_action.dart';
 import 'leave_sheet.dart';
 import 'on_the_road.dart';
+import 'roster.dart';
 import 'start_run.dart';
 import 'stop_work.dart';
 
@@ -31,9 +32,9 @@ class TripPage extends StatefulWidget {
 class _TripPageState extends State<TripPage> {
   final _map = BusMapHandle();
 
-  /// The run that has just ended, kept on screen until the driver has seen who
+  /// The trip that has just ended, kept on screen until the driver has seen who
   /// travelled.
-  TripRun? _ended;
+  String? _ended;
 
   /// The trip whose seats have been checked.
   String? _checkedSeats;
@@ -58,14 +59,21 @@ class _TripPageState extends State<TripPage> {
         boarding: work.boarding,
       );
       if (choice == null || !mounted) return;
-      if (choice == LeaveChoice.tick) {
-        for (final s in missing) {
-          work.boarding
-              ? transport.tickOn(_fresh(trip), s.id)
-              : transport.tickOff(_fresh(trip), s.id);
-        }
-      } else if (work.boarding) {
-        transport.leaveWithout(_fresh(trip), [for (final s in missing) s.id]);
+      switch (choice) {
+        case LeaveChoice.tick:
+          for (final s in missing) {
+            work.boarding
+                ? transport.tickOn(_fresh(trip), s.id)
+                : transport.tickOff(_fresh(trip), s.id);
+          }
+        case LeaveChoice.neverOn:
+          for (final s in missing) {
+            transport.toggleBoarded(_fresh(trip), s.id);
+          }
+        case LeaveChoice.goAnyway when work.boarding:
+          transport.leaveWithout(_fresh(trip), [for (final s in missing) s.id]);
+        case LeaveChoice.goAnyway:
+          break;
       }
     }
     transport.depart(_fresh(trip));
@@ -74,7 +82,7 @@ class _TripPageState extends State<TripPage> {
 
   void _finish(Trip trip) {
     context.read<TransportStore>().finish(_fresh(trip));
-    setState(() => _ended = trip.run);
+    setState(() => _ended = trip.id);
   }
 
   // Layout --------------------------------------------------------------------
@@ -84,7 +92,7 @@ class _TripPageState extends State<TripPage> {
     final stop = transport.currentStop(trip).name;
     switch (trip.state) {
       case TripState.finished:
-        return _ended == null || trip.run == TripRun.afternoon
+        return trip.run == TripRun.afternoon
             ? null
             : BigAction('Done', onTap: () => setState(() => _ended = null));
       case TripState.waiting:
@@ -143,10 +151,12 @@ class _TripPageState extends State<TripPage> {
     final me = context.watch<SessionStore>().me;
     final route = transport.routeOfDriver(me.id);
     if (route == null) return const _NoRoute();
-    final ended = _ended;
-    final trip = ended == null
-        ? transport.runToShow(route.id)
-        : transport.trip(route.id, ended);
+    final next = transport.runToShow(route.id);
+    final morning = transport.trip(route.id, TripRun.morning);
+    // Only while nothing else has begun: the next run, or another day.
+    final trip = morning.id == _ended && next?.state == TripState.waiting
+        ? morning
+        : next;
     if (trip == null) return _NoRunToday(route);
 
     final p = context.colors;
@@ -348,7 +358,7 @@ class _MapDelegate extends SliverPersistentHeaderDelegate {
                   ),
                 ),
               if (live) ...[
-                _Aboard(transport.onBoard(trip).length),
+                _Aboard(trip),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Align(
@@ -372,21 +382,26 @@ class _MapDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_MapDelegate old) => true;
 }
 
-/// How many children are on the bus.
+/// How many children are on the bus. Opens who they are.
 class _Aboard extends StatelessWidget {
-  const _Aboard(this.count);
+  const _Aboard(this.trip);
 
-  final int count;
+  final Trip trip;
 
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    return Semantics(
-      label: '${Fmt.count(count, 'child', 'children')} on the bus',
-      excludeSemantics: true,
+    final count = context.read<TransportStore>().onBoard(trip).length;
+    return Pressable(
+      onTap: () => showRoster(context, trip),
+      label:
+          '${Fmt.count(count, 'child', 'children')} on the bus. '
+          'See who',
+      excludeChildSemantics: true,
+      radius: 40,
       child: Container(
         constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 10, 8),
         decoration: BoxDecoration(
           color: p.raised,
           borderRadius: BorderRadius.circular(40),
@@ -402,6 +417,12 @@ class _Aboard extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Odometer('$count', style: context.type.title),
+            const SizedBox(width: 2),
+            Icon(
+              Symbols.keyboard_arrow_down_rounded,
+              size: 24,
+              color: p.inkSoft,
+            ),
           ],
         ),
       ),

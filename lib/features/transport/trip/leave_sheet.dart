@@ -13,6 +13,9 @@ enum LeaveChoice {
 
   /// Go without them, or with them still on board.
   goAnyway,
+
+  /// They cannot get off, because they never got on.
+  neverOn,
 }
 
 /// Asks about unticked riders by name before the bus leaves a stop. Null means
@@ -55,6 +58,12 @@ Future<LeaveChoice?> askAboutMissing(
           kind: boarding ? ButtonKind.danger : ButtonKind.soft,
           onTap: () => Navigator.pop(context, LeaveChoice.goAnyway),
         ),
+        if (!boarding)
+          BigAction(
+            '$they ${one ? 'was' : 'were'} never on the bus',
+            kind: ButtonKind.soft,
+            onTap: () => Navigator.pop(context, LeaveChoice.neverOn),
+          ),
         BigAction(
           'Wait at ${stop.name}',
           kind: ButtonKind.soft,

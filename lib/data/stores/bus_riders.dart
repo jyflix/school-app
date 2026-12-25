@@ -11,9 +11,13 @@ extension BusRiders on TransportStore {
   /// in a `build` that calls it.
   String? whyAway(Trip trip, Student rider) {
     if (trip.boarded.contains(rider.id)) return null;
+    final morning = trip.run == TripRun.morning;
+    if (trip.left.contains(rider.id)) {
+      return morning ? 'Not at the stop' : 'Not at the bus';
+    }
     if (trip.skipped.contains(rider.id)) return 'Not travelling';
     final today = sameDay(trip.date, now);
-    if (trip.run == TripRun.morning) {
+    if (morning) {
       if (!attendance.isExcused(rider.id, trip.date)) return null;
       return today ? 'On leave today' : 'On leave that day';
     }
@@ -88,4 +92,45 @@ extension BusRiders on TransportStore {
     for (final s in ridersOf(trip))
       if (trip.boarded.contains(s.id) && !trip.dropped.contains(s.id)) s,
   ];
+
+  /// Where a rider gets on: at their own stop in the morning, and at school on
+  /// the way home. Null for someone whose stop is on another route by now.
+  BusStop? boardingStop(Trip trip, Student rider) =>
+      _end(trip, rider, .morning);
+
+  /// Where a rider gets off again.
+  BusStop? leavingStop(Trip trip, Student rider) =>
+      _end(trip, rider, .afternoon);
+
+  /// The end of the ride that is a rider's own stop on [run], and school on the
+  /// other one.
+  BusStop? _end(Trip trip, Student rider, TripRun run) {
+    final route = this.route(trip.routeId);
+    return trip.run == run ? route.stop(rider.stopId) : route.stops.last;
+  }
+
+  /// Whether the bus has been at a stop and gone.
+  bool hasLeft(Trip trip, BusStop stop) =>
+      stopsFor(trip).indexWhere((s) => s.id == stop.id) < trip.stopIndex;
+
+  /// The stop a tick is about when it is made now: the one the bus is at, or has
+  /// just left. Nobody gets on at school in the morning, and everybody does on
+  /// the way home.
+  BusStop tickStop(Trip trip, {required bool on}) {
+    final stops = stopsFor(trip);
+    if (on && trip.run == TripRun.afternoon) return stops.first;
+    final gone = trip.moving || (on && isLastStop(trip));
+    return stops[gone ? trip.stopIndex - 1 : trip.stopIndex];
+  }
+
+  /// Where a rider may have got on by now, or off: the stop of [tickStop], and
+  /// their usual one if the bus has gone from there.
+  List<BusStop> placesSoFar(Trip trip, Student rider, {required bool on}) {
+    final here = tickStop(trip, on: on);
+    final usual = on ? boardingStop(trip, rider) : leavingStop(trip, rider);
+    return [
+      here,
+      if (usual != null && usual.id != here.id && hasLeft(trip, usual)) usual,
+    ];
+  }
 }

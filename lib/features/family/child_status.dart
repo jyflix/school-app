@@ -223,7 +223,7 @@ class ChildStatus {
     if (trip.dropped.contains(child.id)) {
       return ChildStatus(
         'Off the bus',
-        'Got off at ${stop.name}.',
+        'Got off at ${transport.gotOffStop(trip, child.id)!.name}.',
         icon: Symbols.home_rounded,
         tone: Tone.good,
         where: Whereabouts.goingHome,

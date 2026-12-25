@@ -4,7 +4,7 @@ import '../../../core/core.dart';
 
 /// A [Tag] that is never cut short: with large text it becomes a line with an
 /// icon, which can wrap.
-class FullTag extends StatelessWidget {
+class FullTag extends StatelessWidget implements Roomy {
   const FullTag(
     this.label, {
     super.key,
