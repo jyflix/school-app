@@ -1,3 +1,4 @@
+import 'academics.dart';
 import 'json.dart';
 
 enum LeaveStatus { pending, approved, declined }
@@ -345,6 +346,7 @@ final class LateArrival {
     required this.studentId,
     required this.at,
     required this.reason,
+    this.replaced,
   });
 
   final String id;
@@ -352,11 +354,15 @@ final class LateArrival {
   final DateTime at;
   final String reason;
 
+  /// What the register said before, if it had been taken.
+  final AttendanceMark? replaced;
+
   Json toJson() => {
     'id': id,
     'studentId': studentId,
     'at': at.toIso8601String(),
     'reason': reason,
+    'replaced': replaced?.name,
   };
 
   factory LateArrival.fromJson(Json j) => LateArrival(
@@ -364,6 +370,7 @@ final class LateArrival {
     studentId: j.str('studentId'),
     at: j.date('at'),
     reason: j.str('reason'),
+    replaced: AttendanceMark.values.asNameMap()[j.strOr('replaced')],
   );
 }
 

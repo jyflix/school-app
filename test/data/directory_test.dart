@@ -60,4 +60,57 @@ void main() {
       expect(size(joined.house), least + 1);
     }
   });
+
+  group('changing class', () {
+    List<String> news(String id) => [
+      for (final a in s.inbox.forPerson(id)) a.title,
+    ];
+
+    test('tells the student, the family and the new class teacher', () {
+      s.directory.moveToClass(Cast.maya, '8A');
+      expect(news(Cast.maya).first, 'You are in 8A now');
+      expect(news(Cast.anita).first, 'Maya is in 8A now');
+      final lead = s.directory.leadOf('8A').id;
+      expect(news(lead).first, 'Maya Fernandes is joining 8A');
+    });
+
+    test('can be undone, roll number and all', () {
+      final before = s.directory.student(Cast.maya);
+      final heard = news(Cast.anita);
+      s.directory
+        ..moveToClass(Cast.maya, '8A')
+        ..undoMove(before);
+      final after = s.directory.student(Cast.maya);
+      expect(after.classId, '8B');
+      expect(after.roll, before.roll);
+      expect(after.inClassSince, before.inClassSince);
+      expect(news(Cast.anita), heard);
+    });
+
+    test('to the class they are in already changes nothing', () {
+      final before = s.directory.student(Cast.maya).toJson();
+      s.directory.moveToClass(Cast.maya, '8B');
+      expect(s.directory.student(Cast.maya).toJson(), before);
+    });
+  });
+
+  test('a new class teacher hears of it, and so do the families', () {
+    List<String> news(String id) => [
+      for (final a in s.inbox.forPerson(id)) a.title,
+    ];
+    s.directory.setHomeroom('8B', Cast.moreno);
+    expect(news(Cast.moreno).first, 'You are the class teacher of 8B now');
+    expect(news(Cast.okafor).first, '8B has a new class teacher');
+    expect(news(Cast.anita).first, '8B has a new class teacher');
+    // A second change takes the place of the first.
+    s.directory.setHomeroom('8B', Cast.okafor);
+    expect(
+      news(Cast.moreno),
+      isNot(contains('You are the class teacher of 8B now')),
+    );
+    expect(
+      news(Cast.anita).where((t) => t == '8B has a new class teacher'),
+      hasLength(1),
+    );
+  });
 }

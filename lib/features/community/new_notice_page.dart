@@ -32,9 +32,6 @@ class _NewNoticePageState extends State<NewNoticePage> {
     super.dispose();
   }
 
-  bool get _dirty =>
-      _title.text.trim().isNotEmpty || _body.text.trim().isNotEmpty;
-
   void _post() {
     final title = _title.text.trim(), body = _body.text.trim();
     final problem = title.isEmpty
@@ -71,28 +68,8 @@ class _NewNoticePageState extends State<NewNoticePage> {
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    return ListenableBuilder(
-      listenable: Listenable.merge([_title, _body]),
-      builder: (context, child) => PopScope(
-        canPop: !_dirty,
-        onPopInvokedWithResult: (popped, _) async {
-          if (popped) return;
-          final leave = await confirm(
-            context,
-            title: 'Leave without posting?',
-            message: 'What you wrote will be lost.',
-            action: 'Leave',
-            cancel: 'Keep writing',
-            danger: true,
-          );
-          if (leave && context.mounted) {
-            _title.clear();
-            _body.clear();
-            Navigator.pop(context);
-          }
-        },
-        child: child!,
-      ),
+    return KeepWriting(
+      fields: [_title, _body],
       child: PageFrame(
         title: 'New notice',
         bottom: Column(

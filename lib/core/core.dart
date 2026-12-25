@@ -23,6 +23,7 @@ export 'widgets/codes.dart';
 export 'widgets/feedback.dart';
 export 'widgets/fields.dart';
 export 'widgets/fit_text.dart';
+export 'widgets/keep_writing.dart';
 export 'widgets/meters.dart';
 export 'widgets/page_frame.dart';
 export 'widgets/paper.dart';

@@ -93,67 +93,72 @@ class _EnquiryFormState extends State<EnquiryForm> {
       if (_checked) setState(() {});
     }
 
-    return PageFrame(
-      title: 'New enquiry',
-      bottom: AppButton('Add enquiry', wide: true, onPressed: _save),
-      children: [
-        AppField(
-          label: 'Student\'s name',
-          controller: _name,
-          capitalization: TextCapitalization.words,
-          action: TextInputAction.next,
-          autofocus: true,
-          error: said(_nameProblem),
-          onChanged: retype,
-        ),
-        const SizedBox(height: 20),
-        const FieldLabel('Grade they would join'),
-        const SizedBox(height: 8),
-        Choices<int>(
-          options: [for (final g in grades) (g, 'Grade $g')],
-          value: _grade,
-          wrap: true,
-          onChanged: (g) => setState(() => _grade = g),
-        ),
-        Unfold(
-          open: _checked && _grade == null,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              'Choose a grade.',
-              style: context.type.small.copyWith(color: context.colors.badText),
+    return KeepWriting(
+      fields: [_name, _guardian, _phone, _note],
+      child: PageFrame(
+        title: 'New enquiry',
+        bottom: AppButton('Add enquiry', wide: true, onPressed: _save),
+        children: [
+          AppField(
+            label: 'Student\'s name',
+            controller: _name,
+            capitalization: TextCapitalization.words,
+            action: TextInputAction.next,
+            autofocus: true,
+            error: said(_nameProblem),
+            onChanged: retype,
+          ),
+          const SizedBox(height: 20),
+          const FieldLabel('Grade they would join'),
+          const SizedBox(height: 8),
+          Choices<int>(
+            options: [for (final g in grades) (g, 'Grade $g')],
+            value: _grade,
+            wrap: true,
+            onChanged: (g) => setState(() => _grade = g),
+          ),
+          Unfold(
+            open: _checked && _grade == null,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Choose a grade.',
+                style: context.type.small.copyWith(
+                  color: context.colors.badText,
+                ),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 20),
-        AppField(
-          label: 'Parent or guardian',
-          controller: _guardian,
-          capitalization: TextCapitalization.words,
-          action: TextInputAction.next,
-          error: said(
-            _guardian.text.trim().isEmpty ? 'Enter who called.' : null,
+          const SizedBox(height: 20),
+          AppField(
+            label: 'Parent or guardian',
+            controller: _guardian,
+            capitalization: TextCapitalization.words,
+            action: TextInputAction.next,
+            error: said(
+              _guardian.text.trim().isEmpty ? 'Enter who called.' : null,
+            ),
+            onChanged: retype,
           ),
-          onChanged: retype,
-        ),
-        const SizedBox(height: 20),
-        AppField(
-          label: 'Their phone number',
-          controller: _phone,
-          keyboard: TextInputType.phone,
-          action: TextInputAction.next,
-          formatters: phoneFormatters,
-          error: said(phoneProblem(_phone.text)),
-          onChanged: retype,
-        ),
-        const SizedBox(height: 20),
-        AppField(
-          label: 'Note',
-          controller: _note,
-          hint: 'What they asked about, or when to call back',
-          lines: 3,
-        ),
-      ],
+          const SizedBox(height: 20),
+          AppField(
+            label: 'Their phone number',
+            controller: _phone,
+            keyboard: TextInputType.phone,
+            action: TextInputAction.next,
+            formatters: phoneFormatters,
+            error: said(phoneProblem(_phone.text)),
+            onChanged: retype,
+          ),
+          const SizedBox(height: 20),
+          AppField(
+            label: 'Note',
+            controller: _note,
+            hint: 'What they asked about, or when to call back',
+            lines: 3,
+          ),
+        ],
+      ),
     );
   }
 }

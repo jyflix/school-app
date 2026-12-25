@@ -7,7 +7,6 @@ import '../../data/data.dart';
 import 'allergy_line.dart';
 import 'family_bits.dart';
 import 'health_bits.dart';
-import 'keep_writing.dart';
 
 /// Logs a visit to the sick bay. As soon as someone is picked, what they are
 /// allergic to comes before anything else.
@@ -83,7 +82,7 @@ class _VisitFormState extends State<VisitForm> {
               .firstOrNull;
 
     return KeepWriting(
-      begun: _wrong.text.trim().isNotEmpty || _done.text.trim().isNotEmpty,
+      fields: [_wrong, _done],
       child: PageFrame(
         title: 'Log a visit',
         bottom: AppButton(

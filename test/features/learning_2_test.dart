@@ -344,7 +344,7 @@ void main() {
     expect(find.text('Unfinished'), findsOneWidget);
     await tester.tap(roundButton('Back'));
     await settle(tester, 900);
-    await tapText(tester, 'Throw it away');
+    await tapText(tester, 'Leave');
     expect(find.text('Cells and energy'), findsOneWidget);
   });
 }

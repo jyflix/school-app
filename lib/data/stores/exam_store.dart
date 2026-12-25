@@ -147,15 +147,51 @@ class ExamStore extends SchoolStore {
 
   // Actions ------------------------------------------------------------------
 
-  void setMark(String paperId, String studentId, double? score) => commit(() {
-    final marks = {...?_marks[paperId]};
-    if (score == null) {
-      marks.remove(studentId);
-    } else {
-      marks[studentId] = score.clamp(0, paper(paperId).maxMarks).toDouble();
-    }
-    _marks = {..._marks, paperId: marks};
-  });
+  /// Gives, changes or takes away a mark. Once the results are out, the student
+  /// and their family hear of it.
+  void setMark(String paperId, String studentId, double? score) {
+    final on = paper(paperId);
+    final before = mark(paperId, studentId);
+    final after = score?.clamp(0, on.maxMarks).toDouble();
+    if (after == before) return;
+    commit(
+      () => _marks = {
+        ..._marks,
+        paperId: {
+          for (final MapEntry(:key, :value) in marksFor(paperId).entries)
+            if (key != studentId) key: value,
+          studentId: ?after,
+        },
+      },
+    );
+    final of = exam(on.examId);
+    if (!of.published) return;
+    final about = 'mark/$paperId/$studentId';
+    inbox.withdraw(about);
+    if (after == null) return;
+    final student = directory.student(studentId);
+    final what =
+        '${DirectoryStore.subject(on.subjectId).name} mark '
+        '${before == null ? 'is in' : 'has changed'}';
+    final marks = '${of.name}: ${tidyScore(after)} out of ${on.maxMarks}.';
+    inbox
+      ..notify(
+        [studentId],
+        kind: AlertKind.grade,
+        title: 'Your $what',
+        body: marks,
+        link: 'reportCard:${of.id}',
+        about: about,
+      )
+      ..notify(
+        student.guardianIds,
+        kind: AlertKind.grade,
+        title: "${student.firstName}'s $what",
+        body: marks,
+        link: 'reportCard:${of.id}',
+        about: about,
+      );
+  }
 
   void schedule({
     required String name,

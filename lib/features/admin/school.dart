@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/nav.dart';
+import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'bell_line.dart';
 import 'edit_row.dart';
 import 'enquiry_form.dart';
 import 'school_sign.dart';
-import 'week_owner.dart';
 
 enum _View { details, classes, subjects, bells }
 

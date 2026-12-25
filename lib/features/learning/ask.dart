@@ -73,7 +73,7 @@ class _AskPageState extends State<AskPage> {
       context,
       title: 'Leave without asking?',
       message: 'What you have written will be lost.',
-      action: 'Throw it away',
+      action: 'Leave',
       cancel: 'Keep writing',
       danger: true,
     );

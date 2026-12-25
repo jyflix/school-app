@@ -61,117 +61,120 @@ class _NewClubPageState extends State<NewClubPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    return PageFrame(
-      title: 'Start a club',
-      bottom: AppButton('Open the club', wide: true, onPressed: _save),
-      children: [
-        Center(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: Swap(
-              value: _emblem,
-              alignment: Alignment.center,
-              child: ClubPatch(ClubLook.all[_emblem]!, sewn: true, size: 132),
+    return KeepWriting(
+      fields: [_name, _about, _place],
+      child: PageFrame(
+        title: 'Start a club',
+        bottom: AppButton('Open the club', wide: true, onPressed: _save),
+        children: [
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Swap(
+                value: _emblem,
+                alignment: Alignment.center,
+                child: ClubPatch(ClubLook.all[_emblem]!, sewn: true, size: 132),
+              ),
             ),
           ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          child: Row(
-            spacing: 6,
-            children: [
-              for (final MapEntry(:key, value: look) in ClubLook.all.entries)
-                Pressable(
-                  onTap: () {
-                    Haptic.tick(context);
-                    setState(() => _emblem = key);
-                  },
-                  selected: _emblem == key,
-                  label: look.name,
-                  radius: 30,
-                  child: AnimatedContainer(
-                    duration: context.motion(Motion.base),
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _emblem == key
-                            ? p.accent
-                            : p.accent.withValues(alpha: 0),
-                        width: 2.5,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              spacing: 6,
+              children: [
+                for (final MapEntry(:key, value: look) in ClubLook.all.entries)
+                  Pressable(
+                    onTap: () {
+                      Haptic.tick(context);
+                      setState(() => _emblem = key);
+                    },
+                    selected: _emblem == key,
+                    label: look.name,
+                    radius: 30,
+                    child: AnimatedContainer(
+                      duration: context.motion(Motion.base),
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _emblem == key
+                              ? p.accent
+                              : p.accent.withValues(alpha: 0),
+                          width: 2.5,
+                        ),
                       ),
+                      child: ClubPatch(look, sewn: true, size: 48),
                     ),
-                    child: ClubPatch(look, sewn: true, size: 48),
                   ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 26),
+          Shake(
+            trigger: _refused,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 20,
+              children: [
+                AppField(
+                  label: 'Name',
+                  controller: _name,
+                  hint: 'Film making',
+                  error: _missing(_name, 'Give the club a name.'),
+                  maxLength: 30,
+                  onChanged: (_) => setState(() {}),
                 ),
-            ],
+                AppField(
+                  label: 'What do you do there?',
+                  controller: _about,
+                  lines: 2,
+                  error: _missing(_about, 'One sentence is enough.'),
+                  maxLength: 200,
+                  onChanged: (_) => setState(() {}),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const FieldLabel('Which day?'),
+                    const SizedBox(height: 8),
+                    Choices<int>(
+                      wrap: true,
+                      options: [
+                        for (final (i, d) in weekdays.indexed)
+                          (i + 1, d.substring(0, 3)),
+                      ],
+                      value: _day,
+                      onChanged: (d) => setState(() => _day = d),
+                    ),
+                  ],
+                ),
+                TimeField(
+                  label: 'Starts at',
+                  value: _time,
+                  onChanged: (t) => setState(() => _time = t),
+                ),
+                AppField(
+                  label: 'Where',
+                  controller: _place,
+                  hint: 'Room 204',
+                  error: _missing(_place, 'Say where to go.'),
+                  maxLength: 40,
+                  onChanged: (_) => setState(() {}),
+                ),
+                CountField(
+                  label: 'Places',
+                  value: _places,
+                  min: 4,
+                  max: 60,
+                  step: 2,
+                  onChanged: (v) => setState(() => _places = v),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 26),
-        Shake(
-          trigger: _refused,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 20,
-            children: [
-              AppField(
-                label: 'Name',
-                controller: _name,
-                hint: 'Film making',
-                error: _missing(_name, 'Give the club a name.'),
-                maxLength: 30,
-                onChanged: (_) => setState(() {}),
-              ),
-              AppField(
-                label: 'What do you do there?',
-                controller: _about,
-                lines: 2,
-                error: _missing(_about, 'One sentence is enough.'),
-                maxLength: 200,
-                onChanged: (_) => setState(() {}),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const FieldLabel('Which day?'),
-                  const SizedBox(height: 8),
-                  Choices<int>(
-                    wrap: true,
-                    options: [
-                      for (final (i, d) in weekdays.indexed)
-                        (i + 1, d.substring(0, 3)),
-                    ],
-                    value: _day,
-                    onChanged: (d) => setState(() => _day = d),
-                  ),
-                ],
-              ),
-              TimeField(
-                label: 'Starts at',
-                value: _time,
-                onChanged: (t) => setState(() => _time = t),
-              ),
-              AppField(
-                label: 'Where',
-                controller: _place,
-                hint: 'Room 204',
-                error: _missing(_place, 'Say where to go.'),
-                maxLength: 40,
-                onChanged: (_) => setState(() {}),
-              ),
-              CountField(
-                label: 'Places',
-                value: _places,
-                min: 4,
-                max: 60,
-                step: 2,
-                onChanged: (v) => setState(() => _places = v),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

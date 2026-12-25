@@ -554,7 +554,7 @@ void main() {
       await tester.tap(roundButton('Back'));
       await settle(tester, 900);
       expect(find.text('Leave without asking?'), findsOneWidget);
-      await tapText(tester, 'Throw it away');
+      await tapText(tester, 'Leave');
       expect(find.byType(AskPage), findsNothing);
     });
   });

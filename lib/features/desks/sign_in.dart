@@ -148,73 +148,76 @@ class _SignInPageState extends State<SignInPage> {
   Widget _form() {
     void typed(String _) => setState(() {});
     final host = _hostId;
-    return PageFrame(
+    return KeepWriting(
       key: const ValueKey('form'),
-      title: 'Sign in a visitor',
-      bottom: AppButton(
-        'Sign in and print a badge',
-        wide: true,
-        onPressed: _signIn,
+      fields: [_name, _purpose, _phone],
+      child: PageFrame(
+        title: 'Sign in a visitor',
+        bottom: AppButton(
+          'Sign in and print a badge',
+          wide: true,
+          onPressed: _signIn,
+        ),
+        children: [
+          AppField(
+            label: 'Name',
+            controller: _name,
+            focusNode: _nameFocus,
+            autofocus: widget.again == null,
+            capitalization: TextCapitalization.words,
+            action: TextInputAction.done,
+            error: _shown(_nameError),
+            onChanged: typed,
+          ),
+          _BeenBefore(
+            name: _name.text,
+            onPick: (v) {
+              FocusScope.of(context).unfocus();
+              setState(() => _fill(v));
+            },
+          ),
+          const SizedBox(height: 18),
+          PickerField(
+            label: 'Here to see',
+            value: host == null
+                ? null
+                : context.watch<DirectoryStore>().nameOf(host),
+            hint: 'Choose a member of staff',
+            error: _shown(_hostError),
+            onTap: _pickHost,
+          ),
+          const SizedBox(height: 18),
+          AppField(
+            label: 'What for',
+            controller: _purpose,
+            focusNode: _purposeFocus,
+            action: TextInputAction.next,
+            error: _shown(_purposeError),
+            onChanged: typed,
+            onSubmitted: (_) => _phoneFocus.requestFocus(),
+          ),
+          const SizedBox(height: 10),
+          Choices<String>(
+            wrap: true,
+            value: _purpose.text.trim(),
+            options: [for (final u in _usual) (u, u)],
+            onChanged: (v) => setState(() => _purpose.text = v),
+          ),
+          const SizedBox(height: 18),
+          AppField(
+            label: 'Phone',
+            controller: _phone,
+            focusNode: _phoneFocus,
+            keyboard: TextInputType.phone,
+            formatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9+()\- ]')),
+            ],
+            help: 'So the desk can reach them while they are here.',
+            error: _shown(_phoneError),
+            onChanged: typed,
+          ),
+        ],
       ),
-      children: [
-        AppField(
-          label: 'Name',
-          controller: _name,
-          focusNode: _nameFocus,
-          autofocus: widget.again == null,
-          capitalization: TextCapitalization.words,
-          action: TextInputAction.done,
-          error: _shown(_nameError),
-          onChanged: typed,
-        ),
-        _BeenBefore(
-          name: _name.text,
-          onPick: (v) {
-            FocusScope.of(context).unfocus();
-            setState(() => _fill(v));
-          },
-        ),
-        const SizedBox(height: 18),
-        PickerField(
-          label: 'Here to see',
-          value: host == null
-              ? null
-              : context.watch<DirectoryStore>().nameOf(host),
-          hint: 'Choose a member of staff',
-          error: _shown(_hostError),
-          onTap: _pickHost,
-        ),
-        const SizedBox(height: 18),
-        AppField(
-          label: 'What for',
-          controller: _purpose,
-          focusNode: _purposeFocus,
-          action: TextInputAction.next,
-          error: _shown(_purposeError),
-          onChanged: typed,
-          onSubmitted: (_) => _phoneFocus.requestFocus(),
-        ),
-        const SizedBox(height: 10),
-        Choices<String>(
-          wrap: true,
-          value: _purpose.text.trim(),
-          options: [for (final u in _usual) (u, u)],
-          onChanged: (v) => setState(() => _purpose.text = v),
-        ),
-        const SizedBox(height: 18),
-        AppField(
-          label: 'Phone',
-          controller: _phone,
-          focusNode: _phoneFocus,
-          keyboard: TextInputType.phone,
-          formatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9+()\- ]')),
-          ],
-          help: 'So the desk can reach them while they are here.',
-          error: _shown(_phoneError),
-          onChanged: typed,
-        ),
-      ],
     );
   }
 }

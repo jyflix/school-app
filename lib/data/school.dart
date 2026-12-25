@@ -45,13 +45,14 @@ class School {
     final staff = people.whereType<Staff>().toList();
     final lessons = demoLessons();
 
+    final inbox = InboxStore(clock, alerts: demoAlerts(now));
     final directory = DirectoryStore(
       clock,
+      inbox: inbox,
       info: demoSchoolInfo,
       people: people,
       classes: demoClasses,
     );
-    final inbox = InboxStore(clock, alerts: demoAlerts(now));
     final away = demoLeave(now, students, lessons);
     final timetable = TimetableStore(
       clock,

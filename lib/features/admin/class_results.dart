@@ -6,7 +6,6 @@ import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'findings.dart';
-import 'week_owner.dart';
 
 /// Why a class did as it did: its subjects, the students with the lowest marks,
 /// and who to talk to.

@@ -1,10 +1,12 @@
 import '../models/models.dart';
+import 'inbox_store.dart';
 import 'store.dart';
 
 /// Who and what the school is made of: people, classes and subjects.
 class DirectoryStore extends SchoolStore {
   DirectoryStore(
     super.clock, {
+    required this.inbox,
     required this._info,
     required List<Person> people,
     required List<SchoolClass> classes,
@@ -35,6 +37,8 @@ class DirectoryStore extends SchoolStore {
     'spanish',
     'computing',
   ];
+
+  final InboxStore inbox;
 
   SchoolInfo _info;
   Map<String, Person> _people;
@@ -167,14 +171,52 @@ class DirectoryStore extends SchoolStore {
         Staff s => s.copyWith(active: active),
       });
 
-  /// Moves a student to another class, where they get the next roll number.
+  /// Moves a student to another class, where they get the next roll number, and
+  /// tells them, their family and whoever looks after the class.
   void moveToClass(String studentId, String classId) {
-    final roster = studentsIn(classId).where((s) => s.id != studentId);
-    final roll = roster.fold(0, (top, s) => s.roll > top ? s.roll : top) + 1;
-    updatePerson(
-      student(studentId).copyWith(classId: classId, roll: roll, movedOn: now),
-    );
+    final s = student(studentId);
+    if (s.classId == classId) return;
+    final roll =
+        studentsIn(classId).fold(0, (top, s) => s.roll > top ? s.roll : top) +
+        1;
+    updatePerson(s.copyWith(classId: classId, roll: roll, movedOn: now));
+    final lead = leadOf(classId);
+    inbox
+      ..withdraw(_move(studentId))
+      ..notify(
+        [studentId],
+        kind: AlertKind.notice,
+        title: 'You are in $classId now',
+        body: '${lead.displayName} looks after the class.',
+        link: 'timetable',
+        about: _move(studentId),
+      )
+      ..notify(
+        s.guardianIds,
+        kind: AlertKind.notice,
+        title: '${s.firstName} is in $classId now',
+        body: '${lead.displayName} looks after the class.',
+        link: 'child:$studentId',
+        about: _move(studentId),
+      )
+      ..notify(
+        [if (lead.role == Role.teacher) lead.id],
+        kind: AlertKind.notice,
+        title: '${s.name} is joining $classId',
+        body: 'They come from ${s.classId}.',
+        link: 'studentProfile:$studentId',
+        about: _move(studentId),
+      );
   }
+
+  /// Puts a student back as they were [before] a move, as if it had not
+  /// happened.
+  void undoMove(Student before) {
+    updatePerson(before);
+    inbox.withdraw(_move(before.id));
+  }
+
+  static String _move(String studentId) => 'move/$studentId';
 
   /// The house with the fewest students or, among equals, the one with the
   /// fewest in the class.
@@ -257,12 +299,40 @@ class DirectoryStore extends SchoolStore {
     return member;
   }
 
-  void setHomeroom(String classId, String teacherId) => commit(
-    () => _classes = {
-      ..._classes,
-      classId: classById(classId).copyWith(homeroomTeacherId: teacherId),
-    },
-  );
+  /// Gives a class a new class teacher, and tells the teachers and families.
+  void setHomeroom(String classId, String teacherId) {
+    final before = classById(classId).homeroomTeacherId;
+    if (before == teacherId) return;
+    commit(
+      () => _classes = {
+        ..._classes,
+        classId: classById(classId).copyWith(homeroomTeacherId: teacherId),
+      },
+    );
+    final name = staff(teacherId).displayName;
+    final about = 'lead/$classId';
+    inbox
+      ..withdraw(about)
+      ..notify(
+        [teacherId],
+        kind: AlertKind.notice,
+        title: 'You are the class teacher of $classId now',
+        body: 'Its register and time off requests come to you.',
+        link: 'classes:$classId',
+        about: about,
+      )
+      ..notify(
+        [
+          if (staff(before).active) before,
+          for (final s in studentsIn(classId)) ...[s.id, ...s.guardianIds],
+        ],
+        kind: AlertKind.notice,
+        title: '$classId has a new class teacher',
+        body: '$name looks after the class from today.',
+        link: 'directory:$teacherId',
+        about: about,
+      );
+  }
 
   /// A sign-in address made from a name, with a number when someone, here or
   /// left, already has it. Two people with one address would share an account.

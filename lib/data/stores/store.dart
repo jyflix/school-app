@@ -41,6 +41,10 @@ abstract class SchoolStore extends ChangeNotifier {
   }
 }
 
+/// A score as people write it: `18`, or `10.5`.
+String tidyScore(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
 /// Replaces the first item matching [test], keeping order.
 List<T> replaceWhere<T>(
   List<T> items,

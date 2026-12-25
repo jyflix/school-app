@@ -378,17 +378,14 @@ class AttendanceStore extends SchoolStore {
   /// from there.
   void logLate(String studentId, String reason) {
     if (arrivalOf(studentId, now) != null) return;
-    commit(
-      () => _lates = [
-        LateArrival(
-          id: newId('late'),
-          studentId: studentId,
-          at: now,
-          reason: reason,
-        ),
-        ..._lates,
-      ],
+    final arrival = LateArrival(
+      id: newId('late'),
+      studentId: studentId,
+      at: now,
+      reason: reason,
+      replaced: markFor(studentId, now),
     );
+    commit(() => _lates = [arrival, ..._lates]);
     _setMark(studentId, now, AttendanceMark.late);
     final student = directory.student(studentId);
     inbox.notify(
@@ -396,6 +393,33 @@ class AttendanceStore extends SchoolStore {
       kind: AlertKind.attendance,
       title: '${student.firstName} arrived late',
       body: reason,
+      link: 'attendance:$studentId',
+      about: arrival.id,
+    );
+  }
+
+  /// Takes a late arrival off the log when it was a mistake. The register goes
+  /// back to what it said, and a family that had read the news is told.
+  void undoLate(String arrivalId) {
+    final arrival = _lates.where((l) => l.id == arrivalId).firstOrNull;
+    if (arrival == null) return;
+    final LateArrival(:studentId, :at, :replaced) = arrival;
+    commit(() => _lates = _lates.where((l) => l.id != arrivalId).toList());
+    // A register that was taken after the log began from there, so whoever took
+    // it had them in the room.
+    if (markFor(studentId, at) == AttendanceMark.late) {
+      _setMark(studentId, at, replaced ?? AttendanceMark.present);
+    }
+    final student = directory.student(studentId);
+    final mark = markFor(studentId, at);
+    inbox.notify(
+      inbox.withdraw(arrivalId),
+      kind: AlertKind.attendance,
+      title: '${student.firstName} was not late',
+      body: mark == null || mark == AttendanceMark.present
+          ? 'The front desk logged it by mistake.'
+          : 'The front desk logged it by mistake. The register says '
+                '${mark.name}.',
       link: 'attendance:$studentId',
     );
   }

@@ -5,7 +5,6 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'family_bits.dart';
-import 'keep_writing.dart';
 import 'slip_letter.dart';
 import 'slip_replies.dart';
 
@@ -91,10 +90,8 @@ class _NewSlipState extends State<NewSlip> {
     final parents = {for (final s in students) ...s.guardianIds}.length;
     final all = _classes.length == mine.length;
 
-    final begun = _title.text.trim().isNotEmpty || _text.text.trim().isNotEmpty;
-
     return KeepWriting(
-      begun: begun,
+      fields: [_title, _text],
       child: PageFrame(
         title: 'New slip',
         bottom: AppButton(
@@ -185,7 +182,7 @@ class _NewSlipState extends State<NewSlip> {
             onChanged: (d) => setState(() => _due = d),
           ),
           Unfold(
-            open: begun,
+            open: _title.text.trim().isNotEmpty || _text.text.trim().isNotEmpty,
             child: Section(
               title: 'What parents will see',
               child: SlipLetter(

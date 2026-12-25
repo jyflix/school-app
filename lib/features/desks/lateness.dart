@@ -55,6 +55,7 @@ class _Lateness extends StatelessWidget {
     );
     final marks = [for (final d in days) attendance.markFor(student.id, d)];
     final late = marks.where((m) => m == AttendanceMark.late).length;
+    final arrival = attendance.arrivalOf(student.id, today);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -86,6 +87,19 @@ class _Lateness extends StatelessWidget {
               _Reach(g, as: g.relation),
           ],
         ),
+        if (arrival != null) ...[
+          const SizedBox(height: 12),
+          AppButton(
+            'Logged by mistake',
+            kind: ButtonKind.plain,
+            onPressed: () {
+              context.read<FrontDeskStore>().undoLate(arrival.id);
+              Haptic.success(context);
+              Toast.show(context, "${student.firstName}'s entry is gone");
+              Navigator.pop(context);
+            },
+          ),
+        ],
       ],
     );
   }

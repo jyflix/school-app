@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 
@@ -40,18 +41,6 @@ List<Staff> teachersWithLessons(
   for (final s in directory.staffMembers)
     if (s.role == Role.teacher || timetable.teachingLoad(s.id).isNotEmpty) s,
 ]..sort((a, b) => a.lastName.compareTo(b.lastName));
-
-/// Who looks after a class, or null while the last one has left and nobody has
-/// taken over.
-Staff? classTeacher(DirectoryStore directory, SchoolClass c) =>
-    switch (directory.find(c.homeroomTeacherId)) {
-      final Staff s when s.active => s,
-      _ => null,
-    };
-
-/// Their name, or that there is nobody.
-String classTeacherName(DirectoryStore directory, SchoolClass c) =>
-    classTeacher(directory, c)?.displayName ?? 'no class teacher';
 
 /// How many lessons someone teaches in a normal week.
 int lessonsAWeek(TimetableStore timetable, String teacherId) => [

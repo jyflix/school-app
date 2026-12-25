@@ -7,7 +7,6 @@ import '../../app/child_switch.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'family_bits.dart';
-import 'keep_writing.dart';
 import 'leaving_time.dart';
 
 /// Makes a pass for one child: when they leave, who collects them, and why.
@@ -152,7 +151,7 @@ class _GatePassFormState extends State<GatePassForm> {
     final other = _guardian == null;
 
     return KeepWriting(
-      begun: _name.text.trim().isNotEmpty || _reason.text.trim().isNotEmpty,
+      fields: [_name, _reason],
       child: PageFrame(
         title: 'New gate pass',
         bottom: AppButton(

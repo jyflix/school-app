@@ -85,88 +85,94 @@ class _NewBillPageState extends State<NewBillPage> {
     final each = _lines.fold(0, (sum, l) => sum + (l.cents ?? 0));
     final missing = _missing;
     final all = {for (final c in directory.classes) c.id};
-    return PageFrame(
-      title: 'New bill',
-      bottom: missing == null
-          ? MoneySlide(
-              'Slide to send ${Fmt.count(students.length, 'bill')}',
-              icon: Symbols.send_rounded,
-              onDone: _send,
-            )
-          : AppButton(missing, wide: true),
-      children: [
-        AppField(
-          label: 'What is it for?',
-          hint: 'Science fair kit',
-          controller: _title,
-          onChanged: _changed,
-        ),
-        const SizedBox(height: 22),
-        const FieldLabel('Lines on the bill'),
-        const SizedBox(height: 8),
-        for (final l in _lines)
-          Padding(
-            key: ObjectKey(l),
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _LineFields(
-              l,
-              onChanged: _changed,
-              onRemove: _lines.length == 1
-                  ? null
-                  : () => setState(() {
-                      _lines.remove(l);
-                      l.dispose();
-                    }),
-            ),
-          ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton(
-            'Add a line',
-            small: true,
-            kind: ButtonKind.soft,
-            icon: Symbols.add_rounded,
-            onPressed: () => setState(() => _lines.add(_Line())),
-          ),
-        ),
-        const SizedBox(height: 22),
-        const FieldLabel('Who gets it?'),
-        const SizedBox(height: 8),
-        MultiChoices(
-          options: [for (final c in directory.classes) (c.id, c.id)],
-          values: _classes,
-          onChanged: (v) => setState(() => _classes = v),
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton(
-            _classes.length == all.length ? 'Clear' : 'The whole school',
-            small: true,
-            kind: ButtonKind.plain,
-            onPressed: () => setState(
-              () => _classes = _classes.length == all.length ? {} : all,
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        DateField(
-          label: 'When is it due?',
-          value: _dueOn,
-          first: addDays(today, 1),
-          onChanged: (d) => setState(() => _dueOn = d),
-        ),
-        const SizedBox(height: 28),
-        _Preview(
-          title: _title.text.trim(),
-          lines: [
-            for (final l in _lines)
-              if (!l.isEmpty) (l.label.text.trim(), l.cents ?? 0),
-          ],
-          each: each,
-          dueOn: _dueOn,
-          students: students,
-        ),
+    return KeepWriting(
+      fields: [
+        _title,
+        for (final l in _lines) ...[l.label, l.amount],
       ],
+      child: PageFrame(
+        title: 'New bill',
+        bottom: missing == null
+            ? MoneySlide(
+                'Slide to send ${Fmt.count(students.length, 'bill')}',
+                icon: Symbols.send_rounded,
+                onDone: _send,
+              )
+            : AppButton(missing, wide: true),
+        children: [
+          AppField(
+            label: 'What is it for?',
+            hint: 'Science fair kit',
+            controller: _title,
+            onChanged: _changed,
+          ),
+          const SizedBox(height: 22),
+          const FieldLabel('Lines on the bill'),
+          const SizedBox(height: 8),
+          for (final l in _lines)
+            Padding(
+              key: ObjectKey(l),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _LineFields(
+                l,
+                onChanged: _changed,
+                onRemove: _lines.length == 1
+                    ? null
+                    : () => setState(() {
+                        _lines.remove(l);
+                        l.dispose();
+                      }),
+              ),
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton(
+              'Add a line',
+              small: true,
+              kind: ButtonKind.soft,
+              icon: Symbols.add_rounded,
+              onPressed: () => setState(() => _lines.add(_Line())),
+            ),
+          ),
+          const SizedBox(height: 22),
+          const FieldLabel('Who gets it?'),
+          const SizedBox(height: 8),
+          MultiChoices(
+            options: [for (final c in directory.classes) (c.id, c.id)],
+            values: _classes,
+            onChanged: (v) => setState(() => _classes = v),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton(
+              _classes.length == all.length ? 'Clear' : 'The whole school',
+              small: true,
+              kind: ButtonKind.plain,
+              onPressed: () => setState(
+                () => _classes = _classes.length == all.length ? {} : all,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          DateField(
+            label: 'When is it due?',
+            value: _dueOn,
+            first: addDays(today, 1),
+            onChanged: (d) => setState(() => _dueOn = d),
+          ),
+          const SizedBox(height: 28),
+          _Preview(
+            title: _title.text.trim(),
+            lines: [
+              for (final l in _lines)
+                if (!l.isEmpty) (l.label.text.trim(), l.cents ?? 0),
+            ],
+            each: each,
+            dueOn: _dueOn,
+            students: students,
+          ),
+        ],
+      ),
     );
   }
 }

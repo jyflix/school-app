@@ -110,6 +110,18 @@ Future<Student?> pickStudent(
   return person as Student?;
 }
 
+/// Who looks after a class, or null while the last one has left and nobody has
+/// taken over.
+Staff? classTeacher(DirectoryStore directory, SchoolClass c) =>
+    switch (directory.find(c.homeroomTeacherId)) {
+      final Staff s when s.active => s,
+      _ => null,
+    };
+
+/// Their name, or that there is nobody.
+String classTeacherName(DirectoryStore directory, SchoolClass c) =>
+    classTeacher(directory, c)?.displayName ?? 'no class teacher';
+
 /// Picks a class from the ones given, or from every class.
 Future<SchoolClass?> pickClass(
   BuildContext context, {
@@ -126,7 +138,7 @@ Future<SchoolClass?> pickClass(
     label: (c) => c.label,
     detail: (c) =>
         '${Fmt.count(directory.studentsIn(c.id).length, 'student')}, '
-        '${directory.nameOf(c.homeroomTeacherId)}',
+        '${classTeacherName(directory, c)}',
     selected: all.where((c) => c.id == selectedId).firstOrNull,
   );
 }

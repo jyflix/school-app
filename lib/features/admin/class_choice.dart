@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'week_owner.dart';
 
 /// Asks which class an applicant is joining. Null when nobody was placed.
 Future<SchoolClass?> chooseClassFor(BuildContext context, Applicant a) =>

@@ -129,7 +129,7 @@ class _QuizBuilderState extends State<QuizBuilder> {
       message:
           'This quiz has not been given to a class. What you have written '
           'will be lost.',
-      action: 'Throw it away',
+      action: 'Leave',
       cancel: 'Keep writing',
       danger: true,
     );

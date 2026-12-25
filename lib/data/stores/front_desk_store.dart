@@ -259,6 +259,10 @@ class FrontDeskStore extends SchoolStore {
   void logLate(String studentId, String reason) =>
       commit(() => attendance.logLate(studentId, reason));
 
+  /// Takes a late arrival off the log when it was a mistake.
+  void undoLate(String arrivalId) =>
+      commit(() => attendance.undoLate(arrivalId));
+
   // Sick bay -----------------------------------------------------------------
 
   List<HealthVisit> healthVisits({String? studentId}) =>

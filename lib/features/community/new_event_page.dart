@@ -100,127 +100,130 @@ class _NewEventPageState extends State<NewEventPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PageFrame(
-    title: 'New event',
-    bottom: AppButton('Add to the calendar', wide: true, onPressed: _save),
-    children: [
-      Shake(
-        trigger: _refused,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 20,
-          children: [
-            AppField(
-              label: 'Name',
-              controller: _title,
-              hint: 'Book swap',
-              error: _titleError,
-              maxLength: 60,
-              onChanged: (_) => setState(() {}),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const FieldLabel('What kind?'),
-                const SizedBox(height: 8),
-                Choices<EventKind>(
-                  wrap: true,
-                  options: [for (final k in EventKind.values) (k, k.label)],
-                  icons: {for (final k in EventKind.values) k: k.icon},
-                  value: _kind,
-                  onChanged: (k) => setState(() => _kind = k),
-                ),
-              ],
-            ),
-            DateField(
-              label: 'Day',
-              value: _date,
-              first: dayOf(context.fmt.now),
-              last: addDays(context.fmt.now, 365),
-              onChanged: (d) => setState(() => _date = d),
-            ),
-            SwitchRow(
-              title: 'All day',
-              value: _allDay,
-              onChanged: (v) => setState(() => _allDay = v),
-            ),
-            Unfold(
-              open: !_allDay,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => KeepWriting(
+    fields: [_title, _place, _about],
+    child: PageFrame(
+      title: 'New event',
+      bottom: AppButton('Add to the calendar', wide: true, onPressed: _save),
+      children: [
+        Shake(
+          trigger: _refused,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 20,
+            children: [
+              AppField(
+                label: 'Name',
+                controller: _title,
+                hint: 'Book swap',
+                error: _titleError,
+                maxLength: 60,
+                onChanged: (_) => setState(() {}),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 12,
-                    children: [
-                      Expanded(
-                        child: TimeField(
-                          label: 'From',
-                          value: _from,
-                          onChanged: (v) => setState(() {
-                            // Keep the length when only the start moves.
-                            final length = (_to - _from).clamp(15, 600);
-                            _from = v;
-                            _to = (v + length).clamp(0, 23 * 60 + 59);
-                          }),
-                        ),
-                      ),
-                      Expanded(
-                        child: TimeField(
-                          label: 'To',
-                          value: _to,
-                          onChanged: (v) => setState(() => _to = v),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Unfold(
-                    open: _timesWrong || _started,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        _timesWrong
-                            ? 'It has to end after it starts.'
-                            : 'That time has already passed.',
-                        style: context.type.small.copyWith(
-                          color: context.colors.badText,
-                        ),
-                      ),
-                    ),
+                  const FieldLabel('What kind?'),
+                  const SizedBox(height: 8),
+                  Choices<EventKind>(
+                    wrap: true,
+                    options: [for (final k in EventKind.values) (k, k.label)],
+                    icons: {for (final k in EventKind.values) k: k.icon},
+                    value: _kind,
+                    onChanged: (k) => setState(() => _kind = k),
                   ),
                 ],
               ),
-            ),
-            AppField(
-              label: 'Where',
-              controller: _place,
-              hint: 'Main hall',
-              error: _placeError,
-              maxLength: 60,
-              onChanged: (_) => setState(() {}),
-            ),
-            AppField(
-              label: 'What should people know? (optional)',
-              controller: _about,
-              lines: 3,
-              maxLength: 600,
-            ),
-            AudienceField(
-              me: _me,
-              value: _audience,
-              onChanged: (a) => setState(() => _audience = a),
-            ),
-            Unfold(
-              open: _kind != EventKind.holiday,
-              child: SwitchRow(
-                title: 'Ask who is coming',
-                value: _asks,
-                onChanged: (v) => setState(() => _asks = v),
+              DateField(
+                label: 'Day',
+                value: _date,
+                first: dayOf(context.fmt.now),
+                last: addDays(context.fmt.now, 365),
+                onChanged: (d) => setState(() => _date = d),
               ),
-            ),
-          ],
+              SwitchRow(
+                title: 'All day',
+                value: _allDay,
+                onChanged: (v) => setState(() => _allDay = v),
+              ),
+              Unfold(
+                open: !_allDay,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 12,
+                      children: [
+                        Expanded(
+                          child: TimeField(
+                            label: 'From',
+                            value: _from,
+                            onChanged: (v) => setState(() {
+                              // Keep the length when only the start moves.
+                              final length = (_to - _from).clamp(15, 600);
+                              _from = v;
+                              _to = (v + length).clamp(0, 23 * 60 + 59);
+                            }),
+                          ),
+                        ),
+                        Expanded(
+                          child: TimeField(
+                            label: 'To',
+                            value: _to,
+                            onChanged: (v) => setState(() => _to = v),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Unfold(
+                      open: _timesWrong || _started,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          _timesWrong
+                              ? 'It has to end after it starts.'
+                              : 'That time has already passed.',
+                          style: context.type.small.copyWith(
+                            color: context.colors.badText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AppField(
+                label: 'Where',
+                controller: _place,
+                hint: 'Main hall',
+                error: _placeError,
+                maxLength: 60,
+                onChanged: (_) => setState(() {}),
+              ),
+              AppField(
+                label: 'What should people know? (optional)',
+                controller: _about,
+                lines: 3,
+                maxLength: 600,
+              ),
+              AudienceField(
+                me: _me,
+                value: _audience,
+                onChanged: (a) => setState(() => _audience = a),
+              ),
+              Unfold(
+                open: _kind != EventKind.holiday,
+                child: SwitchRow(
+                  title: 'Ask who is coming',
+                  value: _asks,
+                  onChanged: (v) => setState(() => _asks = v),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }

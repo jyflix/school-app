@@ -140,25 +140,28 @@ class _AddBookPageState extends State<AddBookPage> {
   Widget build(BuildContext context) {
     void typed(String _) => setState(() {});
     final digits = [FilteringTextInputFormatter.digitsOnly];
-    return PageFrame(
-      title: 'Add a book',
-      bottom: AppButton('Put it on the shelf', wide: true, onPressed: _save),
-      slivers: [
-        SliverToBoxAdapter(
-          child: _Preview(
-            title: _title.text.trim(),
-            author: _author.text.trim(),
-            genre: _genre,
-            shelf: _shelfError == null
-                ? _shelf.text.trim().toUpperCase()
-                : null,
+    return KeepWriting(
+      fields: [_title, _author, _year, _pages, _shelf, _blurb],
+      child: PageFrame(
+        title: 'Add a book',
+        bottom: AppButton('Put it on the shelf', wide: true, onPressed: _save),
+        slivers: [
+          SliverToBoxAdapter(
+            child: _Preview(
+              title: _title.text.trim(),
+              author: _author.text.trim(),
+              genre: _genre,
+              shelf: _shelfError == null
+                  ? _shelf.text.trim().toUpperCase()
+                  : null,
+            ),
           ),
-        ),
-        PageFrame.gutter(
-          context,
-          sliver: SliverToBoxAdapter(child: _form(typed, digits)),
-        ),
-      ],
+          PageFrame.gutter(
+            context,
+            sliver: SliverToBoxAdapter(child: _form(typed, digits)),
+          ),
+        ],
+      ),
     );
   }
 

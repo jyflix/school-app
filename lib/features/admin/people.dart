@@ -6,7 +6,6 @@ import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'add_person.dart';
-import 'week_owner.dart';
 
 /// Which part of the school a list shows.
 enum _Kind { students, parents, staff, left }

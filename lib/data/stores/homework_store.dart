@@ -239,7 +239,7 @@ class HomeworkStore extends SchoolStore {
     );
     commit(() => _submissions = {..._submissions, next.id: next});
     final student = directory.student(studentId);
-    final marks = '${_tidy(next.score!)} out of ${homework.points}';
+    final marks = '${tidyScore(next.score!)} out of ${homework.points}';
     inbox
       ..withdraw(next.id)
       ..notify(
@@ -288,9 +288,6 @@ class HomeworkStore extends SchoolStore {
   }
 
   static String _nudge(String homeworkId) => '$homeworkId/nudge';
-
-  static String _tidy(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
   @override
   String get key => 'homework';

@@ -214,4 +214,55 @@ void main() {
       expect(mark(id), isNot(AttendanceMark.absent), reason: id);
     }
   });
+
+  group('a late arrival logged by mistake', () {
+    late School s;
+    setUp(() => s = demoSchool());
+    List<String> news(String id) => [
+      for (final a in s.inbox.forPerson(id)) a.title,
+    ];
+    String log() {
+      s.frontDesk.logLate(Cast.maya, 'Overslept');
+      return s.attendance.arrivalOf(Cast.maya, s.clock.today)!.id;
+    }
+
+    test('leaves the log, and the family is not told at all', () {
+      final before = news(Cast.anita);
+      s.frontDesk.undoLate(log());
+      expect(s.attendance.arrivalOf(Cast.maya, s.clock.today), isNull);
+      expect(news(Cast.anita), before);
+    });
+
+    test('puts the register back to what it said', () {
+      s.attendance.take(
+        classId: '8B',
+        date: s.clock.today,
+        marks: {
+          for (final p in s.directory.studentsIn('8B'))
+            p.id: p.id == Cast.maya
+                ? AttendanceMark.absent
+                : AttendanceMark.present,
+        },
+        by: Cast.okafor,
+      );
+      final id = log();
+      expect(
+        s.attendance.markFor(Cast.maya, s.clock.today),
+        AttendanceMark.late,
+      );
+      s.frontDesk.undoLate(id);
+      expect(
+        s.attendance.markFor(Cast.maya, s.clock.today),
+        AttendanceMark.absent,
+      );
+    });
+
+    test('is put right with a parent who had read it', () {
+      final id = log();
+      s.inbox.markRead(s.inbox.forPerson(Cast.anita).first.id);
+      s.frontDesk.undoLate(id);
+      expect(news(Cast.anita).first, 'Maya was not late');
+      expect(news(Cast.anita), isNot(contains('Maya arrived late')));
+    });
+  });
 }

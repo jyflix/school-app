@@ -162,112 +162,117 @@ class _ExamFormState extends State<ExamForm> {
     final classes = context.watch<DirectoryStore>().classes;
     final flags = _flags;
     String? shown(String? problem) => _tried ? problem : null;
-    return PageFrame(
-      title: 'Schedule exams',
-      subtitle: 'One subject each school day',
-      bottom: Shake(
-        trigger: _refused,
-        child: AppButton('Schedule exams', wide: true, onPressed: _save),
-      ),
-      children: steady(context, [
-        ListenableBuilder(
-          listenable: _name,
-          builder: (context, _) => AppField(
-            key: _keys.name,
-            label: 'Name',
-            controller: _name,
-            hint: 'Summer exams',
-            error: shown(_nameProblem(store)),
-            maxLength: 40,
+    return KeepWriting(
+      fields: [_name],
+      child: PageFrame(
+        title: 'Schedule exams',
+        subtitle: 'One subject each school day',
+        bottom: Shake(
+          trigger: _refused,
+          child: AppButton('Schedule exams', wide: true, onPressed: _save),
+        ),
+        children: steady(context, [
+          ListenableBuilder(
+            listenable: _name,
+            builder: (context, _) => AppField(
+              key: _keys.name,
+              label: 'Name',
+              controller: _name,
+              hint: 'Summer exams',
+              error: shown(_nameProblem(store)),
+              maxLength: 40,
+            ),
           ),
-        ),
-        const SizedBox(height: 18),
-        DateField(
-          key: _keys.day,
-          label: 'First day',
-          value: _day,
-          first: nextSchoolDay(today),
-          last: DateTime(today.year + 1, today.month, today.day),
-          schoolDaysOnly: true,
-          // A clash is worth knowing about as soon as there is one.
-          error: _tried || (_day != null && _classes.isNotEmpty)
-              ? _dayProblem(store, fmt)
-              : null,
-          onChanged: (d) => setState(() => _day = d),
-        ),
-        const SizedBox(height: 18),
-        KeyedSubtree(
-          key: _keys.time,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          const SizedBox(height: 18),
+          DateField(
+            key: _keys.day,
+            label: 'First day',
+            value: _day,
+            first: nextSchoolDay(today),
+            last: DateTime(today.year + 1, today.month, today.day),
+            schoolDaysOnly: true,
+            // A clash is worth knowing about as soon as there is one.
+            error: _tried || (_day != null && _classes.isNotEmpty)
+                ? _dayProblem(store, fmt)
+                : null,
+            onChanged: (d) => setState(() => _day = d),
+          ),
+          const SizedBox(height: 18),
+          KeyedSubtree(
+            key: _keys.time,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TimeField(
+                  label: 'Papers start at',
+                  value: _start,
+                  onChanged: (v) => setState(() => _start = v),
+                ),
+                const SizedBox(height: 14),
+                CountField(
+                  label: 'Length',
+                  value: _minutes,
+                  min: 30,
+                  max: 180,
+                  step: 15,
+                  format: Fmt.minutes,
+                  onChanged: (v) => setState(() => _minutes = v),
+                ),
+                _Problem(_timeProblem(fmt)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          Row(
+            key: _keys.classes,
             children: [
-              TimeField(
-                label: 'Papers start at',
-                value: _start,
-                onChanged: (v) => setState(() => _start = v),
+              const Expanded(child: FieldLabel('Classes')),
+              AppButton(
+                _classes.length == classes.length ? 'Clear' : 'Choose all',
+                small: true,
+                kind: ButtonKind.plain,
+                onPressed: () => setState(
+                  () => _classes = _classes.length == classes.length
+                      ? {}
+                      : {for (final c in classes) c.id},
+                ),
               ),
-              const SizedBox(height: 14),
-              CountField(
-                label: 'Length',
-                value: _minutes,
-                min: 30,
-                max: 180,
-                step: 15,
-                format: Fmt.minutes,
-                onChanged: (v) => setState(() => _minutes = v),
-              ),
-              _Problem(_timeProblem(fmt)),
             ],
           ),
-        ),
-        const SizedBox(height: 22),
-        Row(
-          key: _keys.classes,
-          children: [
-            const Expanded(child: FieldLabel('Classes')),
-            AppButton(
-              _classes.length == classes.length ? 'Clear' : 'Choose all',
-              small: true,
-              kind: ButtonKind.plain,
-              onPressed: () => setState(
-                () => _classes = _classes.length == classes.length
-                    ? {}
-                    : {for (final c in classes) c.id},
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        MultiChoices<String>(
-          options: [for (final c in classes) (c.id, c.id)],
-          values: _classes,
-          onChanged: (v) => setState(() => _classes = v),
-        ),
-        _Problem(shown(_classes.isEmpty ? 'Choose at least one class.' : null)),
-        const SizedBox(height: 24),
-        FieldLabel('Subjects', key: _keys.subjects),
-        const SizedBox(height: 10),
-        MultiChoices<String>(
-          options: [
-            for (final s in DirectoryStore.examSubjects)
-              (s, DirectoryStore.subject(s).name),
-          ],
-          values: _subjects,
-          onChanged: (v) => setState(() => _subjects = v),
-        ),
-        _Problem(
-          shown(_subjects.isEmpty ? 'Choose at least one subject.' : null),
-        ),
-        Unfold(
-          open: flags.isNotEmpty,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 28),
-            child: flags.isEmpty
-                ? const SizedBox(width: double.infinity)
-                : _Preview(flags, today: today),
+          const SizedBox(height: 6),
+          MultiChoices<String>(
+            options: [for (final c in classes) (c.id, c.id)],
+            values: _classes,
+            onChanged: (v) => setState(() => _classes = v),
           ),
-        ),
-      ]),
+          _Problem(
+            shown(_classes.isEmpty ? 'Choose at least one class.' : null),
+          ),
+          const SizedBox(height: 24),
+          FieldLabel('Subjects', key: _keys.subjects),
+          const SizedBox(height: 10),
+          MultiChoices<String>(
+            options: [
+              for (final s in DirectoryStore.examSubjects)
+                (s, DirectoryStore.subject(s).name),
+            ],
+            values: _subjects,
+            onChanged: (v) => setState(() => _subjects = v),
+          ),
+          _Problem(
+            shown(_subjects.isEmpty ? 'Choose at least one subject.' : null),
+          ),
+          Unfold(
+            open: flags.isNotEmpty,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 28),
+              child: flags.isEmpty
+                  ? const SizedBox(width: double.infinity)
+                  : _Preview(flags, today: today),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

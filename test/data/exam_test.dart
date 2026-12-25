@@ -70,4 +70,56 @@ void main() {
     s.exams.publish(exam.id);
     expect(s.inbox.forPerson(Cast.maya), hasLength(told));
   });
+
+  group('a mark given after the results are out', () {
+    late School s;
+    setUp(() => s = demoSchool());
+    List<String> news(String id) => [
+      for (final a in s.inbox.forPerson(id)) '${a.title}. ${a.body}',
+    ];
+    ExamPaper paper() => s.exams
+        .papers(classId: '8B', subjectId: 'science')
+        .firstWhere(
+          (p) =>
+              s.exams.exam(p.examId).published &&
+              s.exams.mark(p.id, Cast.maya) != null,
+        );
+
+    test('is news once, however often it changes', () {
+      final p = paper();
+      final before = news(Cast.anita).length;
+      s.exams
+        ..setMark(p.id, Cast.maya, 61)
+        ..setMark(p.id, Cast.maya, 62.5);
+      expect(news(Cast.anita), hasLength(before + 1));
+      expect(
+        news(Cast.anita).first,
+        allOf(startsWith("Maya's Science mark has changed."), contains('62.5')),
+      );
+      expect(
+        news(Cast.maya).first,
+        startsWith('Your Science mark has changed'),
+      );
+    });
+
+    test('that is the same mark is not news', () {
+      final p = paper();
+      final before = news(Cast.maya).length;
+      s.exams.setMark(p.id, Cast.maya, s.exams.mark(p.id, Cast.maya));
+      expect(news(Cast.maya), hasLength(before));
+    });
+
+    test('that fills a gap is in, not changed', () {
+      final p = paper();
+      s.exams
+        ..setMark(p.id, Cast.maya, null)
+        ..setMark(p.id, Cast.maya, 70);
+      expect(news(Cast.maya).first, startsWith('Your Science mark is in'));
+      s.exams.setMark(p.id, Cast.maya, null);
+      expect(
+        news(Cast.maya),
+        isNot(contains(startsWith('Your Science mark is in'))),
+      );
+    });
+  });
 }

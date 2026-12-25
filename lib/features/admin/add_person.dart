@@ -96,42 +96,45 @@ class _AddPersonPageState extends State<AddPersonPage> {
   @override
   Widget build(BuildContext context) {
     final wrong = _checked ? _problems : const <String, String>{};
-    return PageFrame(
-      title: _staff ? 'Add staff' : 'Add a student',
-      bottom: AppButton(
-        _staff ? 'Add to staff' : 'Add student',
-        wide: true,
-        onPressed: _save,
-      ),
-      children: [
-        Segments<bool>(
-          options: const [(false, 'Student'), (true, 'Staff')],
-          value: _staff,
-          onChanged: (v) => setState(() {
-            _staff = v;
-            _checked = false;
-          }),
+    return KeepWriting(
+      fields: [_name, _phone, _guardian, _title, _pay],
+      child: PageFrame(
+        title: _staff ? 'Add staff' : 'Add a student',
+        bottom: AppButton(
+          _staff ? 'Add to staff' : 'Add student',
+          wide: true,
+          onPressed: _save,
         ),
-        const SizedBox(height: 22),
-        AppField(
-          label: 'Full name',
-          controller: _name,
-          capitalization: TextCapitalization.words,
-          error: wrong['name'],
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 20),
-        KeyedSubtree(
-          key: ValueKey(_staff),
-          child: Reveal(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 20,
-              children: _staff ? _staffFields(wrong) : _studentFields(wrong),
+        children: [
+          Segments<bool>(
+            options: const [(false, 'Student'), (true, 'Staff')],
+            value: _staff,
+            onChanged: (v) => setState(() {
+              _staff = v;
+              _checked = false;
+            }),
+          ),
+          const SizedBox(height: 22),
+          AppField(
+            label: 'Full name',
+            controller: _name,
+            capitalization: TextCapitalization.words,
+            error: wrong['name'],
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 20),
+          KeyedSubtree(
+            key: ValueKey(_staff),
+            child: Reveal(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 20,
+                children: _staff ? _staffFields(wrong) : _studentFields(wrong),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

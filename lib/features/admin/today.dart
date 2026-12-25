@@ -10,7 +10,6 @@ import '../transport/transport.dart' show BusAlarms;
 import 'applicants.dart';
 import 'cover_plan.dart';
 import 'school_now.dart';
-import 'week_owner.dart';
 
 /// The principal's day: the school as it is now, then whatever needs a
 /// decision, then who is away, who is visiting and what has been paid.
