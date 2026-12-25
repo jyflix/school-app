@@ -100,6 +100,43 @@ void main() {
       );
     });
 
+    test(
+      'a claim taken back frees the thing, and the desk hears if it knew',
+      () {
+        final before = titles(Cast.mbeki);
+        void slip() => s.community
+          ..claim('lost-2', Cast.maya)
+          ..putBack('lost-2', by: Cast.maya);
+        slip();
+        expect(item('lost-2').status, LostStatus.found);
+        expect(titles(Cast.mbeki), before);
+
+        s.community.claim('lost-2', Cast.maya);
+        s.inbox.markAllRead(Cast.mbeki);
+        s.community.putBack('lost-2', by: Cast.maya);
+        expect(titles(Cast.mbeki), hasLength(before.length + 1));
+        expect(titles(Cast.mbeki).first, contains('Grey hoodie, medium'));
+        expect(titles(Cast.maya).join(), isNot(contains('Grey hoodie')));
+        // Claimed for good, the desk reads only that.
+        s.community.claim('lost-2', Cast.leo);
+        expect(titles(Cast.mbeki), [
+          'Leo Fernandes claimed something',
+          ...before,
+        ]);
+      },
+    );
+
+    test('a find is still news once a claim on it is taken back', () {
+      s.community.reportFound(name: 'Green scarf', place: 'Gym', by: Cast.leo);
+      final scarf = s.community.lostItems
+          .firstWhere((i) => i.name == 'Green scarf')
+          .id;
+      s.community
+        ..claim(scarf, Cast.maya)
+        ..putBack(scarf, by: Cast.maya);
+      expect(titles(Cast.mbeki).first, 'Leo Fernandes found something');
+    });
+
     test('a thing handed over leaves the rail, and can be hung back', () {
       s.community.claim('lost-2', Cast.maya);
       final was = item('lost-2');

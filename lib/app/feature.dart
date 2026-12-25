@@ -185,7 +185,7 @@ enum Feature {
     Role.student,
     Role.parent,
     Role.frontDesk,
-  }, 'sick bay nurse allergies medical'),
+  }, 'sick bay nurse allergy allergies medical medicine'),
   studentProfile(
     'Student profile',
     Symbols.account_box_rounded,

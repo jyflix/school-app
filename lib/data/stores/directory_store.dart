@@ -137,24 +137,31 @@ class DirectoryStore extends SchoolStore {
   }
 
   /// Name search across everyone, best matches first.
-  List<Person> search(String query, {Set<Role>? roles}) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return const [];
-    int rank(Person p) {
-      final name = p.name.toLowerCase();
-      if (name.startsWith(q)) return 0;
-      if (name.split(' ').any((part) => part.startsWith(q))) return 1;
-      return name.contains(q) ? 2 : 3;
-    }
+  List<Person> search(String query) {
+    final ranks = {
+      for (final p in _people.values)
+        if (p.active)
+          if (match(p, query) case final rank?) p: rank,
+    };
+    return ranks.keys.toList()..sort((a, b) {
+      final byRank = ranks[a]!.compareTo(ranks[b]!);
+      return byRank != 0 ? byRank : a.name.compareTo(b.name);
+    });
+  }
 
-    return _people.values
-        .where((p) => p.active && (roles == null || roles.contains(p.role)))
-        .where((p) => rank(p) < 3)
-        .toList()
-      ..sort((a, b) {
-        final byRank = rank(a).compareTo(rank(b));
-        return byRank != 0 ? byRank : a.name.compareTo(b.name);
-      });
+  /// How well a name fits what was typed, best first, or null when it does not.
+  /// Staff go by "Mr Okafor" as well: few people know their first names.
+  static int? match(Person person, String typed) {
+    final words = typed.toLowerCase().split(RegExp(r'[\s.]+'))
+      ..removeWhere((w) => w.isEmpty);
+    if (words.isEmpty) return null;
+    final q = words.join(' ');
+    final name = person.name.toLowerCase();
+    final known = person.displayName.toLowerCase();
+    if (name.startsWith(q) || known.startsWith(q)) return 0;
+    final parts = '$known $name'.split(' ');
+    if (words.every((w) => parts.any((p) => p.startsWith(w)))) return 1;
+    return name.contains(q) ? 2 : null;
   }
 
   // Actions ------------------------------------------------------------------

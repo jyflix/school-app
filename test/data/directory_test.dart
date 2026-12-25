@@ -29,6 +29,20 @@ void main() {
     expect(s.directory.homeroomTeacherOf(Cast.maya).id, Cast.moreno);
   });
 
+  test('staff are found by the name everyone calls them', () {
+    List<String> found(String words) => [
+      for (final p in s.directory.search(words)) p.id,
+    ];
+    for (final words in ['Mr Okafor', 'mr. okafor', 'Mr  O', 'Samuel Okafor']) {
+      expect(found(words).first, Cast.okafor, reason: words);
+    }
+    expect(found('okaf'), [Cast.okafor]);
+    expect(found('Ms Brown').map(s.directory.nameOf), ['Ms Brown']);
+    // Someone whose own name starts that way still comes first.
+    expect(found('Maya').first, Cast.maya);
+    expect(found(' . '), isEmpty);
+  });
+
   test('two people with one name get an address each', () {
     final first = s.directory.student(Cast.maya);
     final second = enrol(first.name);

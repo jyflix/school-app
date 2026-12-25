@@ -6,6 +6,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'calendar_leaf.dart';
 import 'looks.dart';
+import 'one_step.dart';
 
 /// One event: when, where, and whether you are coming.
 class EventPage extends StatelessWidget {
@@ -111,12 +112,15 @@ class EventPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!over && invited) ...[
-                  _Replies(
+                  OneStep(
                     value: event.rsvps[me.id],
-                    onChanged: (r) {
-                      community.reply(event.id, me.id, r);
-                      if (r == Rsvp.going) Haptic.success(context);
-                    },
+                    child: _Replies(
+                      value: event.rsvps[me.id],
+                      onChanged: (r) {
+                        community.reply(event.id, me.id, r);
+                        if (r == Rsvp.going) Haptic.success(context);
+                      },
+                    ),
                   ),
                   const SizedBox(height: 18),
                 ],

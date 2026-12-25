@@ -350,16 +350,22 @@ class CommunityStore extends SchoolStore {
 
   LostItem? _lostItem(String id) => _lost.where((l) => l.id == id).firstOrNull;
 
+  static String _claim(String itemId) => '$itemId/claim';
+
   /// The front desk keeps the lost things, so it hears about finds and claims.
-  void _tellDesk(String title, LostItem item, {required String by}) =>
-      inbox.notify(
-        {directory.firstWithRole(Role.frontDesk).id}..remove(by),
-        kind: AlertKind.help,
-        title: title,
-        body: '${item.name}, found at ${item.place}.',
-        link: 'lostFound',
-        about: item.id,
-      );
+  void _tellDesk(
+    String title,
+    LostItem item, {
+    required String by,
+    required String about,
+  }) => inbox.notify(
+    {directory.firstWithRole(Role.frontDesk).id}..remove(by),
+    kind: AlertKind.help,
+    title: title,
+    body: '${item.name}, found at ${item.place}.',
+    link: 'lostFound',
+    about: about,
+  );
 
   void reportFound({
     required String name,
@@ -375,7 +381,12 @@ class CommunityStore extends SchoolStore {
       foundOn: now,
     );
     commit(() => _lost = [item, ..._lost]);
-    _tellDesk('${directory.nameOf(by)} found something', item, by: by);
+    _tellDesk(
+      '${directory.nameOf(by)} found something',
+      item,
+      by: by,
+      about: item.id,
+    );
   }
 
   void claim(String itemId, String personId) {
@@ -388,14 +399,18 @@ class CommunityStore extends SchoolStore {
         (l) => l.claim(personId),
       ),
     );
+    inbox.withdraw(_claim(itemId));
     _tellDesk(
       '${directory.nameOf(personId)} claimed something',
       item,
       by: personId,
+      about: _claim(itemId),
     );
   }
 
-  /// Hangs a claimed thing up again, when it was not theirs after all.
+  /// Hangs a claimed thing up again, when it was not theirs after all. Whoever
+  /// claimed it hears or, when they gave it up themselves, the front desk if it
+  /// knew.
   void putBack(String itemId, {required String by}) {
     final item = _lostItem(itemId);
     final claimedBy = item?.claimedBy;
@@ -407,22 +422,26 @@ class CommunityStore extends SchoolStore {
         (l) => l.unclaim(),
       ),
     );
-    inbox.withdraw(itemId);
-    if (claimedBy == by) return;
+    final knew = inbox.withdraw(_claim(itemId));
+    final own = claimedBy == by;
     inbox.notify(
-      [claimedBy],
+      own ? knew : [claimedBy],
       kind: AlertKind.help,
       title: '${item.name} is back on the rail',
-      body: 'The front desk put it back. Ask there if it is yours after all.',
+      body: own
+          ? '${directory.nameOf(by)} says it is not theirs after all.'
+          : 'The front desk put it back. Ask there if it is yours after all.',
       link: 'lostFound',
-      about: itemId,
+      about: _claim(itemId),
     );
   }
 
   /// Takes a thing off the rail once its owner has it.
   void handOver(String itemId) {
     commit(() => _lost = _lost.where((l) => l.id != itemId).toList());
-    inbox.withdraw(itemId);
+    inbox
+      ..withdraw(itemId)
+      ..withdraw(_claim(itemId));
   }
 
   /// Hangs a thing back up as it was, after the wrong one was handed over.

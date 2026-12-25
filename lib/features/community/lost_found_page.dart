@@ -303,6 +303,7 @@ class _ItemSheet extends StatelessWidget {
         community.lostItems.where((i) => i.id == opened.id).firstOrNull ??
         opened;
     final claimed = item.status == LostStatus.claimed;
+    final own = item.claimedBy == me.id;
     final staff = me is Staff;
     // The front desk keeps the things and gives them out.
     final keeper = me.role == Role.frontDesk;
@@ -315,6 +316,11 @@ class _ItemSheet extends StatelessWidget {
         action: undo == null ? null : 'Undo',
         onAction: undo,
       );
+    }
+
+    void putBack() {
+      community.putBack(item.id, by: me.id);
+      close('${item.name} is back on the rail');
     }
 
     return Column(
@@ -330,7 +336,7 @@ class _ItemSheet extends StatelessWidget {
           if (claimed)
             (
               'Claimed by',
-              item.claimedBy == me.id
+              own
                   ? 'You'
                   : staff
                   ? directory.nameOf(item.claimedBy)
@@ -354,20 +360,32 @@ class _ItemSheet extends StatelessWidget {
         ],
         if (claimed && keeper)
           AppButton(
-            'Not theirs, put it back',
+            own ? 'It is not mine after all' : 'Not theirs, put it back',
             wide: true,
             kind: ButtonKind.soft,
-            onPressed: () {
-              community.putBack(item.id, by: me.id);
-              close('${item.name} is back on the rail');
+            onPressed: putBack,
+          )
+        else if (own) ...[
+          const Note('Collect it from the front desk.'),
+          const SizedBox(height: 10),
+          AppButton(
+            'It is not mine after all',
+            wide: true,
+            kind: ButtonKind.plain,
+            onPressed: () async {
+              final yes = await confirm(
+                context,
+                title: 'Put it back?',
+                message:
+                    'It hangs on the rail again, where its owner can find it. '
+                    'The front desk will know.',
+                action: 'Put it back',
+              );
+              if (yes && context.mounted) putBack();
             },
-          )
-        else if (claimed)
-          Note(
-            item.claimedBy == me.id
-                ? 'Collect it from the front desk.'
-                : 'If this is yours after all, ask at the front desk.',
-          )
+          ),
+        ] else if (claimed)
+          const Note('If this is yours after all, ask at the front desk.')
         else
           AppButton(
             'This is mine',
@@ -379,6 +397,7 @@ class _ItemSheet extends StatelessWidget {
                 keeper
                     ? 'Marked as yours'
                     : 'The front desk will keep it for you',
+                undo: () => community.putBack(item.id, by: me.id),
               );
             },
           ),

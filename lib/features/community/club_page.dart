@@ -8,6 +8,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'club_patch.dart';
 import 'clubs_page.dart' show nextMeeting, weekdays;
+import 'one_step.dart';
 
 /// One club: what it is, when it meets, and a way in.
 class ClubPage extends StatelessWidget {
@@ -48,7 +49,10 @@ class ClubPage extends StatelessWidget {
           '${club.place}',
       bottom: student == null
           ? null
-          : _JoinButton(club, student: student, joined: joined),
+          : OneStep(
+              value: joined,
+              child: _JoinButton(club, student: student, joined: joined),
+            ),
       children: [
         const ChildSwitch(),
         Center(

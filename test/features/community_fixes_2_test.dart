@@ -173,4 +173,95 @@ void main() {
     expect(s.session.focusStudent.id, Cast.leo);
     expect(find.textContaining('Diallo'), findsNothing);
   });
+
+  testWidgets('a thing claimed by mistake can be given back', (tester) async {
+    LostStatus bottle() =>
+        s.community.lostItems.firstWhere((i) => i.id == 'lost-1').status;
+    await _open(tester, s, Feature.lostFound, as: Cast.maya);
+    await _tap(tester, find.text('Blue water bottle'));
+    await _tap(tester, find.text('This is mine'));
+    expect(bottle(), LostStatus.claimed);
+    await _tap(tester, find.text('Undo'));
+    expect(bottle(), LostStatus.found);
+
+    s.community.claim('lost-1', Cast.maya);
+    for (final (tag, size, scale, brightness) in [
+      ('light', Screens.phone, 1.0, Brightness.light),
+      ('dark', Screens.phone, 1.0, Brightness.dark),
+      ('small', Screens.small, 1.6, Brightness.light),
+    ]) {
+      await _open(
+        tester,
+        s,
+        Feature.lostFound,
+        as: Cast.maya,
+        size: size,
+        textScale: scale,
+        brightness: brightness,
+      );
+      await _tap(tester, find.text('Blue water bottle'));
+      await shot(tester, 'claimed-$tag');
+      await _tap(tester, find.text('It is not mine after all'));
+      await shot(tester, 'claimed-ask-$tag');
+      expect(tester.takeException(), isNull);
+    }
+    await _tap(tester, find.text('Put it back'));
+    expect(bottle(), LostStatus.found);
+
+    // Nobody can do that for someone else.
+    s.community.claim('lost-1', Cast.maya);
+    await _open(tester, s, Feature.lostFound, as: Cast.anita);
+    await _tap(tester, find.text('Blue water bottle'));
+    expect(find.text('It is not mine after all'), findsNothing);
+  });
+
+  group('a double tap takes one step', () {
+    Future<void> twice(WidgetTester tester, Finder button, int gap) async {
+      final at = tester.getCenter(button);
+      await tester.tapAt(at);
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: gap));
+      await tester.tapAt(at);
+      await settle(tester, 1200);
+    }
+
+    for (final gap in [90, 250, 400]) {
+      testWidgets('with a request, $gap ms apart', (tester) async {
+        final id = s.frontDesk
+            .raise(
+              title: 'Lights',
+              details: '',
+              area: TicketArea.building,
+              raisedBy: Cast.okafor,
+            )
+            .id;
+        await _open(tester, s, Feature.helpdesk, as: Cast.mbeki, arg: id);
+        await twice(tester, find.text('Take it on'), gap);
+        expect(s.frontDesk.ticket(id)!.status, TicketStatus.working);
+        await twice(tester, find.text('It is solved'), gap);
+        expect(s.frontDesk.ticket(id)!.status, TicketStatus.solved);
+        expect(
+          [
+            for (final a in s.inbox.forPerson(Cast.okafor))
+              if (a.link == 'helpdesk:$id') a.title,
+          ],
+          ['Your request is solved', 'Someone is on it'],
+        );
+      });
+    }
+
+    testWidgets('into a club', (tester) async {
+      await _open(tester, s, Feature.clubs, as: Cast.maya, arg: 'cl-robot');
+      await twice(tester, find.text('Join the club'), 250);
+      expect(s.community.club('cl-robot').memberIds, contains(Cast.maya));
+      expect(find.text('Leave Robotics?'), findsNothing);
+    });
+
+    testWidgets('to an event', (tester) async {
+      await _open(tester, s, Feature.calendar, as: Cast.maya, arg: 'ev-fair');
+      await _tap(tester, find.text('Maybe'));
+      await twice(tester, find.text('Going'), 250);
+      expect(s.community.event('ev-fair')!.rsvps[Cast.maya], Rsvp.going);
+    });
+  });
 }

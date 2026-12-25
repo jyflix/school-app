@@ -162,7 +162,7 @@ class _PersonPickerState extends State<_PersonPicker> {
     final found = [
       for (final p in widget.from)
         if (q.isEmpty ||
-            p.name.toLowerCase().contains(q) ||
+            DirectoryStore.match(p, q) != null ||
             describe(context, p).toLowerCase().contains(q))
           p,
     ];
