@@ -93,6 +93,38 @@ void main() {
     expect(find.text('Maya Fernandes'), findsNothing);
   });
 
+  for (final feature in [Feature.child, Feature.exams]) {
+    testWidgets('a report card opened from ${feature.name} is no longer news', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(390, 1800));
+      final s = demoSchool();
+      final exam = s.exams.published.last;
+      final line = s.exams.report(Cast.leo, exam.id).first;
+      s.inbox.notify(
+        [Cast.anita],
+        kind: AlertKind.grade,
+        title: '${exam.name} results are out',
+        body: 'For every child.',
+        link: 'reportCard:${exam.id}',
+      );
+      s.exams.setMark(line.paper.id, Cast.leo, line.score - 5);
+      Iterable<String> unread() => [
+        for (final a in s.inbox.forPerson(Cast.anita))
+          if (!a.read && a.link!.startsWith('reportCard:')) a.title,
+      ];
+      expect(unread(), hasLength(2));
+
+      await pumpPage(tester, s, appPages.build(feature), role: Role.parent);
+      s.session.pickChild(Cast.leo);
+      await settle(tester);
+      await tester.tap(find.text(exam.name).first);
+      await settle(tester);
+      expect(find.text('Leo Fernandes'), findsOneWidget);
+      expect(unread(), isEmpty);
+    });
+  }
+
   group('picking the other child', () {
     double left(WidgetTester tester, String words) =>
         tester.getTopLeft(find.text(words).first).dx;

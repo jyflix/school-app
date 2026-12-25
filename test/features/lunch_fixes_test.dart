@@ -87,6 +87,22 @@ void main() {
     expect(find.text('Open'), findsOne);
   });
 
+  testWidgets('days and children can be picked back and forth quickly', (
+    tester,
+  ) async {
+    await open(tester);
+    for (final pick in ['18', '17', '18', 'Leo', 'Maya', 'Leo', 'Maya']) {
+      await tester.tap(find.text(pick).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.takeException(), isNull);
+    }
+    await settle(tester, 600);
+    // The menu is still there to choose from.
+    await fill(tester, Cast.maya, _wednesday);
+    expect(find.textContaining('Order lunch for'), findsOne);
+  });
+
   testWidgets('a day with a lunch that is not ordered yet is marked', (
     tester,
   ) async {

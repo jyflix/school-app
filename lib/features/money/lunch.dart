@@ -60,17 +60,22 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
   /// Trays being filled but not ordered yet, by student and day.
   final _drafts = <(String, DateTime), List<String>>{};
 
+  /// How many times another menu has been turned to.
+  int _turns = 0;
+
   /// Where each dish stands on the menu of a day, and on the tray. Two menus are
-  /// on screen for a moment when the student or the day changes, so every menu
-  /// has keys of its own.
-  final _onMenu = <(String, DateTime, String), GlobalKey>{};
+  /// on screen for a moment when the student or the day changes, even two of the
+  /// same day for someone who goes there and back, so every menu has keys of its
+  /// own.
+  final _onMenu = <(String, DateTime, int, String), GlobalKey>{};
   final _onTray = <String, GlobalKey>{};
   final _hops = <_Hop>[];
   int _lands = 0;
 
   GlobalKey Function(Dish) _menuKeys(DateTime day) {
-    final student = widget.student.id;
-    return (d) => _onMenu.putIfAbsent((student, day, d.id), GlobalKey.new);
+    final (student, turn) = (widget.student.id, _turns);
+    return (d) =>
+        _onMenu.putIfAbsent((student, day, turn, d.id), GlobalKey.new);
   }
 
   GlobalKey _trayKey(Dish d) => _onTray.putIfAbsent(d.id, GlobalKey.new);
@@ -78,7 +83,13 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
   @override
   void didUpdateWidget(OrderLunchPage old) {
     super.didUpdateWidget(old);
-    if (old.student.id != widget.student.id) _hops.clear();
+    if (old.student.id != widget.student.id) _turn();
+  }
+
+  /// Turns to another menu. What was on its way to this one's tray stays behind.
+  void _turn() {
+    _turns++;
+    _hops.clear();
   }
 
   void _toggle(DateTime day, Dish dish, List<String> tray) {
@@ -223,8 +234,8 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
               days: week,
               value: day,
               onChanged: (d) => setState(() {
+                if (!sameDay(d, day)) _turn();
                 _day = dayOf(d);
-                _hops.clear();
               }),
               marked: (d) => switch (canteen.orderFor(student.id, d)) {
                 final o? => canteen.clashes(o).isEmpty,
@@ -243,12 +254,13 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
               duration: context.motion(Motion.base),
               switchInCurve: Motion.enter,
               switchOutCurve: Motion.exit,
+              transitionBuilder: crossFade,
               layoutBuilder: (current, previous) => Stack(
                 alignment: Alignment.topCenter,
                 children: [...previous, ?current],
               ),
               child: LunchMenu(
-                key: ValueKey((student.id, day)),
+                key: ValueKey((student.id, day, _turns)),
                 student: student,
                 day: day,
                 placeOf: _menuKeys(day),

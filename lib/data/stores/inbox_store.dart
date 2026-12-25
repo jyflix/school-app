@@ -83,10 +83,14 @@ class InboxStore extends SchoolStore {
     ),
   );
 
-  /// Marks everything about one page as read, once someone has opened it.
+  /// Marks everything about one page as read, once someone has opened it. The
+  /// page about one child, `reportCard:<exam>/<student>`, also has what went
+  /// out to everyone about `reportCard:<exam>`.
   void markAbout(String personId, String link) {
     bool matches(AppAlert a) =>
-        a.personId == personId && !a.read && a.link == link;
+        a.personId == personId &&
+        !a.read &&
+        (a.link == link || link.startsWith('${a.link}/'));
     if (!_alerts.any(matches)) return;
     commit(() => _alerts = replaceWhere(_alerts, matches, (a) => a.markRead()));
   }

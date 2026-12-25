@@ -79,6 +79,7 @@ class RegisterStage extends StatelessWidget {
             children: [
               AnimatedSwitcher(
                 duration: context.motion(Motion.base),
+                transitionBuilder: crossFade,
                 child: listed
                     ? RegisterList(
                         key: const ValueKey('list'),
@@ -161,6 +162,7 @@ class _TheRest extends StatelessWidget {
       // One leaves before the other arrives, so their words never overlap.
       switchInCurve: const Interval(.5, 1),
       switchOutCurve: const Interval(.5, 1),
+      transitionBuilder: crossFade,
       child: waiting
           ? AppButton(
               exceptions ? 'Everyone else is here' : 'Everyone is here',

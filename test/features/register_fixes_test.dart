@@ -64,6 +64,32 @@ void main() {
     expect(find.text('Asked off'), findsOne);
   });
 
+  testWidgets('seats and list can change places back and forth quickly', (
+    tester,
+  ) async {
+    await open(tester);
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(
+        roundButton(i.isEven ? 'Show as a list' : 'Show the seats'),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.takeException(), isNull);
+    }
+    await settle(tester, 600);
+    expect(find.byType(RegisterSeat), findsNWidgets(20));
+  });
+
+  testWidgets('one seat can be tapped round quickly', (tester) async {
+    await open(tester);
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.byType(RegisterSeat).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('the class it opens on starts the line of classes', (
     tester,
   ) async {
