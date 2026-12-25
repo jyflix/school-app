@@ -87,7 +87,8 @@ void main() {
       // The last round is still on its way out when the page is left.
       await tester.pump(const Duration(milliseconds: 120));
       expect(find.byType(CardStack), findsNWidgets(2));
-      await tester.tap(roundButton('Back'));
+      // With the phone's own back button, which is never too early.
+      await tester.binding.handlePopRoute();
       await settle(tester, 900);
       expect(tester.takeException(), isNull);
       expect(find.byType(CardStack), findsNothing);
