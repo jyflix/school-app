@@ -219,7 +219,7 @@ class DirectoryStore extends SchoolStore {
 
   /// Moves a student to another class, where they get the next roll number, and
   /// tells them, their family and whoever looks after the class.
-  void moveToClass(String studentId, String classId) {
+  void moveToClass(String studentId, String classId, {String? by}) {
     final s = student(studentId);
     if (s.classId == classId) return;
     final roll =
@@ -244,15 +244,23 @@ class DirectoryStore extends SchoolStore {
         body: '${lead.displayName} looks after the class.',
         link: 'child:$studentId',
         about: _move(studentId),
-      )
-      ..notify(
-        [if (lead.role == Role.teacher) lead.id],
-        kind: AlertKind.notice,
-        title: '${s.name} is joining $classId',
-        body: 'They come from ${s.classId}.',
-        link: 'studentProfile:$studentId',
-        about: _move(studentId),
       );
+    _tellLead(studentId, 'They come from ${s.classId}.', by: by);
+  }
+
+  /// Tells whoever looks after a student's class that they are joining it,
+  /// unless it was them who put the student there.
+  void _tellLead(String studentId, String body, {String? by}) {
+    final s = student(studentId);
+    final lead = leadOf(s.classId).id;
+    inbox.notify(
+      [if (lead != by) lead],
+      kind: AlertKind.notice,
+      title: '${s.name} is joining ${s.classId}',
+      body: body,
+      link: 'studentProfile:$studentId',
+      about: _move(studentId),
+    );
   }
 
   /// Puts a student back as they were [before] a move, as if it had not
@@ -278,13 +286,15 @@ class DirectoryStore extends SchoolStore {
     });
   }
 
-  /// Enrols a new student, creating or linking the guardian.
+  /// Enrols a new student, creating or linking the guardian, and tells them, the
+  /// family and whoever looks after the class.
   Student enrol({
     required String name,
     required String classId,
     required String guardianName,
     required String guardianPhone,
     House? house,
+    String? by,
   }) {
     final roster = studentsIn(classId);
     final roll = roster.fold(0, (top, s) => s.roll > top ? s.roll : top) + 1;
@@ -318,6 +328,29 @@ class DirectoryStore extends SchoolStore {
     commit(
       () => _people = {..._people, guardian.id: guardian, student.id: student},
     );
+    final welcome = 'Welcome to ${_info.name}';
+    final lead = '${leadOf(classId).displayName} looks after the class.';
+    inbox
+      ..notify(
+        [studentId],
+        kind: AlertKind.notice,
+        title: welcome,
+        body: 'You are in $classId. $lead',
+        link: 'timetable',
+      )
+      ..notify(
+        [guardian.id],
+        kind: AlertKind.notice,
+        // A family with a child here already knows the school.
+        title: existing == null
+            ? welcome
+            : '${student.firstName} is in $classId now',
+        body: existing == null
+            ? '${student.firstName} is in $classId. $lead'
+            : lead,
+        link: 'child:$studentId',
+      );
+    _tellLead(studentId, 'They are new to the school.', by: by);
     return student;
   }
 
@@ -346,36 +379,49 @@ class DirectoryStore extends SchoolStore {
   }
 
   /// Gives a class a new class teacher, and tells the teachers and families.
+  /// When it goes back to whoever had it this morning, only those who had read
+  /// of a change hear that there is none.
   void setHomeroom(String classId, String teacherId) {
-    final before = classById(classId).homeroomTeacherId;
-    if (before == teacherId) return;
-    commit(
-      () => _classes = {
-        ..._classes,
-        classId: classById(classId).copyWith(homeroomTeacherId: teacherId),
-      },
-    );
-    final name = staff(teacherId).displayName;
+    final was = classById(classId);
+    if (was.homeroomTeacherId == teacherId) return;
+    final next = was.handTo(teacherId, clock.today);
+    commit(() => _classes = {..._classes, classId: next});
+
     final about = 'lead/$classId';
+    final slip = teacherId == next.ledBefore;
+    final again = teacherId == was.ledBefore;
+    final old = staff(was.homeroomTeacherId);
+    final unaware = inbox.unreadBy(about);
+    final aware = inbox.withdraw(about, from: slip ? null : unaware);
+    final told = slip
+        ? aware
+        : {
+            teacherId,
+            next.ledBefore!,
+            if (!unaware.contains(old.id)) old.id,
+            for (final s in studentsIn(classId)) ...[s.id, ...s.guardianIds],
+          };
+    final lead = leadOf(classId);
     inbox
-      ..withdraw(about)
       ..notify(
-        [teacherId],
+        told.where((id) => id == lead.id),
         kind: AlertKind.notice,
-        title: 'You are the class teacher of $classId now',
+        title:
+            'You are the class teacher of $classId ${again ? 'again' : 'now'}',
         body: 'Its register and time off requests come to you.',
         link: 'classes:$classId',
         about: about,
       )
       ..notify(
-        [
-          if (staff(before).active) before,
-          for (final s in studentsIn(classId)) ...[s.id, ...s.guardianIds],
-        ],
+        told.where((id) => id != lead.id && person(id).active),
         kind: AlertKind.notice,
-        title: '$classId has a new class teacher',
-        body: '$name looks after the class from today.',
-        link: 'directory:$teacherId',
+        title: again
+            ? '${lead.displayName} looks after $classId again'
+            : '$classId has a new class teacher',
+        body: again
+            ? '${old.displayName} no longer does.'
+            : '${lead.displayName} looks after the class from today.',
+        link: 'directory:${lead.id}',
         about: about,
       );
   }

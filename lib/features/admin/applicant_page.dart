@@ -34,8 +34,9 @@ class _ApplicantPageState extends State<ApplicantPage> {
     if (a.stage != AdmissionStage.offered) return _move(a, a.stage.next!);
     if (_walking) return;
     final store = context.read<AdmissionsStore>();
+    final me = context.read<SessionStore>().me.id;
     final place = await chooseClassFor(context, a);
-    if (place != null) store.enrol(a.id, place.id);
+    if (place != null) store.enrol(a.id, place.id, by: me);
   }
 
   Future<void> _remove(BuildContext context, Applicant a) async {

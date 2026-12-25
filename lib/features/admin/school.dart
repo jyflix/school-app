@@ -275,9 +275,16 @@ class _Classes extends StatelessWidget {
           .where((t) => t.id == c.homeroomTeacherId)
           .firstOrNull,
     );
-    if (picked == null || !context.mounted) return;
-    context.read<DirectoryStore>().setHomeroom(c.id, picked.id);
+    final before = c.homeroomTeacherId;
+    if (picked == null || picked.id == before || !context.mounted) return;
+    directory.setHomeroom(c.id, picked.id);
     Haptic.success(context);
+    Toast.show(
+      context,
+      '${c.id} and its families are told',
+      action: 'Undo',
+      onAction: () => directory.setHomeroom(c.id, before),
+    );
   }
 
   @override

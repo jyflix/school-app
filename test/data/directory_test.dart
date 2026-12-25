@@ -169,7 +169,7 @@ void main() {
     expect(news(Cast.okafor).first, '8B has a new class teacher');
     expect(news(Cast.anita).first, '8B has a new class teacher');
     // A second change takes the place of the first.
-    s.directory.setHomeroom('8B', Cast.okafor);
+    s.directory.setHomeroom('8B', Cast.zhang);
     expect(
       news(Cast.moreno),
       isNot(contains('You are the class teacher of 8B now')),
