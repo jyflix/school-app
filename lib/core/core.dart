@@ -12,6 +12,7 @@ export 'motion/motion.dart';
 export 'motion/pressable.dart';
 export 'motion/resize.dart';
 export 'motion/reveal.dart';
+export 'motion/tap_guard.dart';
 export 'sky/sky_colors.dart';
 export 'sky/sky_hero.dart';
 export 'sky/sky_painter.dart';

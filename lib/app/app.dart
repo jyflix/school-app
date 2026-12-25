@@ -142,7 +142,9 @@ class _Themed extends StatelessWidget {
             // this is where their text gets its style.
             child: DefaultTextStyle(
               style: context.type.body,
-              child: Awake(child: ToastHost(child: child!)),
+              child: Awake(
+                child: TapGuard(child: ToastHost(child: child!)),
+              ),
             ),
           );
         },

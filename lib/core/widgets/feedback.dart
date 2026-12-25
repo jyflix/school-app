@@ -7,6 +7,7 @@ import '../../data/models/people.dart';
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
 import '../motion/reveal.dart';
+import '../motion/tap_guard.dart';
 import '../sky/sky_painter.dart';
 import '../theme/theme.dart';
 import 'buttons.dart';
@@ -306,10 +307,11 @@ Future<T?> showSheet<T>(
 
   /// Colours for the sheet, when they differ from the page's.
   ThemeData? theme,
-}) {
+}) async {
   // A message still on screen would sit on top of the sheet's buttons.
   Toast.clear(context);
-  return showModalBottomSheet<T>(
+  final guard = TapGuard.of(context)?..hold();
+  final answer = await showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useRootNavigator: true,
@@ -333,6 +335,8 @@ Future<T?> showSheet<T>(
       ),
     ),
   );
+  guard?.hold();
+  return answer;
 }
 
 class _Sheet extends StatelessWidget {

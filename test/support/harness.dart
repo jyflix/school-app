@@ -71,7 +71,7 @@ Future<void> pumpPage(
           ),
           child: DefaultTextStyle(
             style: context.type.body,
-            child: ToastHost(child: child!),
+            child: TapGuard(child: ToastHost(child: child!)),
           ),
         ),
         home: page,
