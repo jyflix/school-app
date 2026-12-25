@@ -26,22 +26,18 @@ String? reasonToStay(DirectoryStore directory, Person person, String meId) {
   }
 }
 
-/// Parents with nobody else at the school once [student] has gone.
-List<Guardian> _goingToo(DirectoryStore directory, Student student) => [
-  for (final g in directory.guardiansOf(student.id))
-    if (directory.childrenOf(g.id).every((c) => c.id == student.id)) g,
-];
-
 /// Asks, then marks someone as left. Nothing is deleted. True when they were.
 Future<bool> markAsLeft(BuildContext context, Person person) async {
   final directory = context.read<DirectoryStore>();
-  final timetable = context.read<TimetableStore>();
-  final leave = context.read<LeaveStore>();
-  final canteen = context.read<CanteenStore>();
   final parents = person is Student
-      ? _goingToo(directory, person)
+      ? directory.parentsLeavingWith(person)
       : const <Guardian>[];
-  final lessons = lessonsAWeek(timetable, person.id);
+  final lessons = lessonsAWeek(context.read<TimetableStore>(), person.id);
+  final meetings = context
+      .read<FamilyStore>()
+      .slots(teacherId: person.id)
+      .where((s) => s.isBooked)
+      .length;
   final lastOffice =
       person is Staff &&
       const {
@@ -55,6 +51,10 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
   final leads = [
     for (final c in directory.classes)
       if (c.homeroomTeacherId == person.id) c.id,
+  ];
+  final clubs = [
+    for (final c in context.read<CommunityStore>().clubs)
+      if (c.leadId == person.id) c.name,
   ];
   final sure = await confirm(
     context,
@@ -70,46 +70,24 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
         'Nobody else has this job. Until someone does, messages for the '
             '${person.role.label.toLowerCase()} come to you.',
       if (leads.isNotEmpty) '${Fmt.list(leads)} will need a new class teacher.',
+      if (clubs.isNotEmpty)
+        '${Fmt.list(clubs)} will need someone to run '
+            '${clubs.length == 1 ? 'it' : 'them'}.',
       if (lessons > 0)
         'Their ${Fmt.count(lessons, 'lesson')} a week '
             '${lessons == 1 ? 'needs' : 'need'} cover until you give '
             '${lessons == 1 ? 'it' : 'them'} to someone else.',
       if (context.read<HomeworkStore>().toMark(person.id).isNotEmpty)
         'Homework they have not marked goes to whoever teaches the class next.',
+      if (meetings > 0)
+        '${Fmt.count(meetings, 'family has', 'families have')} booked a '
+            'meeting with them. They are told that it is off.',
     ].join('\n\n'),
     action: 'Mark as left',
     danger: true,
   );
-  if (!sure) return false;
-  directory.setActive(person.id, active: false);
-  for (final g in parents) {
-    directory.setActive(g.id, active: false);
-  }
-  timetable.realignCovers();
-  // Nor is lunch cooked for them. What was paid goes back to the wallet.
-  if (person is Student) canteen.cancelAhead(person.id);
-  // Nobody has to decide about time off for someone who has gone.
-  for (final asker in {
-    person.id,
-    if (person is Student) ...person.guardianIds,
-  }) {
-    for (final r in leave.madeBy(asker)) {
-      if (r.personId == person.id) leave.withdraw(r.id);
-    }
-  }
-  return true;
-}
-
-/// Undoes [markAsLeft], along with any parent who went with a student.
-void bringBack(BuildContext context, Person person) {
-  final directory = context.read<DirectoryStore>();
-  directory.setActive(person.id, active: true);
-  if (person case Student s) {
-    for (final id in s.guardianIds) {
-      if (directory.find(id) case final Guardian g when !g.active) {
-        directory.setActive(g.id, active: true);
-      }
-    }
-  }
-  context.read<TimetableStore>().realignCovers();
+  // Every store works out from this alone what no longer goes ahead, so that
+  // someone who is brought back is back everywhere.
+  if (sure) directory.setActive(person.id, active: false);
+  return sure;
 }

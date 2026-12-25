@@ -137,24 +137,30 @@ class DirectoryStore extends SchoolStore {
   }
 
   /// Name search across everyone, best matches first.
-  List<Person> search(String query, {Set<Role>? roles}) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return const [];
-    int rank(Person p) {
-      final name = p.name.toLowerCase();
-      if (name.startsWith(q)) return 0;
-      if (name.split(' ').any((part) => part.startsWith(q))) return 1;
-      return name.contains(q) ? 2 : 3;
-    }
+  List<Person> search(String query) {
+    final ranks = {
+      for (final p in _people.values)
+        if (p.active) p: ?match(p, query),
+    };
+    return ranks.keys.toList()..sort((a, b) {
+      final byRank = ranks[a]!.compareTo(ranks[b]!);
+      return byRank != 0 ? byRank : a.name.compareTo(b.name);
+    });
+  }
 
-    return _people.values
-        .where((p) => p.active && (roles == null || roles.contains(p.role)))
-        .where((p) => rank(p) < 3)
-        .toList()
-      ..sort((a, b) {
-        final byRank = rank(a).compareTo(rank(b));
-        return byRank != 0 ? byRank : a.name.compareTo(b.name);
-      });
+  /// How well a name fits what was typed, best first, or null when it does not.
+  /// Staff go by "Mr Okafor" as well: few people know their first names.
+  static int? match(Person person, String typed) {
+    final words = typed.toLowerCase().split(RegExp(r'[\s.]+'))
+      ..removeWhere((w) => w.isEmpty);
+    if (words.isEmpty) return null;
+    final q = words.join(' ');
+    final name = person.name.toLowerCase();
+    final known = person.displayName.toLowerCase();
+    if (name.startsWith(q) || known.startsWith(q)) return 0;
+    final parts = '$known $name'.split(' ');
+    if (words.every((w) => parts.any((p) => p.startsWith(w)))) return 1;
+    return name.contains(q) ? 2 : null;
   }
 
   // Actions ------------------------------------------------------------------
@@ -164,14 +170,40 @@ class DirectoryStore extends SchoolStore {
   void updatePerson(Person person) =>
       commit(() => _people = {..._people, person.id: person});
 
-  /// Marks someone as left today, or as back.
+  /// The parents who go when a student does, having no other child here.
+  List<Guardian> parentsLeavingWith(Student student) => [
+    for (final g in guardiansOf(student.id))
+      if (childrenOf(g.id).every((c) => c.id == student.id)) g,
+  ];
+
+  /// Marks someone as left today, or as back. Parents with no other child here
+  /// go with a student, and come back with them.
   void setActive(String personId, {required bool active}) {
+    final who = person(personId);
+    if (who.active == active) return;
+    final parents = switch (who) {
+      Student s when active => [
+        for (final id in s.guardianIds)
+          // Not one who was gone before the student left.
+          if (_people[id] case final Guardian g
+              when !(g.leftOn?.isBefore(s.leftOn!) ?? true))
+            g,
+      ],
+      Student s => parentsLeavingWith(s),
+      _ => const <Guardian>[],
+    };
     DateTime? leftOn() => active ? null : clock.today;
-    updatePerson(switch (person(personId)) {
-      Student s => s.copyWith(leftOn: leftOn),
-      Guardian g => g.copyWith(leftOn: leftOn),
-      Staff s => s.copyWith(leftOn: leftOn),
-    });
+    commit(
+      () => _people = {
+        ..._people,
+        for (final p in [who, ...parents])
+          p.id: switch (p) {
+            Student s => s.copyWith(leftOn: leftOn),
+            Guardian g => g.copyWith(leftOn: leftOn),
+            Staff s => s.copyWith(leftOn: leftOn),
+          },
+      },
+    );
   }
 
   /// Moves a student to another class, where they get the next roll number, and

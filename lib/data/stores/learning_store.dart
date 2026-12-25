@@ -2,6 +2,7 @@ import '../models/models.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
+import 'timetable_store.dart';
 
 /// Quizzes, notes, flashcards, syllabus progress, questions to teachers, and a
 /// student's own planner, focus sessions and mood.
@@ -10,6 +11,7 @@ class LearningStore extends SchoolStore {
     super.clock, {
     required this.directory,
     required this.inbox,
+    required this.timetable,
     required List<Quiz> quizzes,
     required List<QuizAttempt> attempts,
     required this.decks,
@@ -25,10 +27,13 @@ class LearningStore extends SchoolStore {
        _doubts = [...doubts],
        _tasks = [...tasks],
        _focus = [...focus],
-       _moods = [...moods];
+       _moods = [...moods] {
+    timetable.followers.add(_handOver);
+  }
 
   final DirectoryStore directory;
   final InboxStore inbox;
+  final TimetableStore timetable;
 
   final List<FlashDeck> decks;
   final List<StudyNote> notes;
@@ -237,13 +242,45 @@ class LearningStore extends SchoolStore {
       askedAt: now,
     );
     commit(() => _doubts = [d, ..._doubts]);
-    inbox.notify(
-      [teacherId],
-      kind: AlertKind.help,
-      title: '${directory.nameOf(studentId)} has a question',
-      body: question,
-      link: 'questions:${d.id}',
-    );
+    _tellTeacher(d);
+  }
+
+  void _tellTeacher(Doubt d) => inbox.notify(
+    [d.teacherId],
+    kind: AlertKind.help,
+    title: '${directory.nameOf(d.studentId)} has a question',
+    body: d.question,
+    link: 'questions:${d.id}',
+  );
+
+  /// Who answers a question: the teacher it went to or, once they have left,
+  /// whoever has the lessons now.
+  String _answersNow(Doubt d) {
+    if (directory.person(d.teacherId).active) return d.teacherId;
+    return timetable
+            .teachersOf(directory.student(d.studentId).classId)
+            .where((t) => t.subjectId == d.subjectId)
+            .firstOrNull
+            ?.teacherId ??
+        d.teacherId;
+  }
+
+  /// Passes open questions on after a teacher has left.
+  void _handOver() {
+    final moved = [
+      for (final d in _doubts)
+        if (!d.isAnswered)
+          if (_answersNow(d) case final id when id != d.teacherId)
+            d.copyWith(teacherId: id),
+    ];
+    if (moved.isEmpty) return;
+    commit(() {
+      for (final d in moved) {
+        _doubts = replaceWhere(_doubts, (x) => x.id == d.id, (_) => d);
+        answerDrafts.remove(d.id);
+      }
+    });
+    moved.forEach(_tellTeacher);
   }
 
   void answer(String doubtId, String text) {

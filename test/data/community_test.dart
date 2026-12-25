@@ -100,6 +100,43 @@ void main() {
       );
     });
 
+    test(
+      'a claim taken back frees the thing, and the desk hears if it knew',
+      () {
+        final before = titles(Cast.mbeki);
+        void slip() => s.community
+          ..claim('lost-2', Cast.maya)
+          ..putBack('lost-2', by: Cast.maya);
+        slip();
+        expect(item('lost-2').status, LostStatus.found);
+        expect(titles(Cast.mbeki), before);
+
+        s.community.claim('lost-2', Cast.maya);
+        s.inbox.markAllRead(Cast.mbeki);
+        s.community.putBack('lost-2', by: Cast.maya);
+        expect(titles(Cast.mbeki), hasLength(before.length + 1));
+        expect(titles(Cast.mbeki).first, contains('Grey hoodie, medium'));
+        expect(titles(Cast.maya).join(), isNot(contains('Grey hoodie')));
+        // Claimed for good, the desk reads only that.
+        s.community.claim('lost-2', Cast.leo);
+        expect(titles(Cast.mbeki), [
+          'Leo Fernandes claimed something',
+          ...before,
+        ]);
+      },
+    );
+
+    test('a find is still news once a claim on it is taken back', () {
+      s.community.reportFound(name: 'Green scarf', place: 'Gym', by: Cast.leo);
+      final scarf = s.community.lostItems
+          .firstWhere((i) => i.name == 'Green scarf')
+          .id;
+      s.community
+        ..claim(scarf, Cast.maya)
+        ..putBack(scarf, by: Cast.maya);
+      expect(titles(Cast.mbeki).first, 'Leo Fernandes found something');
+    });
+
     test('a thing handed over leaves the rail, and can be hung back', () {
       s.community.claim('lost-2', Cast.maya);
       final was = item('lost-2');
@@ -110,6 +147,160 @@ void main() {
         ..undoHandOver(was);
       expect(item('lost-2').claimedBy, Cast.maya);
       expect(s.community.lostItems, hasLength(5));
+    });
+  });
+
+  group('a club', () {
+    Club robotics() => s.community.club('cl-robot');
+
+    /// Signs students up until there is no place left.
+    void fill() {
+      for (final p in s.directory.students) {
+        if (robotics().isFull) return;
+        if (p.id == Cast.maya || robotics().memberIds.contains(p.id)) continue;
+        s.community.toggleClub('cl-robot', p.id, by: p.id);
+      }
+    }
+
+    test('gives the place of someone who left to someone else', () {
+      fill();
+      expect(
+        s.community.toggleClub('cl-robot', Cast.maya, by: Cast.maya),
+        isFalse,
+      );
+      final gone = robotics().memberIds.first;
+      s.directory.setActive(gone, active: false);
+      expect(robotics().memberIds, isNot(contains(gone)));
+      expect(s.community.clubsOf(gone), isEmpty);
+      expect(
+        s.community.toggleClub('cl-robot', Cast.maya, by: Cast.maya),
+        isTrue,
+      );
+      expect(titles(Cast.zhang).first, 'Maya Fernandes joined Robotics');
+      // Brought back, they are a member again.
+      s.directory.setActive(gone, active: true);
+      expect(robotics().memberIds, containsAll([gone, Cast.maya]));
+    });
+
+    test('tells its leader when a member leaves', () {
+      final old = robotics().memberIds.first;
+      final name = s.directory.nameOf(old);
+      s.community.toggleClub('cl-robot', old, by: old);
+      expect(titles(Cast.zhang).first, '$name left Robotics');
+      expect(
+        s.inbox.forPerson(Cast.zhang).first.body,
+        '13 of 16 places taken.',
+      );
+
+      s.community.toggleClub('cl-robot', Cast.maya, by: Cast.maya);
+      s.inbox.markAllRead(Cast.zhang);
+      s.community.toggleClub('cl-robot', Cast.maya, by: Cast.maya);
+      expect(titles(Cast.zhang).first, 'Maya Fernandes left Robotics');
+      expect(
+        titles(Cast.zhang),
+        isNot(contains('Maya Fernandes joined Robotics')),
+      );
+    });
+
+    test('says nothing to its leader of what was undone unseen', () {
+      final before = titles(Cast.zhang);
+      s.community
+        ..toggleClub('cl-robot', Cast.maya, by: Cast.maya)
+        ..toggleClub('cl-robot', Cast.maya, by: Cast.maya);
+      expect(titles(Cast.zhang), before);
+    });
+
+    test('that closes tells its members and their parents', () {
+      s.community
+        ..toggleClub('cl-robot', Cast.maya, by: Cast.maya)
+        ..toggleClub('cl-robot', Cast.leo, by: Cast.anita);
+      final members = robotics().memberIds;
+      s.community.closeClub('cl-robot', by: Cast.zhang);
+      expect(s.community.clubs.map((c) => c.id), isNot(contains('cl-robot')));
+      for (final id in members) {
+        expect(titles(id).first, 'Robotics has closed');
+      }
+      // Once, although two of her children were in it.
+      final told = s.inbox
+          .forPerson(Cast.anita)
+          .where((a) => a.title == 'Robotics has closed')
+          .toList();
+      expect(told, hasLength(1));
+      expect(told.single.body, contains('Maya'));
+      expect(told.single.body, contains('Leo'));
+      // What had been said of it no longer leads anywhere.
+      expect(titles(Cast.leo), isNot(contains('You are in Robotics')));
+      expect(titles(Cast.zhang).join(), isNot(contains('Robotics')));
+    });
+
+    test('closed by the principal, tells whoever ran it too', () {
+      s.community.closeClub('cl-robot', by: Cast.cho);
+      expect(titles(Cast.zhang).first, 'Robotics has closed');
+      expect(titles(Cast.cho), isNot(contains('Robotics has closed')));
+    });
+
+    test('has nobody to run it once its leader has left', () {
+      Club garden() => s.community.club('cl-garden');
+      expect(s.community.leaderOf(garden())?.id, Cast.okafor);
+      s.directory.setActive(Cast.okafor, active: false);
+      expect(s.community.leaderOf(garden()), isNull);
+
+      s.community.giveClub('cl-garden', Cast.bell, by: Cast.cho);
+      expect(s.community.leaderOf(garden())?.id, Cast.bell);
+      expect(titles(Cast.bell).first, 'You run Eco garden now');
+      expect(titles(Cast.maya).first, 'Mr Bell runs Eco garden now');
+
+      // The wrong person, and taken back at once.
+      s.community.giveClub('cl-garden', Cast.okafor, by: Cast.cho);
+      expect(s.community.leaderOf(garden()), isNull);
+      expect(titles(Cast.bell).join(), isNot(contains('Eco garden')));
+      expect(titles(Cast.maya).join(), isNot(contains('Eco garden')));
+
+      s.directory.setActive(Cast.okafor, active: true);
+      expect(s.community.leaderOf(garden())?.id, Cast.okafor);
+    });
+  });
+
+  group('a poll', () {
+    Poll ask() => s.community.createPoll(
+      question: 'Pizza or pasta?',
+      options: const ['Pizza', 'Pasta'],
+      authorId: Cast.okafor,
+      closesAt: tuesday.add(const Duration(hours: 5)),
+      audience: const Audience(roles: {Role.student}, classIds: {'8B'}),
+    );
+    bool sees(String person, Poll p) =>
+        s.community.pollsFor(person).any((x) => x.id == p.id);
+
+    test('taken back, tells whoever voted or had read of it', () {
+      final poll = ask();
+      final [voted, read, unread] = s.directory
+          .studentsIn('8B')
+          .take(3)
+          .map((p) => p.id)
+          .toList();
+      s.community.vote(poll.id, voted, 0);
+      s.inbox.markRead(s.inbox.forPerson(read).first.id);
+      final before = titles(unread).length;
+      s.community.takeBackPoll(poll.id, by: Cast.okafor);
+      expect(sees(voted, poll), isFalse);
+      expect(titles(voted).first, 'A poll was taken back');
+      expect(titles(read).first, 'A poll was taken back');
+      expect(titles(unread), hasLength(before - 1));
+      expect(titles(Cast.okafor).join(), isNot(contains('poll')));
+    });
+
+    test('takes no vote once it has closed', () {
+      final (school, pass) = tickingSchool();
+      s = school;
+      final poll = ask();
+      expect(s.community.vote(poll.id, Cast.maya, 0), isTrue);
+      pass(const Duration(hours: 6));
+      expect(s.community.vote(poll.id, Cast.maya, 1), isFalse);
+      final now = s.community
+          .pollsFor(Cast.maya)
+          .firstWhere((p) => p.id == poll.id);
+      expect(now.votes[Cast.maya], 0);
     });
   });
 

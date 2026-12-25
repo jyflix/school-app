@@ -7,7 +7,9 @@ import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'club_patch.dart';
-import 'clubs_page.dart' show nextMeeting, weekdays;
+import 'clubs_page.dart' show nextMeeting, runsClubs, weekdays;
+import 'looks.dart';
+import 'one_step.dart';
 
 /// One club: what it is, when it meets, and a way in.
 class ClubPage extends StatelessWidget {
@@ -31,7 +33,8 @@ class ClubPage extends StatelessWidget {
     final family = me is Student || me is Guardian;
     final student = family ? session.focusStudent : null;
     final joined = student != null && club.memberIds.contains(student.id);
-    final lead = directory.find(club.leadId);
+    final lead = community.leaderOf(club);
+    final principal = me.role == Role.admin;
     final fmt = context.fmt;
     final members = [for (final id in club.memberIds) ?directory.find(id)]
       ..sort((a, b) => a.name.compareTo(b.name));
@@ -48,7 +51,10 @@ class ClubPage extends StatelessWidget {
           '${club.place}',
       bottom: student == null
           ? null
-          : _JoinButton(club, student: student, joined: joined),
+          : OneStep(
+              value: joined,
+              child: _JoinButton(club, student: student, joined: joined),
+            ),
       children: [
         const ChildSwitch(),
         Center(
@@ -113,6 +119,27 @@ class ClubPage extends StatelessWidget {
                   ? null
                   : () => context.open(Feature.directory, arg: lead.id),
             ),
+          )
+        else
+          Section(
+            title: 'Needs someone to run it',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${directory.nameOf(club.leadId)} has left the school.',
+                  style: context.type.body,
+                ),
+                if (principal) ...[
+                  const SizedBox(height: 14),
+                  AppButton(
+                    'Choose someone',
+                    kind: ButtonKind.soft,
+                    onPressed: () => _choose(context, club),
+                  ),
+                ],
+              ],
+            ),
           ),
         if (!family)
           Section(
@@ -134,8 +161,63 @@ class ClubPage extends StatelessWidget {
                     ],
                   ),
           ),
+        if (principal || lead?.id == me.id) ...[
+          const SizedBox(height: 24),
+          AppButton(
+            'Close the club',
+            wide: true,
+            kind: ButtonKind.plain,
+            onPressed: () => _close(context, club, lead: lead),
+          ),
+        ],
       ],
     );
+  }
+
+  Future<void> _choose(BuildContext context, Club club) async {
+    final person = await pickPerson(
+      context,
+      title: 'Who runs ${club.name}?',
+      from: [
+        for (final s in byLastName(context.read<DirectoryStore>().staffMembers))
+          if (runsClubs(s.role)) s,
+      ],
+    );
+    if (person == null || !context.mounted) return;
+    final community = context.read<CommunityStore>();
+    final me = context.read<SessionStore>().me.id;
+    community.giveClub(club.id, person.id, by: me);
+    Haptic.success(context);
+    Toast.show(
+      context,
+      '${person.id == me ? 'You run' : '${person.displayName} runs'} '
+      '${club.name} now',
+      action: 'Undo',
+      onAction: () => community.giveClub(club.id, club.leadId, by: me),
+    );
+  }
+
+  Future<void> _close(BuildContext context, Club club, {Person? lead}) async {
+    final me = context.read<SessionStore>().me.id;
+    final members = club.memberIds.length;
+    final told = [
+      if (lead != null && lead.id != me) lead.displayName,
+      if (members > 0) ...[Fmt.count(members, 'member'), 'their parents'],
+    ];
+    final yes = await confirm(
+      context,
+      title: 'Close ${club.name}?',
+      message: [
+        'It comes off the list of clubs.',
+        if (told.isNotEmpty) '${Fmt.list(told)} will hear.',
+      ].join(' '),
+      action: 'Close the club',
+      danger: true,
+    );
+    if (!yes || !context.mounted) return;
+    Navigator.pop(context);
+    Toast.show(context, '${club.name} has closed');
+    context.read<CommunityStore>().closeClub(club.id, by: me);
   }
 }
 

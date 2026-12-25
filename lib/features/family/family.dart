@@ -13,7 +13,7 @@ export 'parent_today.dart' show ParentToday;
 final familyPages = <Feature, PageBuilder>{
   Feature.child: (_) => const ChildPage(),
   Feature.gatePass: (arg) => GatePassPage(id: arg),
-  Feature.meetings: (_) => const MeetingsPage(),
+  Feature.meetings: (arg) => MeetingsPage(childId: arg),
   Feature.consents: (arg) => ConsentsPage(id: arg),
   Feature.health: (arg) => HealthPage(id: arg),
   Feature.leave: (arg) =>

@@ -329,11 +329,21 @@ class _StillMarkingState extends State<_StillMarking> {
           children: [
             for (final MapEntry(key: id, value: papers)
                 in _all ? teachers : teachers.take(_few))
-              AskRow(
-                person: directory.find(id),
-                title: directory.find(id)?.displayName ?? 'No teacher',
-                subtitle: _bySubject(papers),
-              ),
+              if (directory.find(id) case final gone? when !gone.active)
+                RowTile(
+                  leading: Avatar(gone),
+                  title: '${gone.displayName} has left',
+                  subtitle:
+                      '${_bySubject(papers)}. Give the lessons to someone else.',
+                  maxSubtitleLines: 4,
+                  onTap: () => context.open(Feature.timetable, arg: gone.id),
+                )
+              else
+                AskRow(
+                  person: directory.find(id),
+                  title: directory.find(id)?.displayName ?? 'No teacher',
+                  subtitle: _bySubject(papers),
+                ),
           ],
         ),
         if (teachers.length > _few)

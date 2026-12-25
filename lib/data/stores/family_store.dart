@@ -1,56 +1,89 @@
+import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
+import 'timetable_store.dart';
 
 /// Parent-teacher meetings and consent forms.
+///
+/// A meeting takes a teacher who is in that day and a family that is still at
+/// the school. Both are looked up each time, so whoever comes back has their
+/// times and their meetings back.
 class FamilyStore extends SchoolStore {
   FamilyStore(
     super.clock, {
     required this.directory,
     required this.inbox,
+    required this.timetable,
     required List<MeetingSlot> slots,
     required List<ConsentForm> forms,
   }) : _slots = [...slots],
-       _forms = [...forms];
+       _forms = [...forms] {
+    timetable.followers.add(_callOff);
+  }
 
   final DirectoryStore directory;
   final InboxStore inbox;
+  final TimetableStore timetable;
 
   List<MeetingSlot> _slots;
   List<ConsentForm> _forms;
 
-  /// Upcoming slots in time order.
+  /// Booked meetings that are off, as the people in them have been told.
+  Set<String> _off = {};
+
+  /// Upcoming slots in time order, without the days their teacher is away. The
+  /// time of a family that has left is free.
   List<MeetingSlot> slots({String? teacherId, String? guardianId}) =>
       _slots
+          .where((s) => s.endsAt.isAfter(now) && _teacherIn(s))
+          .map((s) => _familyHere(s) ? s : s.free())
           .where(
             (s) =>
-                s.endsAt.isAfter(now) &&
                 (teacherId == null || s.teacherId == teacherId) &&
                 (guardianId == null || s.guardianId == guardianId),
           )
           .toList()
         ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
-  /// Books a slot. Returns false when someone else took it first, or when it
-  /// has begun.
+  bool _here(String? personId) => directory.find(personId)?.active ?? false;
+  bool _teacherIn(MeetingSlot s) => !timetable.isAway(s.teacherId, s.startsAt);
+  bool _familyHere(MeetingSlot s) =>
+      !s.isBooked || (_here(s.guardianId) && _here(s.studentId));
+
+  /// Books a slot. Returns false when someone else took it first, when it has
+  /// begun, or when the teacher is not there after all.
   bool book(
     String slotId, {
     required String guardianId,
     required String studentId,
     String topic = '',
   }) {
-    final slot = _slots.where((s) => s.id == slotId).firstOrNull;
+    final slot = slots().where((s) => s.id == slotId).firstOrNull;
     if (slot == null || slot.isBooked || !slot.startsAt.isAfter(now)) {
       return false;
     }
-    commit(
-      () => _slots = replaceWhere(
-        _slots,
-        (s) => s.id == slotId,
-        (s) => s.book(guardianId, studentId, topic),
-      ),
-    );
+    // This one takes the place of a meeting that was called off.
+    final replaced = {
+      slotId,
+      for (final s in _slots)
+        if (_off.contains(s.id) && s.guardianId == guardianId)
+          if (s.overlaps(slot) ||
+              (s.teacherId == slot.teacherId && s.studentId == studentId))
+            s.id,
+    };
+    commit(() {
+      _off = _off.difference(replaced);
+      _slots = [
+        for (final s in _slots)
+          if (s.id == slotId)
+            s.book(guardianId, studentId, topic)
+          else
+            replaced.contains(s.id) ? s.free() : s,
+      ];
+    });
     inbox.notify(
       [slot.teacherId],
       kind: AlertKind.event,
@@ -67,7 +100,7 @@ class FamilyStore extends SchoolStore {
   /// Calls a meeting off and tells the other side. A time a family gives back
   /// is free again. One the teacher calls off goes, since they cannot make it.
   void cancelBooking(String slotId, {required String by}) {
-    final slot = _slots.where((s) => s.id == slotId).firstOrNull;
+    final slot = slots().where((s) => s.id == slotId).firstOrNull;
     if (slot == null || !slot.isBooked) return;
     final byTeacher = by == slot.teacherId;
     commit(
@@ -85,9 +118,103 @@ class FamilyStore extends SchoolStore {
             '${directory.nameOf(by)} cancelled the meeting about '
             '${directory.nameOf(slot.studentId)}. '
             '${byTeacher ? 'You can book another time.' : 'The time is free again.'}',
-        link: 'meetings',
+        link: byTeacher ? 'meetings:${slot.studentId}' : 'meetings',
       );
   }
+
+  /// Looks again at which booked meetings can go ahead. The people in them hear
+  /// when one is off, and when it is on again after they had read that.
+  void _callOff() {
+    final off = <String>{}, gone = <MeetingSlot>[], back = <MeetingSlot>[];
+    for (final s in _slots) {
+      if (!s.isBooked || !s.startsAt.isAfter(now)) continue;
+      final goesAhead = _teacherIn(s) && _familyHere(s);
+      if (!goesAhead) off.add(s.id);
+      if (goesAhead == _off.contains(s.id)) (goesAhead ? back : gone).add(s);
+    }
+    if (gone.isEmpty && back.isEmpty) return;
+    commit(() => _off = off);
+    gone.forEach(_tellOff);
+    for (final s in back) {
+      for (final id in inbox.withdraw(_offId(s.id))) {
+        _tell(id, s, 'is on after all');
+      }
+    }
+    final days = {
+      for (final s in [...gone, ...back]) (s.teacherId, dayOf(s.startsAt)),
+    };
+    for (final (teacherId, day) in days) {
+      _tellTeacher(teacherId, day);
+    }
+  }
+
+  void _tellOff(MeetingSlot s) {
+    inbox.withdraw(_offId(s.id));
+    final teacher = directory.nameOf(s.teacherId);
+    final String why;
+    if (_teacherIn(s)) {
+      final who = _here(s.studentId) ? s.guardianId : s.studentId;
+      why = '${directory.nameOf(who)} has left the school.';
+      _tell(s.teacherId, s, 'is off', '$why The time is free again.');
+    } else if (!_here(s.teacherId)) {
+      why =
+          '$teacher has left the school. You can book a time with another '
+          'teacher.';
+    } else {
+      final others = slots(teacherId: s.teacherId).any((o) => !o.isBooked);
+      why =
+          '$teacher is away that day. '
+          '${others ? 'You can book another time.' : 'Send a message to find another time.'}';
+    }
+    if (_here(s.guardianId)) _tell(s.guardianId!, s, 'is off', why);
+  }
+
+  void _tell(String to, MeetingSlot s, String how, [String? why]) {
+    final teaching = to == s.teacherId;
+    inbox.notify(
+      [to],
+      kind: AlertKind.event,
+      title:
+          'Your meeting with '
+          '${directory.nameOf(teaching ? s.guardianId : s.teacherId)} $how',
+      body: [
+        '${DateFormat("EEEE d MMMM 'at' h:mm").format(s.startsAt)}, about '
+            '${directory.nameOf(s.studentId)}.',
+        ?why,
+      ].join(' '),
+      link: teaching ? 'meetings' : 'meetings:${s.studentId}',
+      about: _offId(s.id),
+    );
+  }
+
+  /// Tells a teacher once what a day off does to all their meetings of that day.
+  void _tellTeacher(String teacherId, DateTime day) {
+    final off = _offId('$teacherId/${dayKey(day)}');
+    final knew = inbox.withdraw(off).isNotEmpty;
+    final away = timetable.isAway(teacherId, day);
+    if (!_here(teacherId) || !(away || knew)) return;
+    final count = _slots
+        .where((s) => s.teacherId == teacherId && sameDay(s.startsAt, day))
+        .where((s) => s.isBooked && _familyHere(s))
+        .length;
+    final one = count == 1;
+    inbox.notify(
+      [teacherId],
+      kind: AlertKind.event,
+      title:
+          'Your ${one ? 'meeting' : '$count meetings'} on '
+          '${DateFormat('EEEE d MMMM').format(day)} ${one ? 'is' : 'are'} '
+          '${away ? 'off' : 'on after all'}',
+      body: away
+          ? 'You are away, and the ${one ? 'family has' : 'families have'} '
+                'been told.'
+          : 'The ${one ? 'family expects' : 'families expect'} you.',
+      link: 'meetings',
+      about: away ? off : null,
+    );
+  }
+
+  static String _offId(String of) => '$of/off';
 
   /// Adds back-to-back slots for a teacher. Skips any that already exist.
   int openSlots(
@@ -119,9 +246,11 @@ class FamilyStore extends SchoolStore {
     return fresh.length;
   }
 
-  void removeSlot(String slotId) => commit(
-    () => _slots = _slots.where((s) => s.id != slotId || s.isBooked).toList(),
-  );
+  /// Takes a free time off a teacher's sheet.
+  void removeSlot(String slotId) {
+    if (!slots().any((s) => s.id == slotId && !s.isBooked)) return;
+    commit(() => _slots = _slots.where((s) => s.id != slotId).toList());
+  }
 
   /// Every form, newest first.
   List<ConsentForm> get forms => List.unmodifiable(_forms);
@@ -264,12 +393,14 @@ class FamilyStore extends SchoolStore {
   @override
   Json toJson() => {
     'slots': [for (final s in _slots) s.toJson()],
+    'off': _off.toList(),
     'forms': [for (final f in _forms) f.toJson()],
   };
 
   @override
   void restore(Json json) => commit(() {
     _slots = json.list('slots', MeetingSlot.fromJson);
+    _off = json.strings('off').toSet();
     _forms = json.list('forms', ConsentForm.fromJson);
   });
 }

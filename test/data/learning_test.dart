@@ -31,6 +31,44 @@ void main() {
     expect(s.learning.bestAttempt('qz-cells', student.id)!.correct, 6);
   });
 
+  test('an open question goes to whoever has the lessons once its teacher has '
+      'left', () {
+    final s = demoSchool();
+    s.learning
+      ..ask(
+        studentId: Cast.maya,
+        teacherId: Cast.okafor,
+        subjectId: 'science',
+        question: 'Why is the sky blue?',
+      )
+      ..ask(
+        studentId: Cast.maya,
+        teacherId: Cast.okafor,
+        subjectId: 'science',
+        question: 'Why is grass green?',
+      );
+    Doubt find(String question) => s.learning
+        .doubts(studentId: Cast.maya)
+        .firstWhere((d) => d.question == question);
+    s.learning.answer(find('Why is grass green?').id, 'Chlorophyll.');
+
+    s.directory.setActive(Cast.okafor, active: false);
+    expect(find('Why is the sky blue?').teacherId, Cast.okafor);
+    for (var day = 1; day <= 5; day++) {
+      for (final l in s.timetable.weekly(classId: '8B', weekday: day)) {
+        if (l.teacherId != Cast.okafor) continue;
+        s.timetable.setLesson(l.copyWith(teacherId: Cast.lindholm));
+      }
+    }
+    expect(find('Why is the sky blue?').teacherId, Cast.lindholm);
+    expect(find('Why is grass green?').teacherId, Cast.okafor);
+    final heard = [
+      for (final a in s.inbox.forPerson(Cast.lindholm))
+        if (a.body.contains('Why is the sky blue?')) a,
+    ];
+    expect(heard.single.title, contains('Maya Fernandes'));
+  });
+
   test('exam topics come from the syllabus of that class', () {
     final s = demoSchool();
     for (final paper in s.exams.papers(examId: 'ex-final')) {

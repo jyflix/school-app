@@ -1,10 +1,11 @@
 import '../models/models.dart';
+import 'clubs.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
 
 /// Notices, events, polls, clubs, and lost and found.
-class CommunityStore extends SchoolStore {
+class CommunityStore extends SchoolStore with ClubRecords {
   CommunityStore(
     super.clock, {
     required this.directory,
@@ -17,16 +18,18 @@ class CommunityStore extends SchoolStore {
   }) : _notices = [...notices],
        _events = [...events],
        _polls = [...polls],
-       _clubs = [...clubs],
-       _lost = [...lost];
+       _lost = [...lost] {
+    openClubs(clubs);
+  }
 
+  @override
   final DirectoryStore directory;
+  @override
   final InboxStore inbox;
 
   List<Notice> _notices;
   List<SchoolEvent> _events;
   List<Poll> _polls;
-  List<Club> _clubs;
   List<LostItem> _lost;
 
   // Notices ------------------------------------------------------------------
@@ -226,13 +229,18 @@ class CommunityStore extends SchoolStore {
 
   bool isOpen(Poll poll) => poll.closesAt.isAfter(now);
 
-  void vote(String pollId, String personId, int option) => commit(
-    () => _polls = replaceWhere(
-      _polls,
-      (p) => p.id == pollId && isOpen(p),
-      (p) => p.copyWith(votes: {...p.votes, personId: option}),
-    ),
-  );
+  /// False when it came too late to count.
+  bool vote(String pollId, String personId, int option) {
+    if (!_polls.any((p) => p.id == pollId && isOpen(p))) return false;
+    commit(
+      () => _polls = replaceWhere(
+        _polls,
+        (p) => p.id == pollId,
+        (p) => p.copyWith(votes: {...p.votes, personId: option}),
+      ),
+    );
+    return true;
+  }
 
   Poll createPoll({
     required String question,
@@ -259,84 +267,23 @@ class CommunityStore extends SchoolStore {
       title: 'New poll',
       body: question,
       link: 'polls',
+      about: p.id,
     );
     return p;
   }
 
-  // Clubs --------------------------------------------------------------------
-
-  List<Club> get clubs => List.unmodifiable(_clubs);
-  Club club(String id) => _clubs.firstWhere((c) => c.id == id);
-  List<Club> clubsOf(String studentId) =>
-      _clubs.where((c) => c.memberIds.contains(studentId)).toList();
-
-  Club startClub({
-    required String name,
-    required String about,
-    required String leadId,
-    required int weekday,
-    required int time,
-    required String place,
-    required int capacity,
-    String emblem = 'star',
-  }) {
-    final c = Club(
-      id: newId('club'),
-      name: name,
-      about: about,
-      leadId: leadId,
-      weekday: weekday,
-      time: time,
-      place: place,
-      capacity: capacity,
-      memberIds: const {},
-      emblem: emblem,
+  /// Takes a poll back. Whoever voted or had read of it hears.
+  void takeBackPoll(String pollId, {required String by}) {
+    final p = _polls.where((p) => p.id == pollId).firstOrNull;
+    if (p == null) return;
+    commit(() => _polls = _polls.where((p) => p.id != pollId).toList());
+    inbox.notify(
+      {...inbox.withdraw(pollId), ...p.votes.keys, p.authorId}..remove(by),
+      kind: AlertKind.notice,
+      title: 'A poll was taken back',
+      body: '${directory.nameOf(by)} no longer asks: ${p.question}',
+      link: 'polls',
     );
-    commit(() => _clubs = [..._clubs, c]);
-    return c;
-  }
-
-  /// Joins or leaves. Returns false when the club is full. A student hears about
-  /// it when someone else, such as a parent, decided.
-  bool toggleClub(String clubId, String studentId, {required String by}) {
-    final c = club(clubId);
-    final isMember = c.memberIds.contains(studentId);
-    if (!isMember && c.isFull) return false;
-    commit(
-      () => _clubs = replaceWhere(
-        _clubs,
-        (c) => c.id == clubId,
-        (c) => c.copyWith(
-          memberIds: isMember
-              ? ({...c.memberIds}..remove(studentId))
-              : {...c.memberIds, studentId},
-        ),
-      ),
-    );
-    final about = '$clubId/$studentId';
-    inbox.withdraw(about);
-    if (!isMember) {
-      inbox.notify(
-        [c.leadId],
-        kind: AlertKind.event,
-        title: '${directory.nameOf(studentId)} joined ${c.name}',
-        body: '${c.memberIds.length + 1} of ${c.capacity} places taken.',
-        link: 'clubs:$clubId',
-        about: about,
-      );
-    }
-    if (by != studentId) {
-      final who = directory.nameOf(by);
-      inbox.notify(
-        [studentId],
-        kind: AlertKind.event,
-        title: isMember ? 'You have left ${c.name}' : 'You are in ${c.name}',
-        body: isMember ? '$who took you out.' : '$who signed you up.',
-        link: 'clubs:$clubId',
-        about: about,
-      );
-    }
-    return true;
   }
 
   // Lost and found -----------------------------------------------------------
@@ -350,16 +297,22 @@ class CommunityStore extends SchoolStore {
 
   LostItem? _lostItem(String id) => _lost.where((l) => l.id == id).firstOrNull;
 
+  static String _claim(String itemId) => '$itemId/claim';
+
   /// The front desk keeps the lost things, so it hears about finds and claims.
-  void _tellDesk(String title, LostItem item, {required String by}) =>
-      inbox.notify(
-        {directory.firstWithRole(Role.frontDesk).id}..remove(by),
-        kind: AlertKind.help,
-        title: title,
-        body: '${item.name}, found at ${item.place}.',
-        link: 'lostFound',
-        about: item.id,
-      );
+  void _tellDesk(
+    String title,
+    LostItem item, {
+    required String by,
+    required String about,
+  }) => inbox.notify(
+    {directory.firstWithRole(Role.frontDesk).id}..remove(by),
+    kind: AlertKind.help,
+    title: title,
+    body: '${item.name}, found at ${item.place}.',
+    link: 'lostFound',
+    about: about,
+  );
 
   void reportFound({
     required String name,
@@ -375,7 +328,12 @@ class CommunityStore extends SchoolStore {
       foundOn: now,
     );
     commit(() => _lost = [item, ..._lost]);
-    _tellDesk('${directory.nameOf(by)} found something', item, by: by);
+    _tellDesk(
+      '${directory.nameOf(by)} found something',
+      item,
+      by: by,
+      about: item.id,
+    );
   }
 
   void claim(String itemId, String personId) {
@@ -388,14 +346,18 @@ class CommunityStore extends SchoolStore {
         (l) => l.claim(personId),
       ),
     );
+    inbox.withdraw(_claim(itemId));
     _tellDesk(
       '${directory.nameOf(personId)} claimed something',
       item,
       by: personId,
+      about: _claim(itemId),
     );
   }
 
-  /// Hangs a claimed thing up again, when it was not theirs after all.
+  /// Hangs a claimed thing up again, when it was not theirs after all. Whoever
+  /// claimed it hears or, when they gave it up themselves, the front desk if it
+  /// knew.
   void putBack(String itemId, {required String by}) {
     final item = _lostItem(itemId);
     final claimedBy = item?.claimedBy;
@@ -407,22 +369,26 @@ class CommunityStore extends SchoolStore {
         (l) => l.unclaim(),
       ),
     );
-    inbox.withdraw(itemId);
-    if (claimedBy == by) return;
+    final knew = inbox.withdraw(_claim(itemId));
+    final own = claimedBy == by;
     inbox.notify(
-      [claimedBy],
+      own ? knew : [claimedBy],
       kind: AlertKind.help,
       title: '${item.name} is back on the rail',
-      body: 'The front desk put it back. Ask there if it is yours after all.',
+      body: own
+          ? '${directory.nameOf(by)} says it is not theirs after all.'
+          : 'The front desk put it back. Ask there if it is yours after all.',
       link: 'lostFound',
-      about: itemId,
+      about: _claim(itemId),
     );
   }
 
   /// Takes a thing off the rail once its owner has it.
   void handOver(String itemId) {
     commit(() => _lost = _lost.where((l) => l.id != itemId).toList());
-    inbox.withdraw(itemId);
+    inbox
+      ..withdraw(itemId)
+      ..withdraw(_claim(itemId));
   }
 
   /// Hangs a thing back up as it was, after the wrong one was handed over.
@@ -443,7 +409,7 @@ class CommunityStore extends SchoolStore {
     'notices': [for (final n in _notices) n.toJson()],
     'events': [for (final e in _events) e.toJson()],
     'polls': [for (final p in _polls) p.toJson()],
-    'clubs': [for (final c in _clubs) c.toJson()],
+    'clubs': clubsToJson(),
     'lost': [for (final l in _lost) l.toJson()],
   };
 
@@ -452,7 +418,7 @@ class CommunityStore extends SchoolStore {
     _notices = json.list('notices', Notice.fromJson);
     _events = json.list('events', SchoolEvent.fromJson);
     _polls = json.list('polls', Poll.fromJson);
-    _clubs = json.list('clubs', Club.fromJson);
+    restoreClubs(json);
     _lost = json.list('lost', LostItem.fromJson);
   });
 }

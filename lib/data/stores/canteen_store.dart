@@ -20,7 +20,9 @@ class CanteenStore extends SchoolStore {
     required List<MealOrder> orders,
     required List<WalletEntry> wallet,
   }) : _orders = [...orders],
-       _wallet = [...wallet];
+       _wallet = [...wallet] {
+    directory.addListener(_followStudents);
+  }
 
   final DirectoryStore directory;
   final InboxStore inbox;
@@ -39,6 +41,9 @@ class CanteenStore extends SchoolStore {
 
   List<MealOrder> _orders;
   List<WalletEntry> _wallet;
+
+  /// Lunches of students who have left, in case they come back.
+  List<MealOrder> _onHold = [];
 
   Dish dish(String id) => dishes.firstWhere((d) => d.id == id);
 
@@ -164,11 +169,21 @@ class CanteenStore extends SchoolStore {
     return true;
   }
 
-  /// Cancels every lunch a student has coming that is still open.
-  void cancelAhead(String studentId) => _cancel([
-    for (final o in _orders)
-      if (o.studentId == studentId && isOpen(o.date)) o,
-  ]);
+  /// Nothing is cooked for a student who has left, and what was paid goes back
+  /// to the wallet. If they return, so does what can still be cooked.
+  void _followStudents() {
+    bool here(MealOrder o) => directory.student(o.studentId).active;
+    final gone = _orders.where((o) => !here(o) && isOpen(o.date)).toList();
+    final back = _onHold.where(here).toList();
+    if (gone.isEmpty && back.isEmpty) return;
+    commit(() => _onHold = [..._onHold.where((o) => !here(o)), ...gone]);
+    if (gone.isNotEmpty) _cancel(gone);
+    for (final o in back) {
+      if (orderFor(o.studentId, o.date) == null) {
+        order(o.studentId, o.date, o.dishIds);
+      }
+    }
+  }
 
   void _cancel(List<MealOrder> orders) {
     commit(() {
@@ -340,12 +355,14 @@ class CanteenStore extends SchoolStore {
   @override
   Json toJson() => {
     'orders': [for (final o in _orders) o.toJson()],
+    'onHold': [for (final o in _onHold) o.toJson()],
     'wallet': [for (final w in _wallet) w.toJson()],
   };
 
   @override
   void restore(Json json) => commit(() {
     _orders = json.list('orders', MealOrder.fromJson);
+    _onHold = json.list('onHold', MealOrder.fromJson);
     _wallet = json.list('wallet', WalletEntry.fromJson);
   });
 }

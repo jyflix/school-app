@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_app/data/data.dart';
 
@@ -40,6 +42,171 @@ void main() {
     );
     expect(book(slot), isFalse);
     expect(news(Cast.anita).first, contains('book another time'));
+  });
+
+  group('meetings need their teacher', () {
+    /// Books a time of Mr Okafor's for Maya's parent.
+    MeetingSlot booked() {
+      final slot = family
+          .slots(teacherId: Cast.okafor)
+          .firstWhere((slot) => !slot.isBooked);
+      expect(book(slot), isTrue);
+      return slot;
+    }
+
+    void takeOff(String teacher, DateTime day) {
+      s.leave.apply(
+        personId: teacher,
+        requestedBy: teacher,
+        kind: LeaveKind.medical,
+        from: day,
+        to: day,
+        reason: 'An operation on my knee',
+      );
+      s.leave.decide(s.leave.madeBy(teacher).first.id, approve: true);
+    }
+
+    List<String> about(String person, String title) => [
+      for (final n in news(person))
+        if (n.startsWith(title)) n,
+    ];
+
+    test('someone who has left offers no times until they are back', () {
+      final before = family.slots(teacherId: Cast.okafor).length;
+      final slot = family
+          .slots(teacherId: Cast.okafor)
+          .firstWhere((slot) => !slot.isBooked);
+      s.directory.setActive(Cast.okafor, active: false);
+      expect(family.slots(teacherId: Cast.okafor), isEmpty);
+      expect(book(slot), isFalse);
+      s.directory.setActive(Cast.okafor, active: true);
+      expect(family.slots(teacherId: Cast.okafor), hasLength(before));
+      expect(book(slot), isTrue);
+    });
+
+    test('a day off has no times', () {
+      final slot = family
+          .slots(teacherId: Cast.okafor)
+          .firstWhere((slot) => !slot.isBooked);
+      final later = addDays(dayOf(slot.startsAt), 2);
+      family.openSlots(
+        Cast.okafor,
+        later.add(const Duration(hours: 16)),
+        later.add(const Duration(hours: 16, minutes: 30)),
+      );
+      takeOff(Cast.okafor, slot.startsAt);
+      expect(
+        {
+          for (final x in family.slots(teacherId: Cast.okafor))
+            dayOf(x.startsAt),
+        },
+        {later},
+      );
+      expect(book(slot), isFalse);
+    });
+
+    test('a booked meeting is off once the teacher has left', () {
+      final slot = booked();
+      s.directory.setActive(Cast.okafor, active: false);
+      expect(
+        family.slots(guardianId: Cast.anita).map((x) => x.id),
+        isNot(contains(slot.id)),
+      );
+      final heard = about(Cast.anita, 'Your meeting with Mr Okafor is off');
+      expect(heard.single, contains('has left the school'));
+      expect(heard.single, contains('Maya'));
+      // Something else changes, and nobody hears it twice.
+      s.directory.setActive(Cast.costa, active: false);
+      expect(
+        about(Cast.anita, 'Your meeting with Mr Okafor is off'),
+        hasLength(1),
+      );
+    });
+
+    test('a booked meeting on a day off is off, without saying why', () {
+      final slot = booked();
+      takeOff(Cast.okafor, slot.startsAt);
+      expect(
+        family.slots(guardianId: Cast.anita).map((x) => x.id),
+        isNot(contains(slot.id)),
+      );
+      final heard = about(Cast.anita, 'Your meeting with Mr Okafor is off');
+      expect(heard.single, contains('away that day'));
+      expect(heard.single, isNot(contains('knee')));
+      expect(heard.single.toLowerCase(), isNot(contains('medical')));
+      // The teacher knows that the families know.
+      final day = 'on Tuesday 24 March are off';
+      expect(news(Cast.okafor).where((n) => n.contains(day)), hasLength(1));
+    });
+
+    test('a meeting is on again when the teacher is back', () {
+      final slot = booked();
+      final before = news(Cast.anita);
+      s.directory.setActive(Cast.okafor, active: false);
+      s.directory.setActive(Cast.okafor, active: true);
+      expect(
+        family.slots(guardianId: Cast.anita).map((x) => x.id),
+        contains(slot.id),
+      );
+      // It was a slip, and she had not read about it.
+      expect(news(Cast.anita), before);
+
+      s.directory.setActive(Cast.okafor, active: false);
+      s.inbox.markAllRead(Cast.anita);
+      s.directory.setActive(Cast.okafor, active: true);
+      expect(news(Cast.anita).first, contains('is on after all'));
+      expect(about(Cast.anita, 'Your meeting with Mr Okafor is off'), isEmpty);
+    });
+
+    test('a meeting that has been replaced stays off', () {
+      final first = booked();
+      s.directory.setActive(Cast.okafor, active: false);
+      s.inbox.markAllRead(Cast.anita);
+      final second = family
+          .slots()
+          .where((x) => !x.isBooked && x.overlaps(first))
+          .first;
+      expect(book(second), isTrue);
+      final before = news(Cast.anita);
+      s.directory.setActive(Cast.okafor, active: true);
+      final theirs = family.slots(guardianId: Cast.anita).map((x) => x.id);
+      expect(theirs, contains(second.id));
+      expect(theirs, isNot(contains(first.id)));
+      expect(news(Cast.anita), before);
+      expect(
+        family.slots(teacherId: Cast.okafor).where((x) => x.id == first.id),
+        [predicate((MeetingSlot x) => !x.isBooked)],
+      );
+    });
+
+    test('opening the app again tells nobody a second time', () {
+      booked();
+      s.directory.setActive(Cast.okafor, active: false);
+      final told = news(Cast.anita);
+      final saved = [for (final store in s.stores) jsonEncode(store.toJson())];
+      s = demoSchool();
+      for (final (i, json) in saved.indexed) {
+        s.stores[i].restore(jsonDecode(json) as Map<String, Object?>);
+      }
+      s.directory.setActive(Cast.costa, active: false);
+      expect(news(Cast.anita), told);
+    });
+
+    test('a time is free again when the family that had it has left', () {
+      final slot = booked();
+      s.directory.setActive(Cast.maya, active: false);
+      final now = family
+          .slots(teacherId: Cast.okafor)
+          .firstWhere((x) => x.id == slot.id);
+      expect(now.isBooked, isFalse);
+      expect(news(Cast.okafor).first, contains('Maya Fernandes'));
+      expect(news(Cast.okafor).first, contains('free again'));
+      s.directory.setActive(Cast.maya, active: true);
+      expect(
+        family.slots(guardianId: Cast.anita).map((x) => x.id),
+        contains(slot.id),
+      );
+    });
   });
 
   test('a meeting that has begun cannot be booked', () {

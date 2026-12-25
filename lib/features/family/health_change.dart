@@ -105,34 +105,37 @@ class _WriteChangeState extends State<_WriteChange> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      AppField(
-        controller: _text,
-        autofocus: true,
-        lines: 3,
-        hint: 'A new inhaler, to use before PE',
-        error: _tried && _text.text.trim().isEmpty
-            ? 'Write what the school should know.'
-            : null,
-        onChanged: (_) => setState(() {}),
-      ),
-      const SizedBox(height: 18),
-      AppButton(
-        'Send message',
-        wide: true,
-        icon: Symbols.send_rounded,
-        onPressed: () {
-          final text = _text.text.trim();
-          if (text.isEmpty) {
-            Haptic.warn(context);
-            return setState(() => _tried = true);
-          }
-          Navigator.of(context).pop(text);
-        },
-      ),
-    ],
+  Widget build(BuildContext context) => KeepWriting(
+    fields: [_text],
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppField(
+          controller: _text,
+          autofocus: true,
+          lines: 3,
+          hint: 'A new inhaler, to use before PE',
+          error: _tried && _text.text.trim().isEmpty
+              ? 'Write what the school should know.'
+              : null,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 18),
+        AppButton(
+          'Send message',
+          wide: true,
+          icon: Symbols.send_rounded,
+          onPressed: () {
+            final text = _text.text.trim();
+            if (text.isEmpty) {
+              Haptic.warn(context);
+              return setState(() => _tried = true);
+            }
+            Navigator.of(context).pop(text);
+          },
+        ),
+      ],
+    ),
   );
 }
 
@@ -191,18 +194,25 @@ class _EditAllergiesState extends State<_EditAllergies> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      MultiChoices(
-        options: [for (final a in _options) (a, a)],
-        values: _picked,
-        onChanged: (v) => setState(() => _picked = v),
-      ),
-      const SizedBox(height: 16),
-      AppField(controller: _other, label: 'Something else', hint: 'Bee stings'),
-      const SizedBox(height: 18),
-      AppButton('Save allergies', wide: true, onPressed: _save),
-    ],
+  Widget build(BuildContext context) => KeepWriting(
+    fields: [_other],
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MultiChoices(
+          options: [for (final a in _options) (a, a)],
+          values: _picked,
+          onChanged: (v) => setState(() => _picked = v),
+        ),
+        const SizedBox(height: 16),
+        AppField(
+          controller: _other,
+          label: 'Something else',
+          hint: 'Bee stings',
+        ),
+        const SizedBox(height: 18),
+        AppButton('Save allergies', wide: true, onPressed: _save),
+      ],
+    ),
   );
 }

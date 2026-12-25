@@ -16,9 +16,20 @@ class ChatStore extends SchoolStore {
 
   List<ChatThread> _threads;
 
-  /// Most recently active first.
+  /// Messages that were begun and not sent, by conversation and writer. Kept
+  /// until the app closes.
+  final drafts = <String, String>{};
+
+  /// Most recently active first. A chat that nobody has written in yet is only
+  /// there for whoever opened it.
   List<ChatThread> threadsFor(String personId) =>
-      _threads.where((t) => t.memberIds.contains(personId)).toList()
+      _threads
+          .where(
+            (t) => t.isGroup || t.messages.isNotEmpty
+                ? t.memberIds.contains(personId)
+                : t.memberIds.first == personId,
+          )
+          .toList()
         ..sort((a, b) {
           final at = a.last?.sentAt ?? DateTime(2000);
           final bt = b.last?.sentAt ?? DateTime(2000);
@@ -35,6 +46,12 @@ class ChatStore extends SchoolStore {
   Person? partner(ChatThread thread, String me) => thread.isGroup
       ? null
       : directory.find(thread.memberIds.where((id) => id != me).firstOrNull);
+
+  /// Whether everyone else in a conversation has left the school, so that
+  /// nobody would read what is written.
+  bool isOver(ChatThread thread, String me) => !thread.memberIds.any(
+    (id) => id != me && (directory.find(id)?.active ?? false),
+  );
 
   String titleOf(ChatThread thread, String me) =>
       thread.title ?? partner(thread, me)?.displayName ?? 'Conversation';
@@ -74,7 +91,7 @@ class ChatStore extends SchoolStore {
   void send(String threadId, String senderId, String text) {
     final at = now;
     final t = thread(threadId);
-    if (t == null || text.trim().isEmpty) return;
+    if (t == null || text.trim().isEmpty || isOver(t, senderId)) return;
     final message = ChatMessage(
       id: newId('msg'),
       senderId: senderId,

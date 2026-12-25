@@ -286,10 +286,15 @@ final class Doubt {
 
   bool get isAnswered => answer != null;
 
-  Doubt copyWith({String? answer, DateTime? answeredAt, bool? helped}) => Doubt(
+  Doubt copyWith({
+    String? teacherId,
+    String? answer,
+    DateTime? answeredAt,
+    bool? helped,
+  }) => Doubt(
     id: id,
     studentId: studentId,
-    teacherId: teacherId,
+    teacherId: teacherId ?? this.teacherId,
     subjectId: subjectId,
     question: question,
     askedAt: askedAt,

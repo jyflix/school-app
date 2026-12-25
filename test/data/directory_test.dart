@@ -29,6 +29,20 @@ void main() {
     expect(s.directory.homeroomTeacherOf(Cast.maya).id, Cast.moreno);
   });
 
+  test('staff are found by the name everyone calls them', () {
+    List<String> found(String words) => [
+      for (final p in s.directory.search(words)) p.id,
+    ];
+    for (final words in ['Mr Okafor', 'mr. okafor', 'Mr  O', 'Samuel Okafor']) {
+      expect(found(words).first, Cast.okafor, reason: words);
+    }
+    expect(found('okaf'), [Cast.okafor]);
+    expect(found('Ms Brown').map(s.directory.nameOf), ['Ms Brown']);
+    // Someone whose own name starts that way still comes first.
+    expect(found('Maya').first, Cast.maya);
+    expect(found(' . '), isEmpty);
+  });
+
   test('two people with one name get an address each', () {
     final first = s.directory.student(Cast.maya);
     final second = enrol(first.name);
@@ -91,6 +105,58 @@ void main() {
       final before = s.directory.student(Cast.maya).toJson();
       s.directory.moveToClass(Cast.maya, '8B');
       expect(s.directory.student(Cast.maya).toJson(), before);
+    });
+  });
+
+  group('leaving', () {
+    test(
+      'parents with no other child here go and come back with a student',
+      () {
+        bool here(String id) => s.directory.person(id).active;
+        final only = s.directory.students.firstWhere(
+          (x) => s.directory.childrenOf(x.guardianIds.single).length == 1,
+        );
+        s.directory
+          ..setActive(only.id, active: false)
+          ..setActive(Cast.maya, active: false);
+        expect(here(only.guardianIds.single), isFalse);
+        // Leo is still here.
+        expect(here(Cast.anita), isTrue);
+        s.directory.setActive(only.id, active: true);
+        expect(here(only.guardianIds.single), isTrue);
+      },
+    );
+
+    test('a parent who was gone before their child does not come back', () {
+      final (s, pass) = tickingSchool();
+      final maya = s.directory.student(Cast.maya);
+      const other = Guardian(
+        id: 'par-other',
+        name: 'Rohan Fernandes',
+        email: 'rohan@example.org',
+        phone: '+1 555 0102',
+        childIds: [Cast.maya],
+      );
+      s.directory
+        ..updatePerson(other)
+        ..updatePerson(
+          maya.copyWith(guardianIds: [...maya.guardianIds, other.id]),
+        )
+        ..setActive(other.id, active: false);
+      pass(const Duration(days: 1));
+      s.directory
+        ..setActive(Cast.maya, active: false)
+        ..setActive(Cast.maya, active: true);
+      expect(s.directory.guardiansOf(Cast.maya).map((g) => g.id), [Cast.anita]);
+    });
+
+    test('the day someone left stays when they are marked once more', () {
+      final (s, pass) = tickingSchool();
+      s.directory.setActive(Cast.okafor, active: false);
+      final day = s.clock.today;
+      pass(const Duration(days: 1));
+      s.directory.setActive(Cast.okafor, active: false);
+      expect(s.directory.person(Cast.okafor).leftOn, day);
     });
   });
 

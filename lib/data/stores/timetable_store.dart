@@ -35,13 +35,20 @@ class TimetableStore extends SchoolStore {
     required List<Lesson> lessons,
     List<Cover> covers = const [],
   }) : _lessons = {for (final l in lessons) l.key: l},
-       _covers = [...covers];
+       _covers = [...covers] {
+    directory.addListener(realignCovers);
+  }
 
   final DirectoryStore directory;
   final InboxStore inbox;
 
   /// Who has time off. [LeaveStore] knows, and says so here.
   Iterable<Absence> Function() absences = () => const [];
+
+  /// Called when who is in, or who teaches what, may have changed. A follower
+  /// may send news: unlike a listener, it does not hear when the timetable is
+  /// read from the device, long after the news went out.
+  final followers = <void Function()>[];
 
   static const slots = 7;
   static const dayStart = 8 * 60;
@@ -280,10 +287,11 @@ class TimetableStore extends SchoolStore {
         (classId: l.classId, subjectId: l.subjectId),
   }.toList()..sort((a, b) => a.classId.compareTo(b.classId));
 
-  /// Distinct teachers of a class, each with their subject.
+  /// Distinct teachers of a class, each with their subject. Not those who have
+  /// left, even while their lessons are still in their name.
   List<({String teacherId, String subjectId})> teachersOf(String classId) => {
     for (final l in _lessons.values)
-      if (l.classId == classId)
+      if (l.classId == classId && !_hasLeft(l.teacherId))
         (teacherId: l.teacherId, subjectId: l.subjectId),
   }.toList()..sort((a, b) => a.subjectId.compareTo(b.subjectId));
 
@@ -515,6 +523,9 @@ class TimetableStore extends SchoolStore {
     }
     for (final c in released) {
       _tellStandIn(c, c.coverTeacherId!, taking: false);
+    }
+    for (final follow in followers) {
+      follow();
     }
   }
 

@@ -19,6 +19,8 @@ class PollsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final community = context.watch<CommunityStore>();
     final me = context.watch<SessionStore>().me;
+    // Follow the clock, so a poll closes when it says it does.
+    context.select((SchoolClock c) => c.now.minute);
     final polls = community.pollsFor(me.id);
     final open = [
       for (final p in polls)
@@ -118,8 +120,11 @@ class PollView extends StatelessWidget {
               onTap: canVote
                   ? () {
                       if (mine == i) return;
-                      Haptic.success(context);
-                      community.vote(poll.id, me.id, i);
+                      if (community.vote(poll.id, me.id, i)) {
+                        Haptic.success(context);
+                      } else {
+                        Toast.problem(context, 'This poll has just closed.');
+                      }
                     }
                   : null,
             ),
@@ -135,8 +140,41 @@ class PollView extends StatelessWidget {
               : votes,
           style: type.caption,
         ),
+        if (open && (poll.authorId == me.id || me.role == Role.admin))
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton(
+              'Take the poll back',
+              kind: ButtonKind.plain,
+              small: true,
+              onPressed: () => _takeBack(context),
+            ),
+          ),
       ],
     );
+  }
+
+  Future<void> _takeBack(BuildContext context) async {
+    final community = context.read<CommunityStore>();
+    final me = context.read<SessionStore>().me.id;
+    final author = context.read<DirectoryStore>().find(poll.authorId);
+    final others = author != null && author.active && author.id != me
+        ? '${author.displayName} and everyone'
+        : 'Everyone';
+    final votes = poll.votes.length;
+    final yes = await confirm(
+      context,
+      title: 'Take this poll back?',
+      message:
+          '${votes == 0 ? 'The question goes' : 'The question and its '
+                    '${Fmt.count(votes, 'vote')} go'}. '
+          '$others who voted or read about it will hear.',
+      action: 'Take the poll back',
+      danger: true,
+    );
+    if (!yes || !context.mounted) return;
+    Toast.show(context, 'Poll taken back');
+    community.takeBackPoll(poll.id, by: me);
   }
 }
 

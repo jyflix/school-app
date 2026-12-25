@@ -6,6 +6,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'calendar_leaf.dart';
 import 'looks.dart';
+import 'one_step.dart';
 
 /// One event: when, where, and whether you are coming.
 class EventPage extends StatelessWidget {
@@ -111,12 +112,15 @@ class EventPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!over && invited) ...[
-                  _Replies(
+                  OneStep(
                     value: event.rsvps[me.id],
-                    onChanged: (r) {
-                      community.reply(event.id, me.id, r);
-                      if (r == Rsvp.going) Haptic.success(context);
-                    },
+                    child: _Replies(
+                      value: event.rsvps[me.id],
+                      onChanged: (r) {
+                        community.reply(event.id, me.id, r);
+                        if (r == Rsvp.going) Haptic.success(context);
+                      },
+                    ),
                   ),
                   const SizedBox(height: 18),
                 ],
@@ -293,7 +297,17 @@ class _Guests extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final directory = context.read<DirectoryStore>();
+    final directory = context.watch<DirectoryStore>();
+    // Whoever has left is not coming. What was said before an event that is
+    // over stays as it was.
+    final event = over
+        ? this.event
+        : this.event.copyWith(
+            rsvps: {
+              for (final MapEntry(:key, :value) in this.event.rsvps.entries)
+                if (directory.find(key)?.active ?? false) key: value,
+            },
+          );
     final going = event.count(Rsvp.going);
     final maybe = event.count(Rsvp.maybe);
     final known = [

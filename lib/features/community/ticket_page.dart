@@ -6,6 +6,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'composer.dart';
 import 'helpdesk_page.dart' show runsHelpdesk;
+import 'one_step.dart';
 
 /// One request: how far it has got, and what was said about it.
 class TicketPage extends StatelessWidget {
@@ -60,29 +61,37 @@ class TicketPage extends StatelessWidget {
                   _Path(ticket.status),
                   const SizedBox(height: 22),
                   if (office)
-                    Row(
-                      spacing: 10,
-                      children: [
-                        if (ticket.status == TicketStatus.open)
+                    OneStep(
+                      value: ticket.status,
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          if (ticket.status == TicketStatus.open)
+                            Expanded(
+                              child: AppButton(
+                                'Take it on',
+                                wide: true,
+                                kind: ButtonKind.soft,
+                                onPressed: () =>
+                                    setStatus(TicketStatus.working),
+                              ),
+                            ),
                           Expanded(
                             child: AppButton(
-                              'Take it on',
+                              solved ? 'Open it again' : 'It is solved',
                               wide: true,
-                              kind: ButtonKind.soft,
-                              onPressed: () => setStatus(TicketStatus.working),
+                              kind: solved
+                                  ? ButtonKind.soft
+                                  : ButtonKind.primary,
+                              onPressed: () => setStatus(
+                                solved
+                                    ? TicketStatus.open
+                                    : TicketStatus.solved,
+                              ),
                             ),
                           ),
-                        Expanded(
-                          child: AppButton(
-                            solved ? 'Open it again' : 'It is solved',
-                            wide: true,
-                            kind: solved ? ButtonKind.soft : ButtonKind.primary,
-                            onPressed: () => setStatus(
-                              solved ? TicketStatus.open : TicketStatus.solved,
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     )
                   else if (solved)
                     AppButton(
@@ -115,6 +124,7 @@ class TicketPage extends StatelessWidget {
                 bottom: MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: Composer(
+                about: ticket.id,
                 hint: 'Write a reply',
                 onSend: (text) => desk.replyTo(ticket.id, me.id, text),
               ),
