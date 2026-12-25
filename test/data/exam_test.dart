@@ -281,7 +281,7 @@ void main() {
       // Whoever has not read of it hears nothing when it goes.
       s.exams.setMark(p.id, Cast.maya, null);
       expect(news(Cast.maya), before.skip(1));
-      // Her mother has yet to read that the first one went.
+      // Anita has yet to read that the first one went.
       s.exams.setMark(p.id, Cast.maya, 74);
       expect(
         news(Cast.anita).first,

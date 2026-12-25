@@ -21,8 +21,8 @@ void main() {
       .where((d) => s.canteen.conflicts(d, student).isEmpty)
       .elementAt(n);
 
-  /// Follows a link from an empty page, that going back leads to. The mother of
-  /// Maya and Leo has [picked] one of them.
+  /// Follows a link from an empty page, that going back leads to. Anita, the
+  /// parent of Maya and Leo, has [picked] one of them.
   Future<void> follow(
     WidgetTester tester,
     School s,
@@ -85,7 +85,7 @@ void main() {
     late School s;
     setUp(() => s = demoSchool());
 
-    /// Where news to their mother leads.
+    /// Where news to Anita leads.
     String link(String title) =>
         s.inbox.forPerson(Cast.anita).firstWhere((a) => a.title == title).link!;
 
@@ -188,8 +188,8 @@ void main() {
   group('time off that is called off', () {
     final thursday = DateTime(2026, 3, 19);
 
-    /// Wednesday off for Leo, which cancelled his lunch. The money for it has
-    /// gone to another one since.
+    /// Wednesday off for Leo, which cancelled a lunch. The money for it has gone
+    /// to another one since.
     (School, String) timeOff() {
       final s = demoSchool();
       expect(
@@ -323,7 +323,7 @@ void main() {
       final id = timeOff();
       await follow(tester, s, 'register:8B', as: Cast.okafor);
       expect(seat(tester), AttendanceMark.excused);
-      // She came in after all, and late.
+      // Maya came in after all, and late.
       await tap(tester, 2);
       expect(seat(tester), AttendanceMark.late);
       s.leave.comeBack(id, _tuesday, by: Cast.anita);
