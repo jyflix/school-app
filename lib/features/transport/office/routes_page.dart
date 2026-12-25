@@ -21,6 +21,7 @@ class RoutesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A bus has no driver once they leave the school.
     context.watch<DirectoryStore>();
     final transport = watchBuses(context);
     final trips = [
