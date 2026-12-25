@@ -86,6 +86,133 @@ void main() {
         isEmpty,
       );
     });
+
+    // Everything someone can be told about homework, and what they had read.
+    List<(String, String, bool)> list(String person) => [
+      for (final a in s.inbox.forPerson(person))
+        if (a.link?.startsWith('homework:') ?? false) (a.id, a.title, a.read),
+    ];
+    void tellAll(Homework open, Homework done) {
+      handIn(done);
+      homework
+        ..returnWork(done.id, Cast.maya, score: 18)
+        ..markSeen(open.id, Cast.maya, Cast.anita);
+      s.inbox.markAbout(Cast.maya, 'homework:${open.id}');
+      homework
+        ..change(
+          open.id,
+          title: open.title,
+          brief: open.brief,
+          dueOn: addDays(open.dueOn, 4),
+          points: open.points,
+          minutes: open.minutes,
+        )
+        ..nudge(open.id);
+    }
+
+    test('leaves only the news of work that is still theirs', () {
+      final open = set();
+      tellAll(open, set());
+      expect(
+        news(Cast.maya),
+        containsAll([
+          'Due today',
+          'New Science homework',
+          'New day for Science homework',
+          'Still to hand in',
+        ]),
+      );
+      expect(news(Cast.anita), contains("New day for Maya's Science homework"));
+
+      s.directory.moveToClass(Cast.maya, '8A');
+      for (final school in [s, reopened(s)]) {
+        for (final person in [Cast.maya, Cast.anita]) {
+          final left = school.inbox.forPerson(person);
+          for (final a in left) {
+            final link = a.link ?? '';
+            if (!link.startsWith('homework:')) continue;
+            final its = school.homework.find(link.split(RegExp('[:/]'))[1])!;
+            expect(
+              school.homework.isFor(its, school.directory.student(Cast.maya)),
+              isTrue,
+              reason: '$person: ${a.title}',
+            );
+          }
+          expect(
+            school.inbox.unread(person),
+            left.where((a) => !a.read).length,
+            reason: 'nothing is counted that cannot be found',
+          );
+        }
+        final titles = [
+          for (final a in school.inbox.forPerson(Cast.maya)) a.title,
+        ];
+        expect(titles, contains('Label the leaf is marked'));
+        expect(titles, contains('You are in 8A now'));
+      }
+    });
+
+    test('and back again brings the news back as it was', () {
+      tellAll(set(), set());
+      final before = s.directory.student(Cast.maya);
+      final hers = list(Cast.maya), theirs = list(Cast.anita);
+      final unread = s.inbox.unread(Cast.maya);
+      s.directory.moveToClass(Cast.maya, '8A');
+      expect(list(Cast.maya), isNot(hers));
+      // What she does with the rest of her list leaves it alone.
+      final last = s.inbox.forPerson(Cast.maya).last;
+      s.inbox
+        ..dismiss(last.id)
+        ..undoDismiss(last);
+      s.directory.undoMove(before);
+      expect(list(Cast.maya), hers);
+      expect(list(Cast.anita), theirs);
+      expect(s.inbox.unread(Cast.maya), unread);
+    });
+
+    test('takes nothing from a brother in the old class', () {
+      s.directory.moveToClass(Cast.leo, '8B');
+      final h = set();
+      for (final child in [Cast.maya, Cast.leo]) {
+        homework.markSeen(h.id, child, Cast.anita);
+      }
+      homework.change(
+        h.id,
+        title: h.title,
+        brief: h.brief,
+        dueOn: addDays(h.dueOn, 4),
+        points: h.points,
+        minutes: h.minutes,
+      );
+      s.directory.moveToClass(Cast.maya, '8A');
+      expect(news(Cast.anita), contains("New day for Leo's Science homework"));
+      expect(
+        news(Cast.anita),
+        isNot(contains("New day for Maya's Science homework")),
+      );
+      expect(news(Cast.leo), contains('New Science homework'));
+    });
+  });
+
+  test('a family with one child left hears of the homework of that one', () {
+    final h = set();
+    homework
+      ..markSeen(h.id, Cast.maya, Cast.anita)
+      ..change(
+        h.id,
+        title: h.title,
+        brief: h.brief,
+        dueOn: addDays(h.dueOn, 4),
+        points: h.points,
+        minutes: h.minutes,
+      );
+    expect(news(Cast.anita), contains("Maya's homework came back"));
+    s.directory.setActive(Cast.maya, active: false);
+    expect(news(Cast.anita), isNot(contains("Maya's homework came back")));
+    expect(
+      news(Cast.anita),
+      isNot(contains("New day for Maya's Science homework")),
+    );
   });
 
   test('a new student owes nothing that was due before they came', () {

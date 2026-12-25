@@ -17,7 +17,9 @@ class HomeworkStore extends SchoolStore {
     required List<Homework> homework,
     required List<Submission> submissions,
   }) : _homework = [...homework],
-       _submissions = {for (final s in submissions) s.id: s};
+       _submissions = {for (final s in submissions) s.id: s} {
+    inbox.holds = _holds;
+  }
 
   final DirectoryStore directory;
   final InboxStore inbox;
@@ -74,6 +76,18 @@ class HomeworkStore extends SchoolStore {
     final since = student.inClassSince;
     return student.classId == homework.classId &&
         (since == null || dayOf(homework.dueOn).isAfter(dayOf(since)));
+  }
+
+  /// False for news about homework that is no longer the student's, because they
+  /// are in another class now or have left the school.
+  bool _holds(AppAlert news) {
+    final link = news.link?.split(':') ?? const [];
+    if (link.length < 2 || link.first != 'homework') return true;
+    final [homeworkId, ...whose] = link.last.split('/');
+    final student = directory.find(whose.firstOrNull ?? news.personId);
+    if (student is! Student) return true;
+    final homework = find(homeworkId);
+    return homework != null && student.active && isFor(homework, student);
   }
 
   /// Whether work is with the teacher, or back from them.
