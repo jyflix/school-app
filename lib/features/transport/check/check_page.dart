@@ -63,6 +63,13 @@ class _CheckState extends State<_Check> {
   int? get _reading => int.tryParse(_odometer.text.replaceAll(',', ''));
   bool get _failed => _marks.values.contains(false);
 
+  /// Whether anything is filled in. Doing the check over again starts with the
+  /// number [today]'s had.
+  bool _begun(VehicleCheck? today) =>
+      _marks.values.any((m) => m != null) ||
+      _note.text.trim().isNotEmpty ||
+      (_reading ?? today?.odometer) != today?.odometer;
+
   String? _odometerProblem(VehicleCheck? last) {
     final reading = _reading;
     if (reading == null) return 'Type the number on the dashboard.';
@@ -171,84 +178,90 @@ class _CheckState extends State<_Check> {
         (MediaQuery.textScalerOf(context).scale(1) >= 1.35 ||
             MediaQuery.accessibleNavigationOf(context));
 
-    return PageFrame(
-      title: 'Bus check',
-      subtitle: '${route.plate}, ${route.name}',
-      controller: _scroll,
-      actions: [
-        if (!showResult)
-          RoundButton(
-            icon: asList
-                ? Symbols.directions_bus_rounded
-                : Symbols.format_list_bulleted_rounded,
-            label: asList ? 'Show the bus' : 'Show as a list',
-            onTap: () => setState(() => _asList = !asList),
-          ),
-      ],
-      bottom: showResult
-          ? null
-          : BigAction(
-              'Save the check',
-              onTap: () => _save(route, past.firstOrNull),
+    return KeepWriting(
+      fields: [_odometer, _note],
+      begun: () => !showResult && _begun(today),
+      loss: 'What you have checked so far will be lost.',
+      stay: 'Keep checking',
+      child: PageFrame(
+        title: 'Bus check',
+        subtitle: '${route.plate}, ${route.name}',
+        controller: _scroll,
+        actions: [
+          if (!showResult)
+            RoundButton(
+              icon: asList
+                  ? Symbols.directions_bus_rounded
+                  : Symbols.format_list_bulleted_rounded,
+              label: asList ? 'Show the bus' : 'Show as a list',
+              onTap: () => setState(() => _asList = !asList),
             ),
-      children: [
-        if (showResult)
-          CheckResult(today, onAgain: () => _startAgain(today))
-        else ...[
-          if (asList)
-            Shake(
-              trigger: _nudge,
-              child: WalkList(marks: _marks, onMark: _mark),
-            )
-          else
-            WalkRound(marks: _marks, onMark: _mark, nudge: _nudge),
-          if (_tried && _marks.containsValue(null))
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                'Look at everything first. '
-                '${Fmt.count(_marks.values.where((m) => m == null).length, 'thing')} '
-                'to go.',
-                style: context.type.small.copyWith(
-                  color: context.colors.badText,
+        ],
+        bottom: showResult
+            ? null
+            : BigAction(
+                'Save the check',
+                onTap: () => _save(route, past.firstOrNull),
+              ),
+        children: [
+          if (showResult)
+            CheckResult(today, onAgain: () => _startAgain(today))
+          else ...[
+            if (asList)
+              Shake(
+                trigger: _nudge,
+                child: WalkList(marks: _marks, onMark: _mark),
+              )
+            else
+              WalkRound(marks: _marks, onMark: _mark, nudge: _nudge),
+            if (_tried && _marks.containsValue(null))
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  'Look at everything first. '
+                  '${Fmt.count(_marks.values.where((m) => m == null).length, 'thing')} '
+                  'to go.',
+                  style: context.type.small.copyWith(
+                    color: context.colors.badText,
+                  ),
                 ),
               ),
+            const SizedBox(height: 34),
+            FuelField(
+              percent: _fuel ?? _lastFuel(past.firstOrNull),
+              onChanged: (n) => setState(() => _fuel = n),
             ),
-          const SizedBox(height: 34),
-          FuelField(
-            percent: _fuel ?? _lastFuel(past.firstOrNull),
-            onChanged: (n) => setState(() => _fuel = n),
-          ),
-          const SizedBox(height: 22),
-          AppField(
-            key: _odometerField,
-            label: 'Odometer',
-            controller: _odometer,
-            hint: past.isEmpty ? null : grouped(past.first.odometer),
-            help: past.isEmpty
-                ? null
-                : 'It was ${grouped(past.first.odometer)} '
-                      '${context.fmt.dayInline(past.first.date)}.',
-            error: _tried ? _odometerProblem(past.firstOrNull) : null,
-            keyboard: TextInputType.number,
-            formatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(7),
-            ],
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 18),
-          AppField(
-            key: _noteField,
-            label: _failed ? 'What is wrong' : 'Note, if you have one',
-            controller: _note,
-            lines: 3,
-            error: _tried ? _noteProblem : null,
-            onChanged: (_) => setState(() {}),
-          ),
+            const SizedBox(height: 22),
+            AppField(
+              key: _odometerField,
+              label: 'Odometer',
+              controller: _odometer,
+              hint: past.isEmpty ? null : grouped(past.first.odometer),
+              help: past.isEmpty
+                  ? null
+                  : 'It was ${grouped(past.first.odometer)} '
+                        '${context.fmt.dayInline(past.first.date)}.',
+              error: _tried ? _odometerProblem(past.firstOrNull) : null,
+              keyboard: TextInputType.number,
+              formatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(7),
+              ],
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 18),
+            AppField(
+              key: _noteField,
+              label: _failed ? 'What is wrong' : 'Note, if you have one',
+              controller: _note,
+              lines: 3,
+              error: _tried ? _noteProblem : null,
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+          PastChecks(past),
         ],
-        PastChecks(past),
-      ],
+      ),
     );
   }
 }

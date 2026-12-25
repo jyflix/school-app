@@ -93,71 +93,75 @@ class _LateFormState extends State<_LateForm> {
       );
     }
     final before = lateThisMonth(context, student.id);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(fmt.time(fmt.now), style: type.figure),
-        Text(
-          minute > TimetableStore.dayStart
-              ? '${Fmt.minutes(minute - TimetableStore.dayStart)} after the '
-                    'first bell'
-              : 'Before the first bell',
-          style: type.body,
-        ),
-        const SizedBox(height: 20),
-        const FieldLabel('Why?'),
-        const SizedBox(height: 9),
-        Choices<String>(
-          wrap: true,
-          value: _reason,
-          options: [for (final r in _usual) (r, r), (_other, _other)],
-          onChanged: (r) => setState(() {
-            _reason = r;
-            _tried = false;
-          }),
-        ),
-        Unfold(
-          open: _reason == _other,
-          child: _reason == _other
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: AppField(
-                    label: 'What happened',
-                    controller: _own,
-                    autofocus: true,
-                    action: TextInputAction.done,
-                    error: _tried && _own.text.trim().isEmpty
-                        ? 'Write a few words'
-                        : null,
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => _log(),
-                  ),
-                )
-              : const SizedBox(width: double.infinity),
-        ),
-        if (_tried && _reason == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              'Choose a reason first.',
-              style: type.small.copyWith(color: p.badText),
-            ),
+    return KeepWriting(
+      fields: [_own],
+      begun: () => _reason == _other && _own.text.trim().isNotEmpty,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(fmt.time(fmt.now), style: type.figure),
+          Text(
+            minute > TimetableStore.dayStart
+                ? '${Fmt.minutes(minute - TimetableStore.dayStart)} after the '
+                      'first bell'
+                : 'Before the first bell',
+            style: type.body,
           ),
-        if (before >= 3) ...[
-          const SizedBox(height: 16),
-          Note(
-            '${student.firstName} has been late ${Fmt.count(before, 'time')} '
-            'this month. It may help to ask if everything is all right.',
-            icon: Symbols.favorite_rounded,
+          const SizedBox(height: 20),
+          const FieldLabel('Why?'),
+          const SizedBox(height: 9),
+          Choices<String>(
+            wrap: true,
+            value: _reason,
+            options: [for (final r in _usual) (r, r), (_other, _other)],
+            onChanged: (r) => setState(() {
+              _reason = r;
+              _tried = false;
+            }),
+          ),
+          Unfold(
+            open: _reason == _other,
+            child: _reason == _other
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: AppField(
+                      label: 'What happened',
+                      controller: _own,
+                      autofocus: true,
+                      action: TextInputAction.done,
+                      error: _tried && _own.text.trim().isEmpty
+                          ? 'Write a few words'
+                          : null,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _log(),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          if (_tried && _reason == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                'Choose a reason first.',
+                style: type.small.copyWith(color: p.badText),
+              ),
+            ),
+          if (before >= 3) ...[
+            const SizedBox(height: 16),
+            Note(
+              '${student.firstName} has been late ${Fmt.count(before, 'time')} '
+              'this month. It may help to ask if everything is all right.',
+              icon: Symbols.favorite_rounded,
+            ),
+          ],
+          const SizedBox(height: 20),
+          AppButton(
+            'Log ${student.firstName} as late',
+            wide: true,
+            onPressed: _log,
           ),
         ],
-        const SizedBox(height: 20),
-        AppButton(
-          'Log ${student.firstName} as late',
-          wide: true,
-          onPressed: _log,
-        ),
-      ],
+      ),
     );
   }
 }

@@ -87,70 +87,75 @@ class _AddSpendingState extends State<_AddSpending> {
     final today = context.select((SchoolClock c) => c.today);
     String? unless(bool ok, String problem) => _tried && !ok ? problem : null;
     void changed(String _) => setState(() {});
-    return Shake(
-      trigger: _refused,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 18,
-        children: [
-          AppField(
-            key: _titleField,
-            label: 'What was it?',
-            hint: 'Printer paper',
-            controller: _title,
-            error: unless(
-              _title.text.trim().isNotEmpty,
-              'Say what was bought.',
-            ),
-            onChanged: changed,
-          ),
-          MoneyField(
-            key: _amountField,
-            controller: _amount,
-            label: 'How much',
-            hint: '0.00',
-            error: unless(_cents > 0, 'Type how much it cost.'),
-            onChanged: changed,
-          ),
-          AppField(
-            key: _vendorField,
-            label: 'Who was paid?',
-            hint: 'Shop or company',
-            controller: _vendor,
-            action: TextInputAction.done,
-            capitalization: TextCapitalization.words,
-            error: unless(
-              _vendor.text.trim().isNotEmpty,
-              'Say which shop or company was paid.',
-            ),
-            onChanged: changed,
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              const FieldLabel('What kind of spending?'),
-              Choices(
-                options: [for (final c in ExpenseCategory.values) (c, c.label)],
-                icons: {for (final c in ExpenseCategory.values) c: c.icon},
-                value: _category,
-                onChanged: (c) => setState(() => _category = c),
-                wrap: true,
+    return KeepWriting(
+      fields: [_title, _vendor, _amount],
+      child: Shake(
+        trigger: _refused,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 18,
+          children: [
+            AppField(
+              key: _titleField,
+              label: 'What was it?',
+              hint: 'Printer paper',
+              controller: _title,
+              error: unless(
+                _title.text.trim().isNotEmpty,
+                'Say what was bought.',
               ),
-            ],
-          ),
-          DateField(
-            label: 'When',
-            value: _date ?? today,
-            last: today,
-            onChanged: (d) => setState(() => _date = d),
-          ),
-          AppButton(
-            _cents == 0 ? 'Add spending' : 'Add ${context.fmt.money(_cents)}',
-            wide: true,
-            onPressed: () => _save(today),
-          ),
-        ],
+              onChanged: changed,
+            ),
+            MoneyField(
+              key: _amountField,
+              controller: _amount,
+              label: 'How much',
+              hint: '0.00',
+              error: unless(_cents > 0, 'Type how much it cost.'),
+              onChanged: changed,
+            ),
+            AppField(
+              key: _vendorField,
+              label: 'Who was paid?',
+              hint: 'Shop or company',
+              controller: _vendor,
+              action: TextInputAction.done,
+              capitalization: TextCapitalization.words,
+              error: unless(
+                _vendor.text.trim().isNotEmpty,
+                'Say which shop or company was paid.',
+              ),
+              onChanged: changed,
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                const FieldLabel('What kind of spending?'),
+                Choices(
+                  options: [
+                    for (final c in ExpenseCategory.values) (c, c.label),
+                  ],
+                  icons: {for (final c in ExpenseCategory.values) c: c.icon},
+                  value: _category,
+                  onChanged: (c) => setState(() => _category = c),
+                  wrap: true,
+                ),
+              ],
+            ),
+            DateField(
+              label: 'When',
+              value: _date ?? today,
+              last: today,
+              onChanged: (d) => setState(() => _date = d),
+            ),
+            AppButton(
+              _cents == 0 ? 'Add spending' : 'Add ${context.fmt.money(_cents)}',
+              wide: true,
+              onPressed: () => _save(today),
+            ),
+          ],
+        ),
       ),
     );
   }

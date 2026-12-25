@@ -55,31 +55,34 @@ class _WhyNotState extends State<_WhyNot> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      IdeaField(
-        controller: _text,
-        label: 'Reason, if you want to give one',
-        hint: 'A few words help them plan',
-        lines: 2,
-        ideas: widget.ideas,
-        onChanged: () {},
-      ),
-      const SizedBox(height: 18),
-      AppButton(
-        'Decline',
-        wide: true,
-        kind: ButtonKind.danger,
-        onPressed: () => Navigator.pop(context, _text.text.trim()),
-      ),
-      const SizedBox(height: 6),
-      AppButton(
-        widget.keep,
-        wide: true,
-        kind: ButtonKind.plain,
-        onPressed: () => Navigator.pop(context),
-      ),
-    ],
+  Widget build(BuildContext context) => KeepWriting(
+    fields: [_text],
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        IdeaField(
+          controller: _text,
+          label: 'Reason, if you want to give one',
+          hint: 'A few words help them plan',
+          lines: 2,
+          ideas: widget.ideas,
+          onChanged: () {},
+        ),
+        const SizedBox(height: 18),
+        AppButton(
+          'Decline',
+          wide: true,
+          kind: ButtonKind.danger,
+          onPressed: () => Navigator.pop(context, _text.text.trim()),
+        ),
+        const SizedBox(height: 6),
+        AppButton(
+          widget.keep,
+          wide: true,
+          kind: ButtonKind.plain,
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
+    ),
   );
 }

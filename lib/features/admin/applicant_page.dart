@@ -206,6 +206,8 @@ class _NoteBox extends StatefulWidget {
 class _NoteBoxState extends State<_NoteBox> {
   late final _text = TextEditingController(text: widget.applicant.note);
 
+  bool get _changed => _text.text.trim() != widget.applicant.note;
+
   @override
   void dispose() {
     _text.dispose();
@@ -213,33 +215,37 @@ class _NoteBoxState extends State<_NoteBox> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      AppField(
-        controller: _text,
-        hint: 'What they asked about, or when to call back',
-        lines: 3,
-        onChanged: (_) => setState(() {}),
-      ),
-      Unfold(
-        open: _text.text.trim() != widget.applicant.note,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: AppButton(
-            'Save note',
-            kind: ButtonKind.soft,
-            onPressed: () {
-              context.read<AdmissionsStore>().setNote(
-                widget.applicant.id,
-                _text.text.trim(),
-              );
-              Haptic.success(context);
-              FocusScope.of(context).unfocus();
-            },
+  Widget build(BuildContext context) => KeepWriting(
+    fields: [_text],
+    begun: () => _changed,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppField(
+          controller: _text,
+          hint: 'What they asked about, or when to call back',
+          lines: 3,
+          onChanged: (_) => setState(() {}),
+        ),
+        Unfold(
+          open: _changed,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: AppButton(
+              'Save note',
+              kind: ButtonKind.soft,
+              onPressed: () {
+                context.read<AdmissionsStore>().setNote(
+                  widget.applicant.id,
+                  _text.text.trim(),
+                );
+                Haptic.success(context);
+                FocusScope.of(context).unfocus();
+              },
+            ),
           ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }

@@ -97,11 +97,13 @@ class RiderStatus {
             boarding != null &&
             transport.hasLeft(trip, boarding));
     if (gone) {
+      final driven = transport.driverOf(transport.route(trip.routeId)) != null;
       return RiderStatus(
         'The driver has not marked $them as on the bus',
         self
             ? 'Tell the driver if you are on the bus.'
-            : 'Call the driver or the school if you are not sure.',
+            : 'Call ${driven ? 'the driver or ' : ''}the school if you are '
+                  'not sure.',
         Symbols.priority_high_rounded,
         Tone.warn,
       );

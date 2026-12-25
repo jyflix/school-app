@@ -134,34 +134,40 @@ class _DetailsState extends State<_Details> {
           child: _open
               ? Padding(
                   padding: const EdgeInsets.only(top: 18, bottom: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppField(
-                        label: 'School name',
-                        controller: _name,
-                        autofocus: true,
-                        capitalization: TextCapitalization.words,
-                        error: _checked && _name.text.trim().isEmpty
-                            ? 'Enter a name for the school.'
-                            : null,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: 16),
-                      AppField(
-                        label: 'Motto',
-                        controller: _motto,
-                        help: 'Leave it empty to show only the name.',
-                        action: TextInputAction.done,
-                        onChanged: (_) => setState(() {}),
-                        onSubmitted: (_) => _save(),
-                      ),
-                      const SizedBox(height: 10),
-                      EditActions(
-                        onSave: _save,
-                        onCancel: () => setState(() => _open = false),
-                      ),
-                    ],
+                  child: KeepWriting(
+                    fields: [_name, _motto],
+                    begun: () =>
+                        _name.text.trim() != info.name ||
+                        _motto.text.trim() != info.motto,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppField(
+                          label: 'School name',
+                          controller: _name,
+                          autofocus: true,
+                          capitalization: TextCapitalization.words,
+                          error: _checked && _name.text.trim().isEmpty
+                              ? 'Enter a name for the school.'
+                              : null,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const SizedBox(height: 16),
+                        AppField(
+                          label: 'Motto',
+                          controller: _motto,
+                          help: 'Leave it empty to show only the name.',
+                          action: TextInputAction.done,
+                          onChanged: (_) => setState(() {}),
+                          onSubmitted: (_) => _save(),
+                        ),
+                        const SizedBox(height: 10),
+                        EditActions(
+                          onSave: _save,
+                          onCancel: () => setState(() => _open = false),
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : Padding(

@@ -149,28 +149,33 @@ class _PhoneFormState extends State<_PhoneForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      AppField(
-        controller: _text,
-        autofocus: true,
-        keyboard: TextInputType.phone,
-        action: TextInputAction.done,
-        formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+() -]'))],
-      ),
-      const SizedBox(height: 18),
-      ValueListenableBuilder(
-        valueListenable: _text,
-        builder: (context, value, _) => AppButton(
-          'Save',
-          wide: true,
-          onPressed: value.text.replaceAll(RegExp(r'\D'), '').length < 7
-              ? null
-              : () => Navigator.pop(context, value.text.trim()),
+  Widget build(BuildContext context) => KeepWriting(
+    fields: [_text],
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppField(
+          controller: _text,
+          autofocus: true,
+          keyboard: TextInputType.phone,
+          action: TextInputAction.done,
+          formatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9+() -]')),
+          ],
         ),
-      ),
-    ],
+        const SizedBox(height: 18),
+        ValueListenableBuilder(
+          valueListenable: _text,
+          builder: (context, value, _) => AppButton(
+            'Save',
+            wide: true,
+            onPressed: value.text.replaceAll(RegExp(r'\D'), '').length < 7
+                ? null
+                : () => Navigator.pop(context, value.text.trim()),
+          ),
+        ),
+      ],
+    ),
   );
 }
 

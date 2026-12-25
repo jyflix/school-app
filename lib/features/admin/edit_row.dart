@@ -110,33 +110,37 @@ class _EditRowState extends State<EditRow> {
           : Padding(
               key: const ValueKey('field'),
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Reveal(
-                from: const Offset(0, 6),
-                duration: Motion.base,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppField(
-                      label: widget.label,
-                      controller: _text,
-                      icon: widget.icon,
-                      autofocus: true,
-                      action: TextInputAction.done,
-                      keyboard: widget.keyboard,
-                      formatters: widget.formatters,
-                      maxLength: widget.maxLength,
-                      capitalization: widget.capitalization,
-                      error: _checked ? widget.problem?.call(text) : null,
-                      help: widget.help?.call(text),
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: (_) => _save(),
-                    ),
-                    const SizedBox(height: 10),
-                    EditActions(
-                      onSave: _save,
-                      onCancel: () => setState(() => _open = false),
-                    ),
-                  ],
+              child: KeepWriting(
+                fields: [_text],
+                begun: () => _text.text.trim() != widget.value,
+                child: Reveal(
+                  from: const Offset(0, 6),
+                  duration: Motion.base,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppField(
+                        label: widget.label,
+                        controller: _text,
+                        icon: widget.icon,
+                        autofocus: true,
+                        action: TextInputAction.done,
+                        keyboard: widget.keyboard,
+                        formatters: widget.formatters,
+                        maxLength: widget.maxLength,
+                        capitalization: widget.capitalization,
+                        error: _checked ? widget.problem?.call(text) : null,
+                        help: widget.help?.call(text),
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (_) => _save(),
+                      ),
+                      const SizedBox(height: 10),
+                      EditActions(
+                        onSave: _save,
+                        onCancel: () => setState(() => _open = false),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

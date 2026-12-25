@@ -228,31 +228,34 @@ class _TaskFormState extends State<_TaskForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      AppField(
-        controller: _text,
-        error: _error,
-        maxLength: 120,
-        action: TextInputAction.done,
-        onChanged: (_) {
-          if (_error != null) setState(() => _error = null);
-        },
-        onSubmitted: (_) => _save(),
-      ),
-      const SizedBox(height: 12),
-      DayChips(value: _due, onChanged: (d) => setState(() => _due = d)),
-      const SizedBox(height: 20),
-      AppButton('Save changes', wide: true, onPressed: _save),
-      const SizedBox(height: 8),
-      AppButton(
-        'Delete task',
-        wide: true,
-        kind: ButtonKind.danger,
-        icon: Symbols.delete_rounded,
-        onPressed: () => Navigator.pop(context, const TaskDeleted()),
-      ),
-    ],
+  Widget build(BuildContext context) => KeepWriting(
+    fields: [_text],
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppField(
+          controller: _text,
+          error: _error,
+          maxLength: 120,
+          action: TextInputAction.done,
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          onSubmitted: (_) => _save(),
+        ),
+        const SizedBox(height: 12),
+        DayChips(value: _due, onChanged: (d) => setState(() => _due = d)),
+        const SizedBox(height: 20),
+        AppButton('Save changes', wide: true, onPressed: _save),
+        const SizedBox(height: 8),
+        AppButton(
+          'Delete task',
+          wide: true,
+          kind: ButtonKind.danger,
+          icon: Symbols.delete_rounded,
+          onPressed: () => Navigator.pop(context, const TaskDeleted()),
+        ),
+      ],
+    ),
   );
 }
