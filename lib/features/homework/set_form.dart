@@ -69,7 +69,7 @@ class _SetFormState extends State<SetForm> {
     final day = _day;
     final taught = _taught;
     if ((widget.change, day) case (final h?, null)) {
-      return (at: h.dueOn, why: 'By ${fmt.time(h.dueOn)}.');
+      return (at: h.dueOn, why: 'By ${unbroken(fmt.time(h.dueOn))}.');
     }
     final subject = taught == null
         ? null
@@ -92,7 +92,9 @@ class _SetFormState extends State<SetForm> {
       if (start != null) {
         return (
           at: start,
-          why: 'By ${fmt.time(start)}, when their $subject lesson starts.',
+          why:
+              'By ${unbroken(fmt.time(start))}, when their $subject lesson '
+              'starts.',
         );
       }
     }
@@ -101,9 +103,9 @@ class _SetFormState extends State<SetForm> {
     return (
       at: at,
       why: taught == null
-          ? 'By ${fmt.time(at)}, when lessons start.'
+          ? 'By ${unbroken(fmt.time(at))}, when lessons start.'
           : '${taught.classId} has no $subject that day, so by '
-                '${fmt.time(at)}.',
+                '${unbroken(fmt.time(at))}.',
     );
   }
 

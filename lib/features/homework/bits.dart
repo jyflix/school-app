@@ -74,6 +74,12 @@ Map<String, String> shortNames(List<Student> students) {
 /// the start of a line.
 String unbroken(String text) => text.replaceAll(' ', '\u00A0');
 
+/// `Today, 10:24 am`, for work that is in.
+String handedInAt(BuildContext context, Submission work) {
+  final at = work.submittedAt!;
+  return '${context.fmt.day(at)}, ${unbroken(context.fmt.time(at))}';
+}
+
 /// When a class should have work ready: the start of their next lesson in the
 /// subject, looking up to three weeks ahead. Null when there is none.
 DateTime? nextLesson(

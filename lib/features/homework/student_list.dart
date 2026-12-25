@@ -251,6 +251,7 @@ class _Sent extends StatelessWidget {
               leading: SubjectMark(h.subjectId),
               title: h.title,
               subtitle: _where(context, h),
+              maxSubtitleLines: 4,
               trailing: const PaperPlane(),
               onTap: () => openCopy(context, h, student),
             ),

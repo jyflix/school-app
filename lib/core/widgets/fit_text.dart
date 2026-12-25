@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'roomy.dart';
@@ -10,6 +12,7 @@ class FitText extends StatelessWidget {
     super.key,
     this.style,
     this.smallest = .7,
+    this.beside = const [],
     this.textAlign,
     this.textScaler,
   });
@@ -19,6 +22,10 @@ class FitText extends StatelessWidget {
 
   /// How far the text may shrink, as a share of its size.
   final double smallest;
+
+  /// What stands next to it in as much room. They all shrink alike, as far as
+  /// the longest of them has to.
+  final List<String> beside;
   final TextAlign? textAlign;
 
   /// Replaces the phone's own text size.
@@ -30,13 +37,19 @@ class FitText extends StatelessWidget {
       final scaler = textScaler ?? MediaQuery.textScalerOf(context);
       final full = DefaultTextStyle.of(context).style.merge(style);
       final painter = TextPainter(
-        text: TextSpan(text: text, style: full),
         textScaler: scaler,
         textDirection: Directionality.of(context),
         maxLines: 1,
-      )..layout();
-      final fit = (box.maxWidth / (painter.width + 1)).clamp(smallest, 1.0);
+      );
+      var width = 0.0;
+      for (final words in [text, ...beside]) {
+        painter
+          ..text = TextSpan(text: words, style: full)
+          ..layout();
+        width = math.max(width, painter.width);
+      }
       painter.dispose();
+      final fit = (box.maxWidth / (width + 1)).clamp(smallest, 1.0);
       return Text(
         text,
         maxLines: 1,
