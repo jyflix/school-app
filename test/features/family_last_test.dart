@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
+import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/teaching/register_seat.dart';
 
@@ -347,6 +348,60 @@ void main() {
       await back();
       expect(find.text('Leave without saving?'), findsNothing);
       expect(find.text('Where it began'), findsOne);
+    });
+  });
+
+  group('half a mark typed over one that families can see', () {
+    const paper = 'ex-mid-8B-science';
+    late School s;
+    late double before;
+
+    /// Asks to change Maya's mark, and types one digit of the new one.
+    Future<void> typeOne(WidgetTester tester) async {
+      s = demoSchool();
+      before = s.exams.mark(paper, Cast.maya)!;
+      await openPage(tester, s, Feature.gradebook, as: Cast.okafor, arg: paper);
+      await press(tester, find.text('Maya Fernandes'));
+      await press(tester, button('Change the mark'));
+      await press(
+        tester,
+        find.descendant(of: find.byType(Keypad), matching: find.text('8')),
+      );
+    }
+
+    Iterable<String> news() =>
+        s.inbox.forPerson(Cast.anita).map((a) => a.title);
+
+    for (final (how, leave)
+        in <(String, Future<void> Function(WidgetTester tester))>[
+          ('going back', (tester) => tester.binding.handlePopRoute()),
+          (
+            'tapping the row again',
+            (tester) => press(tester, find.text('Maya Fernandes').first),
+          ),
+          (
+            'going on to another student',
+            (tester) async {
+              await press(tester, find.text('Kofi Mbatha'));
+              await press(tester, button('Change the mark'));
+            },
+          ),
+          ('opening another class', (tester) => press(tester, find.text('7A'))),
+        ]) {
+      testWidgets('is given up by $how', (tester) async {
+        await typeOne(tester);
+        await leave(tester);
+        await settle(tester, 900);
+        expect(s.exams.mark(paper, Cast.maya), before);
+        expect(news(), isNot(contains("Maya's Science mark has changed")));
+      });
+    }
+
+    testWidgets('counts when the teacher says that it is done', (tester) async {
+      await typeOne(tester);
+      await press(tester, button('Done'));
+      expect(s.exams.mark(paper, Cast.maya), 8);
+      expect(news(), contains("Maya's Science mark has changed"));
     });
   });
 

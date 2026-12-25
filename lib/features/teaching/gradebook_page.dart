@@ -99,7 +99,7 @@ class _GradebookPageState extends State<GradebookPage> {
               'Done',
               kind: ButtonKind.plain,
               small: true,
-              onPressed: _putAway,
+              onPressed: () => _putAway(done: true),
             ),
         ],
         bottom: typingFor != null
@@ -231,8 +231,8 @@ class _GradebookPageState extends State<GradebookPage> {
     });
   }
 
-  void _putAway() {
-    _keepTyped();
+  void _putAway({bool done = false}) {
+    _keepTyped(done: done);
     setState(() {
       _studentId = null;
       _typed = '';
@@ -341,9 +341,12 @@ class _GradebookPageState extends State<GradebookPage> {
     _landings++;
   }
 
-  /// A half-typed mark is on the page for all to see, so it counts.
-  void _keepTyped() {
-    if (_studentId != null && _typed.isNotEmpty) _record(double.parse(_typed));
+  /// A half-typed mark is on the page for all to see, so it counts. Once the
+  /// results are out families hear of it, so the teacher has to say that it is
+  /// [done].
+  void _keepTyped({bool done = false}) {
+    if (_studentId == null || _typed.isEmpty || (_released && !done)) return;
+    _record(double.parse(_typed));
   }
 
   /// Filling gaps goes to the next gap; going over marks already there goes to
