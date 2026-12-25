@@ -41,6 +41,11 @@ extension BusTimes on TransportStore {
     return wait.ceil();
   }
 
+  /// Where a bus on the road is: "North route, next stop Lakeside".
+  String position(Trip trip) =>
+      '${route(trip.routeId).name}, ${trip.moving ? 'next stop' : 'at'} '
+      '${currentStop(trip).name}';
+
   /// The minute of the day at which the bus got to a stop, or will.
   int timeAt(Trip trip, BusStop stop) {
     if (reachedAt(trip, stop) case final at?) {

@@ -7,6 +7,7 @@ import 'attendance_store.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
+import 'timetable_store.dart';
 
 /// The front office: visitors, gate passes, late arrivals, the sick bay and
 /// requests sent to the office.
@@ -35,10 +36,15 @@ class FrontDeskStore extends SchoolStore {
   List<HealthVisit> _visits;
   List<Ticket> _tickets;
 
+  /// Students who left during the day and came in again.
+  List<SchoolReturn> _returns = [];
+
   String get _desk => directory.firstWithRole(Role.frontDesk).id;
 
   /// Whoever answers requests: the principal and the front desk.
   Set<String> get _office => {directory.firstWithRole(Role.admin).id, _desk};
+
+  String _leadOf(String studentId) => directory.homeroomTeacherOf(studentId).id;
 
   /// `today`, `tomorrow`, `on Thursday`, `on 2 April`.
   String _day(DateTime t) => switch (daysBetween(now, t)) {
@@ -160,7 +166,7 @@ class FrontDeskStore extends SchoolStore {
     final day = _day(pickupAt), time = clockTime(pickupAt);
     inbox
       ..notify(
-        [_desk, directory.homeroomTeacherOf(studentId).id],
+        [_desk, _leadOf(studentId)],
         kind: AlertKind.visitor,
         title: 'Early pickup for ${directory.nameOf(studentId)}',
         body: '$pickupBy ($relation) is collecting $day at $time. $reason',
@@ -229,35 +235,129 @@ class FrontDeskStore extends SchoolStore {
       ),
     );
     inbox.withdraw(passId);
-    final student = directory.student(p.studentId);
-    inbox.notify(
-      student.guardianIds,
+    _tellFamilyAndLead(
+      p.studentId,
       kind: AlertKind.visitor,
-      title: '${student.firstName} has left school',
+      what: 'has left school',
       body: 'Collected by ${p.pickupBy} (${p.relation}).',
       link: 'gatePass:$passId',
     );
-    inbox.notify(
-      [directory.homeroomTeacherOf(student.id).id],
-      kind: AlertKind.visitor,
-      title: '${student.firstName} has left school',
-      body: 'Collected by ${p.pickupBy} (${p.relation}).',
-      link: 'studentProfile:${student.id}',
-    );
   }
 
-  // Late arrivals ------------------------------------------------------------
+  /// Tells a student's family and their class teacher where they are, or only
+  /// some of them. "Leo has left school".
+  void _tellFamilyAndLead(
+    String studentId, {
+    required AlertKind kind,
+    required String what,
+    required String body,
+    required String link,
+    String? about,
+    Set<String>? only,
+  }) {
+    final student = directory.student(studentId);
+    for (final (ids, page) in [
+      (student.guardianIds, link),
+      ([_leadOf(studentId)], 'studentProfile:$studentId'),
+    ]) {
+      inbox.notify(
+        ids.where((id) => only?.contains(id) ?? true),
+        kind: kind,
+        title: '${student.firstName} $what',
+        body: body,
+        link: page,
+        about: about,
+      );
+    }
+  }
 
-  // Kept with the registers, which start from them.
+  // Coming in ----------------------------------------------------------------
+
+  /// The last the front desk saw of a student on a day, or null when it saw
+  /// nothing. [StudentWhereabouts] adds what the buses and the register know.
+  Whereabouts? lastSeen(String studentId, DateTime date) {
+    bool on(DateTime? at) => at != null && sameDay(at, date);
+    final visit = healthVisits(studentId: studentId)
+        .where((v) => on(v.at))
+        .firstOrNull;
+    // Of two things in the same minute, the one further down came later.
+    final last =
+        <Whereabouts>[
+          if (attendance.arrivalOf(studentId, date) case final late?)
+            InSchool(late.at),
+          if (visit != null)
+            switch (visit.outcome) {
+              CareOutcome.resting => InSickBay(visit),
+              CareOutcome.sentHome => SentHome(visit),
+              CareOutcome.backToClass => InSchool(
+                visit.outcomeAt,
+                InSickBay(visit),
+              ),
+            },
+          for (final p in _passes)
+            if (p.studentId == studentId && on(p.usedAt)) Collected(p),
+        ].fold<Whereabouts?>(
+          null,
+          (last, next) =>
+              last != null && next.at!.isBefore(last.at!) ? last : next,
+        );
+    final back = returnsOn(date)
+        .where((r) => r.studentId == studentId)
+        .firstOrNull;
+    return back == null || last == null || back.at.isBefore(last.at!)
+        ? last
+        : InSchool(back.at, last);
+  }
+
+  // Late arrivals are kept with the registers, which start from them.
 
   List<LateArrival> latesOn(DateTime date) => attendance.latesOn(date);
 
+  /// Logs a student who has just come in after the bell. One who had left today
+  /// is not late, but back.
   void logLate(String studentId, String reason) =>
-      commit(() => attendance.logLate(studentId, reason));
+      switch (lastSeen(studentId, now)) {
+        Collected() || SentHome() => _logReturn(studentId),
+        _ => commit(() => attendance.logLate(studentId, reason)),
+      };
 
   /// Takes a late arrival off the log when it was a mistake.
   void undoLate(String arrivalId) =>
       commit(() => attendance.undoLate(arrivalId));
+
+  /// Those who came in again after leaving, newest first.
+  List<SchoolReturn> returnsOn(DateTime date) =>
+      _returns.where((r) => sameDay(r.at, date)).toList()
+        ..sort((a, b) => b.at.compareTo(a.at));
+
+  void _logReturn(String studentId) {
+    final r = SchoolReturn(id: newId('back'), studentId: studentId, at: now);
+    commit(() => _returns = [r, ..._returns]);
+    _tellFamilyAndLead(
+      studentId,
+      kind: AlertKind.attendance,
+      what: 'is back in school',
+      body: 'Came in at ${clockTime(r.at)}.',
+      link: 'attendance:$studentId',
+      about: r.id,
+    );
+  }
+
+  /// Takes a return off the log when it was a mistake. The student is gone
+  /// again, and whoever had read otherwise is told.
+  void undoReturn(String returnId) {
+    final r = _returns.where((r) => r.id == returnId).firstOrNull;
+    if (r == null) return;
+    commit(() => _returns = _returns.where((r) => r.id != returnId).toList());
+    _tellFamilyAndLead(
+      r.studentId,
+      kind: AlertKind.attendance,
+      what: 'is not back in school',
+      body: 'The front desk logged it by mistake.',
+      link: 'attendance:${r.studentId}',
+      only: inbox.withdraw(returnId),
+    );
+  }
 
   // Sick bay -----------------------------------------------------------------
 
@@ -289,39 +389,73 @@ class FrontDeskStore extends SchoolStore {
       title: '${student.firstName} visited the sick bay',
       body: '$complaint. $care ${outcome.label}.',
       link: 'health:$studentId',
+      about: v.id,
     );
+    if (outcome == CareOutcome.sentHome) {
+      _tellOutcome(v, only: {_leadOf(studentId)});
+    }
   }
 
-  /// Notes what became of a visit. On the day itself the family hears about it.
+  /// Notes what became of a visit. The family hears about it, and the class
+  /// teacher when the student goes home. Once they have been seen somewhere
+  /// else, or the day is over, it only puts the record right.
   void updateOutcome(String visitId, CareOutcome outcome) {
     final v = _visits.where((v) => v.id == visitId).firstOrNull;
     if (v == null || v.outcome == outcome) return;
-    commit(
-      () => _visits = replaceWhere(
-        _visits,
-        (v) => v.id == visitId,
-        (v) => v.copyWith(outcome: outcome),
-      ),
+    final happensNow = switch (lastSeen(v.studentId, now)) {
+      // There is no class to go back to after the last bell.
+      _
+          when outcome == CareOutcome.backToClass &&
+              clock.minuteOfDay >= TimetableStore.dayEnd =>
+        false,
+      InSickBay(:final visit) ||
+      SentHome(:final visit) ||
+      InSchool(from: InSickBay(:final visit)) => visit.id == visitId,
+      _ => false,
+    };
+    final after = v.copyWith(
+      outcome: outcome,
+      outcomeAt: happensNow ? now : null,
     );
-    if (!sameDay(v.at, now)) return;
-    final student = directory.student(v.studentId);
-    inbox
-      // Only the last word counts, also after a slip of the finger.
-      ..withdraw(visitId)
-      ..notify(
-        student.guardianIds,
+    commit(
+      () =>
+          _visits = replaceWhere(_visits, (v) => v.id == visitId, (_) => after),
+    );
+    if (!happensNow) return;
+    final lead = _leadOf(v.studentId);
+    // What a teacher has read, or was told since, must not stay wrong.
+    final leadKnows = inbox
+        .forPerson(lead)
+        .any(
+          (a) =>
+              a.about == visitId &&
+              (a.read || v.outcome != CareOutcome.sentHome),
+        );
+    // Only the last word counts, also after a slip of the finger.
+    inbox.withdraw(visitId);
+    _tellOutcome(
+      after,
+      only: {
+        ...directory.student(v.studentId).guardianIds,
+        if (leadKnows || outcome == CareOutcome.sentHome) lead,
+      },
+    );
+  }
+
+  void _tellOutcome(HealthVisit v, {required Set<String> only}) =>
+      _tellFamilyAndLead(
+        v.studentId,
         kind: AlertKind.health,
-        title: switch (outcome) {
-          CareOutcome.sentHome => '${student.firstName} is going home',
-          CareOutcome.backToClass => '${student.firstName} is back in class',
-          CareOutcome.resting =>
-            '${student.firstName} is resting in the sick bay',
+        what: switch (v.outcome) {
+          CareOutcome.sentHome => 'is going home',
+          CareOutcome.backToClass => 'is back in class',
+          CareOutcome.resting => 'is resting in the sick bay',
         },
         body: '${v.complaint}, seen in the sick bay at ${clockTime(v.at)}.',
         link: 'health:${v.studentId}',
-        about: visitId,
+        about: v.id,
+        only: only,
       );
-  }
 
   // Requests to the office ---------------------------------------------------
 
@@ -434,6 +568,7 @@ class FrontDeskStore extends SchoolStore {
     'visitors': [for (final v in _visitors) v.toJson()],
     'passes': [for (final p in _passes) p.toJson()],
     'visits': [for (final v in _visits) v.toJson()],
+    'returns': [for (final r in _returns) r.toJson()],
     'tickets': [for (final t in _tickets) t.toJson()],
   };
 
@@ -442,6 +577,7 @@ class FrontDeskStore extends SchoolStore {
     _visitors = json.list('visitors', Visitor.fromJson);
     _passes = json.list('passes', GatePass.fromJson);
     _visits = json.list('visits', HealthVisit.fromJson);
+    _returns = json.list('returns', SchoolReturn.fromJson);
     _tickets = json.list('tickets', Ticket.fromJson);
   });
 }

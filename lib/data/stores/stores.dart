@@ -20,3 +20,4 @@ export 'session_store.dart';
 export 'store.dart';
 export 'timetable_store.dart';
 export 'transport_store.dart';
+export 'whereabouts.dart';

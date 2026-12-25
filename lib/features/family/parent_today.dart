@@ -56,8 +56,8 @@ class _ParentTodayState extends State<ParentToday> {
           );
         }
         final m = lessonMoment(context, lessons, minute, after: after);
-        // The class carries on without a child who is away.
-        final who = status.inSchool ? child.firstName : child.classId;
+        // The class carries on without a child who is elsewhere.
+        final who = status.inClass ? child.firstName : child.classId;
         return DayMoment(
           eyebrow: m.live ? '$who, now' : '$who, ${_lower(m.eyebrow)}',
           title: m.title,
@@ -146,7 +146,7 @@ class _Standing extends StatelessWidget {
               ],
             ),
           ),
-          if (lessons.isNotEmpty && status.where != Whereabouts.away) ...[
+          if (lessons.isNotEmpty && status.hasDay) ...[
             const SizedBox(height: 10),
             DayPath(
               stops: _stops(context),
@@ -227,7 +227,7 @@ class _Standing extends StatelessWidget {
           icon: Symbols.lunch_dining_rounded,
           label: 'Lunch',
           minute: _lunch.start,
-          done: canteen.orderFor(child.id, today) != null || status.inSchool,
+          done: canteen.orderFor(child.id, today) != null || status.dayGoesOn,
           tone: Tone.accent,
         ),
       if (pass != null)

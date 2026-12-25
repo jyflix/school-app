@@ -113,6 +113,124 @@ void main() {
       );
       expect(visit().outcome, CareOutcome.sentHome);
     });
+
+    group('and the class teacher', () {
+      void becomes(CareOutcome o) => s.frontDesk.updateOutcome(visit().id, o);
+      List<String> titles(void Function() act) => [
+        for (final a in told(Cast.diallo, act)) a.title,
+      ];
+
+      test('hear that a child is sent home, once, and why', () {
+        expect(titles(log), isEmpty);
+        final news = told(
+          Cast.diallo,
+          () => becomes(CareOutcome.sentHome),
+        ).single;
+        expect(news.title, 'Leo is going home');
+        expect(news.body, contains('Bumped his head'));
+        expect(news.link, 'studentProfile:${Cast.leo}');
+      });
+
+      test('hear it when a child is sent home at once', () {
+        final parents = told(Cast.anita, () {
+          expect(
+            titles(
+              () => s.frontDesk.logHealthVisit(
+                studentId: Cast.leo,
+                complaint: 'Fever',
+                care: 'Rest.',
+                outcome: CareOutcome.sentHome,
+              ),
+            ),
+            ['Leo is going home'],
+          );
+        });
+        expect(parents, hasLength(1));
+      });
+
+      test('hear nothing more of a slip they never read', () {
+        log();
+        expect(
+          titles(() {
+            becomes(CareOutcome.sentHome);
+            becomes(CareOutcome.resting);
+            becomes(CareOutcome.backToClass);
+          }),
+          isEmpty,
+        );
+      });
+
+      test('hear how it stands once they have read that he is going', () {
+        log();
+        becomes(CareOutcome.sentHome);
+        s.inbox.markAllRead(Cast.diallo);
+        expect(titles(() => becomes(CareOutcome.resting)), [
+          'Leo is resting in the sick bay',
+        ]);
+        // Read or not, this one takes its place.
+        expect(titles(() => becomes(CareOutcome.backToClass)), [
+          'Leo is back in class',
+        ]);
+        expect(
+          s.inbox.forPerson(Cast.diallo).where((a) => a.title.contains('Leo')),
+          hasLength(1),
+        );
+      });
+    });
+
+    test('a family reads only how a visit stands now', () {
+      final news = told(Cast.anita, () {
+        log();
+        s.frontDesk.updateOutcome(visit().id, CareOutcome.backToClass);
+      });
+      expect(news.map((a) => a.title), ['Leo is back in class']);
+    });
+  });
+
+  group('a child who comes back during the day', () {
+    void collect() => s.frontDesk.release(
+      s.frontDesk
+          .createPass(
+            studentId: Cast.leo,
+            createdBy: Cast.anita,
+            pickupBy: 'Rosa Fernandes',
+            relation: 'Aunt',
+            pickupAt: s.clock.now,
+            reason: 'Dentist.',
+          )
+          .id,
+    );
+    void comeIn() => s.frontDesk.logLate(Cast.leo, 'Appointment');
+
+    test('is back, and not late', () {
+      collect();
+      final news = told(Cast.anita, comeIn).single;
+      expect(news.title, 'Leo is back in school');
+      expect(s.inbox.forPerson(Cast.diallo).first.title, news.title);
+      expect(
+        s.attendance.markFor(Cast.leo, tuesday),
+        AttendanceMark.present,
+        reason: 'he was there when the register was taken',
+      );
+      expect(s.attendance.arrivalOf(Cast.leo, tuesday), isNull);
+      expect(s.frontDesk.returnsOn(tuesday).single.studentId, Cast.leo);
+    });
+
+    test('is gone again when that was a mistake', () {
+      collect();
+      comeIn();
+      s.inbox.markRead(s.inbox.forPerson(Cast.anita).first.id);
+      void undo() =>
+          s.frontDesk.undoReturn(s.frontDesk.returnsOn(tuesday).single.id);
+      late List<AppAlert> teacher;
+      final parent = told(
+        Cast.anita,
+        () => teacher = told(Cast.diallo, undo),
+      ).single;
+      expect(parent.title, 'Leo is not back in school');
+      expect(teacher, isEmpty, reason: 'who had not read it');
+      expect(s.transport.whereabouts(Cast.leo), isA<Collected>());
+    });
   });
 
   group('a gate pass', () {

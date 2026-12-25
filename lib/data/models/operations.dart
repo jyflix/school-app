@@ -374,6 +374,31 @@ final class LateArrival {
   );
 }
 
+/// A student who had left during the day, and came in again.
+final class SchoolReturn {
+  const SchoolReturn({
+    required this.id,
+    required this.studentId,
+    required this.at,
+  });
+
+  final String id;
+  final String studentId;
+  final DateTime at;
+
+  Json toJson() => {
+    'id': id,
+    'studentId': studentId,
+    'at': at.toIso8601String(),
+  };
+
+  factory SchoolReturn.fromJson(Json j) => SchoolReturn(
+    id: j.str('id'),
+    studentId: j.str('studentId'),
+    at: j.date('at'),
+  );
+}
+
 enum CareOutcome {
   backToClass('Back to class'),
   resting('Resting'),
@@ -391,23 +416,31 @@ final class HealthVisit {
     required this.complaint,
     required this.care,
     required this.outcome,
-  });
+    DateTime? outcomeAt,
+  }) : outcomeAt = outcomeAt ?? at;
 
   final String id;
   final String studentId;
+
+  /// When they came to the sick bay.
   final DateTime at;
   final String complaint;
   final String care;
   final CareOutcome outcome;
 
-  HealthVisit copyWith({CareOutcome? outcome}) => HealthVisit(
-    id: id,
-    studentId: studentId,
-    at: at,
-    complaint: complaint,
-    care: care,
-    outcome: outcome ?? this.outcome,
-  );
+  /// Since when the [outcome] holds, as far as anyone noted it.
+  final DateTime outcomeAt;
+
+  HealthVisit copyWith({CareOutcome? outcome, DateTime? outcomeAt}) =>
+      HealthVisit(
+        id: id,
+        studentId: studentId,
+        at: at,
+        complaint: complaint,
+        care: care,
+        outcome: outcome ?? this.outcome,
+        outcomeAt: outcomeAt ?? this.outcomeAt,
+      );
 
   Json toJson() => {
     'id': id,
@@ -416,6 +449,7 @@ final class HealthVisit {
     'complaint': complaint,
     'care': care,
     'outcome': outcome.name,
+    'outcomeAt': outcomeAt.toIso8601String(),
   };
 
   factory HealthVisit.fromJson(Json j) => HealthVisit(
@@ -425,6 +459,7 @@ final class HealthVisit {
     complaint: j.str('complaint'),
     care: j.str('care'),
     outcome: CareOutcome.values.byName(j.str('outcome')),
+    outcomeAt: j.dateOr('outcomeAt'),
   );
 }
 

@@ -162,11 +162,12 @@ class _SoFar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final desk = context.watch<FrontDeskStore>();
+    final transport = context.watch<TransportStore>();
     final today = context.select((SchoolClock c) => c.today);
     final lates = desk.latesOn(today);
     final resting = desk
         .healthVisits()
-        .where((v) => sameDay(v.at, today) && v.outcome == CareOutcome.resting)
+        .where((v) => sameDay(v.at, today) && transport.restsNow(v))
         .length;
     final items = [
       (

@@ -67,6 +67,10 @@ class AttendanceStore extends SchoolStore {
   /// Student id to days they have permission to miss.
   Map<String, Set<String>> _excused = {};
 
+  /// Day and student id to when their [standing] was last changed. Only what
+  /// changed today is worth keeping.
+  Map<String, DateTime> _changed = {};
+
   DateTime get termStart => _termStart;
 
   static Map<String, Map<String, Register>> _byDay(List<Register> all) {
@@ -150,6 +154,24 @@ class AttendanceStore extends SchoolStore {
           : isExcused(studentId, date)
           ? AttendanceMark.excused
           : null);
+
+  /// Since when they have had that [standing]: when it was last changed, or when
+  /// the register was taken. Null for leave that was approved before today.
+  DateTime? standingSince(String studentId, DateTime date) =>
+      _changed[_changeKey(studentId, date)] ??
+      registerWith(studentId, date)?.takenAt;
+
+  static String _changeKey(String studentId, DateTime date) =>
+      '${dayKey(date)}/$studentId';
+
+  /// Notes the time for everyone whose standing is about to become another.
+  void _noteChanges(DateTime date, Map<String, AttendanceMark> marks) =>
+      _changed = {
+        for (final e in _changed.entries)
+          if (sameDay(e.value, now)) e.key: e.value,
+        for (final MapEntry(key: id, value: mark) in marks.entries)
+          if (standing(id, date) != mark) _changeKey(id, date): now,
+      };
 
   bool isExcused(String studentId, DateTime date) =>
       _excused[studentId]?.contains(dayKey(date)) ?? false;
@@ -346,6 +368,7 @@ class AttendanceStore extends SchoolStore {
   /// Keeps a register. Marks of students who have left the class since it was
   /// taken stay on it, and nobody ends up with two marks for one day.
   void _save(Register register) => commit(() {
+    _noteChanges(register.date, register.marks);
     final day = _registers[dayKey(register.date)] ?? const {};
     _registers = {
       ..._registers,
@@ -428,20 +451,25 @@ class AttendanceStore extends SchoolStore {
   /// corrected, whatever it was, except one on which the front desk saw the
   /// student come in: they were in school for part of it, and it stays late.
   void excuse(String studentId, DateTime from, DateTime to) {
-    commit(
-      () => _excused = {
+    final days = [
+      for (final d in schoolDays(from: from, to: to))
+        if (arrivalOf(studentId, d) == null) d,
+    ];
+    commit(() {
+      for (final d in days) {
+        _noteChanges(d, {studentId: AttendanceMark.excused});
+      }
+      _excused = {
         ..._excused,
         studentId: {
           ...?_excused[studentId],
           for (var d = dayOf(from); !d.isAfter(dayOf(to)); d = addDays(d, 1))
             dayKey(d),
         },
-      },
-    );
-    for (final d in schoolDays(from: from, to: to)) {
-      if (arrivalOf(studentId, d) == null) {
-        _setMark(studentId, d, AttendanceMark.excused);
-      }
+      };
+    });
+    for (final d in days) {
+      _setMark(studentId, d, AttendanceMark.excused);
     }
   }
 
@@ -458,6 +486,9 @@ class AttendanceStore extends SchoolStore {
     ],
     'lates': [for (final l in _lates) l.toJson()],
     'excused': {for (final e in _excused.entries) e.key: e.value.toList()},
+    'changed': {
+      for (final e in _changed.entries) e.key: e.value.toIso8601String(),
+    },
   };
 
   @override
@@ -470,5 +501,7 @@ class AttendanceStore extends SchoolStore {
       for (final e in json.object('excused').entries)
         e.key: (e.value! as List<Object?>).cast<String>().toSet(),
     };
+    final changed = json.object('changed');
+    _changed = {for (final id in changed.keys) id: changed.date(id)};
   });
 }

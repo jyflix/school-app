@@ -195,32 +195,18 @@ class PersonPage extends StatelessWidget {
 /// Why a student is not where the timetable says today, or null when they are.
 String? _notInLesson(BuildContext context, Student s) {
   final fmt = context.fmt;
-  final desk = context.watch<FrontDeskStore>();
-  final used = desk
-      .passes(studentId: s.id)
-      .map((p) => p.usedAt)
-      .where((at) => at != null && sameDay(at, fmt.now))
-      .firstOrNull;
-  if (used != null) return 'Left at ${fmt.time(used)}';
-  final visit = desk
-      .healthVisits(studentId: s.id)
-      .where((v) => sameDay(v.at, fmt.now))
-      .firstOrNull;
-  switch (visit?.outcome) {
-    case CareOutcome.sentHome:
-      return 'Sent home';
-    case CareOutcome.resting:
-      return 'In the sick bay';
-    case CareOutcome.backToClass || null:
-  }
-  final attendance = context.watch<AttendanceStore>();
-  final mark = attendance.markFor(s.id, fmt.now);
-  if (mark == AttendanceMark.absent) return 'Absent today';
-  if (mark == AttendanceMark.excused ||
-      mark == null && attendance.isExcused(s.id, fmt.now)) {
-    return 'Away today';
-  }
-  return null;
+  return switch (context.watch<TransportStore>().whereabouts(s.id)) {
+    Collected(:final at) => 'Left at ${fmt.time(at)}',
+    SentHome(:final at) => 'Sent home at ${fmt.time(at)}',
+    InSickBay() => 'In the sick bay',
+    OnBus() => 'On the bus',
+    OffBus(:final stop?) => 'Got off the bus at ${stop.name}',
+    OffBus() => 'Got off the bus',
+    MissedBus() => 'The bus left without ${s.firstName}',
+    Away(mark: AttendanceMark.absent) => 'Absent today',
+    Away() => 'Away today',
+    InSchool() => null,
+  };
 }
 
 /// Message, call and email, as far as this person may use them.

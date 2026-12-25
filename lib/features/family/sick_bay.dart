@@ -20,9 +20,10 @@ class SickBay extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = context.select((SchoolClock c) => c.today);
     final visits = context.watch<FrontDeskStore>().healthVisits();
+    final transport = context.watch<TransportStore>();
     final resting = [
       for (final v in visits)
-        if (v.outcome == CareOutcome.resting && sameDay(v.at, today)) v,
+        if (sameDay(v.at, today) && transport.restsNow(v)) v,
     ];
     final earlier = [
       for (final v in visits)
@@ -126,11 +127,7 @@ class _Visit extends StatelessWidget {
       subtitle:
           '${today ? fmt.time(visit.at) : fmt.day(visit.at)}. '
           '${visit.complaint}',
-      trailing: Tag(
-        visit.outcome.label,
-        icon: visit.outcome.icon,
-        tone: visit.outcome.tone,
-      ),
+      trailing: OutcomeTag(visit),
       onTap: () => showVisit(context, visit),
     );
   }

@@ -47,57 +47,30 @@ bool maySeeWhy(BuildContext context, Student student) {
 List<StudentFlag> studentFlags(BuildContext context, Student student) {
   final fmt = context.fmt;
   final why = maySeeWhy(context, student);
-  final awayToday = switch (context.watch<AttendanceStore>().standing(
-    student.id,
-    fmt.now,
-  )) {
-    AttendanceMark.absent || AttendanceMark.excused => true,
-    _ => false,
-  };
   final desk = context.watch<FrontDeskStore>();
-  final visit = desk
-      .healthVisits(studentId: student.id)
-      .where((v) => sameDay(v.at, fmt.now))
-      .firstOrNull;
-  final passes = [
-    for (final x in desk.passes(studentId: student.id))
-      if (sameDay(x.pickupAt, fmt.now))
-        // Nobody leaves early on a day they never came in.
-        if (x.state == PassState.used ||
-            (x.state == PassState.active && !awayToday))
-          x,
-  ];
+  final where = context.watch<TransportStore>().whereabouts(student.id);
   return [
-    if (visit != null && visit.outcome != CareOutcome.backToClass)
-      (
-        icon: Symbols.medical_services_rounded,
-        tone: Tone.warn,
-        text: visit.outcome == CareOutcome.resting
-            ? 'In the sick bay'
-            : 'Sent home',
-        detail: [
-          if (why) visit.complaint,
-          '${visit.outcome == CareOutcome.resting ? 'since' : 'at'} '
-              '${fmt.time(visit.at)}',
-        ].join(', '),
-        away: true,
-        link: (Feature.health, student.id, 'Open health record'),
+    if (where case Collected(:final pass, :final at))
+      _leaving(pass, 'Left at ${fmt.time(at)}', why: why, away: true),
+    if (where case SentHome(:final visit, :final at))
+      _ill(visit, 'Sent home at ${fmt.time(at)}', why ? visit.complaint : null),
+    if (where case InSickBay(:final visit))
+      _ill(
+        visit,
+        'In the sick bay',
+        [if (why) visit.complaint, 'since ${fmt.time(visit.at)}'].join(', '),
       ),
-    for (final x in passes)
-      (
-        icon: Symbols.door_open_rounded,
-        tone: Tone.warn,
-        text: x.state == PassState.used
-            ? 'Left at ${fmt.time(x.usedAt ?? x.pickupAt)}'
-            : x.pickupAt.isAfter(fmt.now)
-            ? 'Leaves at ${fmt.time(x.pickupAt)}'
-            : 'Was to leave at ${fmt.time(x.pickupAt)}',
-        detail: why
-            ? 'With ${x.pickupBy}, ${x.relation.toLowerCase()}. ${x.reason}'
-            : null,
-        away: x.state == PassState.used,
-        link: (Feature.passes, x.id, 'Open the pass'),
-      ),
+    // Nobody leaves early on a day they never came in.
+    if (where is! Away)
+      for (final x in desk.passes(studentId: student.id))
+        if (x.state == PassState.active && sameDay(x.pickupAt, fmt.now))
+          _leaving(
+            x,
+            x.pickupAt.isAfter(fmt.now)
+                ? 'Leaves at ${fmt.time(x.pickupAt)}'
+                : 'Was to leave at ${fmt.time(x.pickupAt)}',
+            why: why,
+          ),
     if (student.allergies.isNotEmpty)
       (
         icon: Symbols.allergy_rounded,
@@ -110,3 +83,28 @@ List<StudentFlag> studentFlags(BuildContext context, Student student) {
       ),
   ];
 }
+
+StudentFlag _leaving(
+  GatePass pass,
+  String text, {
+  required bool why,
+  bool away = false,
+}) => (
+  icon: Symbols.door_open_rounded,
+  tone: Tone.warn,
+  text: text,
+  detail: why
+      ? 'With ${pass.pickupBy}, ${pass.relation.toLowerCase()}. ${pass.reason}'
+      : null,
+  away: away,
+  link: (Feature.passes, pass.id, 'Open the pass'),
+);
+
+StudentFlag _ill(HealthVisit visit, String text, String? detail) => (
+  icon: Symbols.medical_services_rounded,
+  tone: Tone.warn,
+  text: text,
+  detail: detail,
+  away: true,
+  link: (Feature.health, visit.studentId, 'Open health record'),
+);

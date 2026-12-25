@@ -20,7 +20,11 @@ class TransportStore extends SchoolStore with AlarmRecords {
     required List<Trip> trips,
     required List<VehicleCheck> checks,
   }) : _trips = {for (final t in trips) t.id: t},
-       _checks = [...checks];
+       _checks = [...checks] {
+    // Who is on a bus, and where a student is, follow from these two as well.
+    attendance.addListener(notifyListeners);
+    frontDesk.addListener(notifyListeners);
+  }
 
   @override
   final DirectoryStore directory;

@@ -23,8 +23,6 @@ class LaterToday extends StatelessWidget {
     final lunch = TimetableStore.bells.firstWhere(
       (b) => b.kind == PeriodKind.lunch,
     );
-    // Whether someone is collecting them.
-    context.watch<FrontDeskStore>();
     final transport = context.watch<TransportStore>();
     bool stays(int minute) => transport.staysUntil(child.id, today, minute);
     final clubs = context
@@ -88,9 +86,6 @@ class _GoingHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = context.fmt;
     final today = context.select((SchoolClock c) => c.today);
-    context
-      ..watch<FrontDeskStore>()
-      ..watch<AttendanceStore>();
     final transport = context.watch<TransportStore>();
     final pass = transport.collection(child.id, today);
     if (pass != null) {

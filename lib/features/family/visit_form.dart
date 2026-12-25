@@ -70,16 +70,8 @@ class _VisitFormState extends State<VisitForm> {
     final parents = student == null
         ? const <Guardian>[]
         : directory.guardiansOf(student.id);
-    final resting = student == null
-        ? null
-        : context
-              .watch<FrontDeskStore>()
-              .healthVisits(studentId: student.id)
-              .where(
-                (v) =>
-                    v.outcome == CareOutcome.resting && sameDay(v.at, fmt.now),
-              )
-              .firstOrNull;
+    final transport = context.watch<TransportStore>();
+    final where = student == null ? null : transport.whereabouts(student.id);
 
     return KeepWriting(
       fields: [_wrong, _done],
@@ -117,12 +109,12 @@ class _VisitFormState extends State<VisitForm> {
                     child: Swap(value: student.id, child: AllergyLine(student)),
                   ),
           ),
-          if (resting != null)
+          if (where case InSickBay(:final visit))
             Padding(
               padding: const EdgeInsets.only(top: 14),
               child: Note(
                 '${student!.firstName} is resting here already, since '
-                '${fmt.time(resting.at)}.',
+                '${fmt.time(visit.at)}.',
                 tone: Tone.warn,
                 icon: Symbols.bed_rounded,
               ),

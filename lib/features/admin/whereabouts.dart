@@ -5,8 +5,8 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 
-/// Where someone is meant to be at this minute.
-typedef Whereabouts = ({
+/// Where someone is at this minute, or is meant to be.
+typedef Place = ({
   String title,
   String detail,
   bool live,
@@ -16,28 +16,22 @@ typedef Whereabouts = ({
   String? timetable,
 });
 
-/// Works out where a student or teacher is from the timetable, today's register
-/// and approved leave. Null outside school hours, and for everyone whose day
-/// the app knows nothing about.
-Whereabouts? whereabouts(BuildContext context, Person person) {
+/// Works out where a student or teacher is from what the school has seen of
+/// them today, or from the timetable. Null when there is nothing to say, as
+/// outside school hours, and for everyone whose day the app knows nothing about.
+Place? placeOf(BuildContext context, Person person) {
   final clock = context.watch<SchoolClock>();
-  final now = clock.minuteOfDay;
-  final period = TimetableStore.periodAt(now);
-  if (!person.active || !isSchoolDay(clock.today) || period == null) {
-    return null;
+  if (!person.active || !isSchoolDay(clock.today)) return null;
+  if (person is Student) {
+    if (_notInClass(context, person) case final spot?) return spot;
   }
+  final period = TimetableStore.periodAt(clock.minuteOfDay);
+  if (period == null) return null;
   final until = 'until ${context.fmt.minute(period.end)}';
   final timetable = context.watch<TimetableStore>();
   final directory = context.watch<DirectoryStore>();
 
-  Whereabouts away(String detail) => (
-    title: 'Away today',
-    detail: detail,
-    live: false,
-    icon: Symbols.event_busy_rounded,
-    timetable: null,
-  );
-  Whereabouts pause(String detail, {String? of}) => (
+  Place pause(String detail, {String? of}) => (
     title: switch (period.kind) {
       PeriodKind.assembly => 'In assembly',
       PeriodKind.recess => 'On break',
@@ -54,14 +48,11 @@ Whereabouts? whereabouts(BuildContext context, Person person) {
   switch (person) {
     case Student s:
       final attendance = context.watch<AttendanceStore>();
-      final mark = attendance.standing(s.id, clock.today);
-      if (mark == AttendanceMark.absent) return away('Marked absent.');
-      if (mark == AttendanceMark.excused) return away('They have leave.');
-      final waiting = mark == null
-          ? attendance.register(s.classId, clock.today) == null
-                ? ' Today\'s register for ${s.classId} is not in yet.'
-                : ' They joined ${s.classId} after today\'s register was taken.'
-          : '';
+      final waiting = attendance.standing(s.id, clock.today) != null
+          ? ''
+          : attendance.register(s.classId, clock.today) == null
+          ? ' Today\'s register for ${s.classId} is not in yet.'
+          : ' They joined ${s.classId} after today\'s register was taken.';
       final lesson = timetable.currentForClass(s.classId);
       if (lesson == null) {
         return pause('${capital(until)}.$waiting', of: s.classId);
@@ -82,7 +73,7 @@ Whereabouts? whereabouts(BuildContext context, Person person) {
           .watch<LeaveStore>()
           .staffAway(clock.today)
           .any((t) => t.id == s.id)) {
-        return away('They have leave.');
+        return _away('They have leave.');
       }
       final day = timetable.teacherDay(s.id, clock.today);
       if (day.isEmpty) return null;
@@ -113,6 +104,61 @@ Whereabouts? whereabouts(BuildContext context, Person person) {
   }
 }
 
+Place _away(String detail) =>
+    _elsewhere('Away today', detail, Symbols.event_busy_rounded);
+
+Place _elsewhere(
+  String title,
+  String detail,
+  IconData icon, {
+  bool live = false,
+}) => (title: title, detail: detail, live: live, icon: icon, timetable: null);
+
+/// Where a student is instead of in class, or null for one who should be there.
+Place? _notInClass(BuildContext context, Student s) {
+  final fmt = context.fmt;
+  final transport = context.watch<TransportStore>();
+  String when(DateTime? at) => at == null ? '' : ' at ${fmt.time(at)}';
+  return switch (transport.whereabouts(s.id)) {
+    Collected(:final pass, :final at) => _elsewhere(
+      'Left at ${fmt.time(at)}',
+      'Collected by ${pass.pickupBy} (${pass.relation}).',
+      Symbols.door_open_rounded,
+    ),
+    SentHome(:final visit, :final at) => _elsewhere(
+      'Sent home at ${fmt.time(at)}',
+      '${visit.complaint}, seen in the sick bay at ${fmt.time(visit.at)}.',
+      Symbols.medical_services_rounded,
+    ),
+    InSickBay(:final visit) => _elsewhere(
+      'In the sick bay',
+      '${visit.complaint}, since ${fmt.time(visit.at)}.',
+      Symbols.medical_services_rounded,
+      live: true,
+    ),
+    OnBus(:final trip) => _elsewhere(
+      'On the bus',
+      '${transport.position(trip)}.',
+      Symbols.directions_bus_rounded,
+      live: true,
+    ),
+    OffBus(:final stop, :final at) => _elsewhere(
+      'Off the bus',
+      'Got off${stop == null ? '' : ' at ${stop.name}'}${when(at)}.',
+      Symbols.home_rounded,
+    ),
+    MissedBus(:final place, :final at) => _elsewhere(
+      'The bus left without ${s.firstName}',
+      '${s.firstName} was not at $place${when(at)}.',
+      Symbols.priority_high_rounded,
+    ),
+    Away(:final mark) => _away(
+      mark == AttendanceMark.absent ? 'Marked absent.' : 'They have leave.',
+    ),
+    InSchool() => null,
+  };
+}
+
 /// Where someone is right now, large enough to act on.
 class WhereaboutsPanel extends StatelessWidget {
   const WhereaboutsPanel(this.person, {super.key});
@@ -121,7 +167,7 @@ class WhereaboutsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final where = whereabouts(context, person);
+    final where = placeOf(context, person);
     if (where == null) return const SizedBox.shrink();
     final p = context.colors;
     final type = context.type;
