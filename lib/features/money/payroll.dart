@@ -51,8 +51,12 @@ class _PayrollPageState extends State<PayrollPage>
     final thisMonth = DateTime(today.year, today.month);
     final month = _month ?? finance.unpaidMonths().firstOrNull ?? thisMonth;
 
-    final slips = {for (final s in finance.payslipsIn(month)) s.staffId: s};
     final waiting = finance.unpaidStaff(month);
+    // Not of someone who was paid for a part and is waiting for the rest.
+    final slips = {
+      for (final p in finance.payslipsIn(month))
+        if (!waiting.any((s) => s.id == p.staffId)) p.staffId: p,
+    };
     final people = [
       for (final s in waiting)
         (staff: s, slip: finance.preview(s, month), paid: false),

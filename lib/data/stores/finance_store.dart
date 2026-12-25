@@ -151,7 +151,7 @@ class FinanceStore extends SchoolStore {
       _payments = [p, ..._payments];
       _invoices = {..._invoices, i.id: i.copyWith(paid: i.paid + paying)};
     });
-    if (paying == i.balance) inbox.withdraw(_reminder(i.id));
+    if (paying == i.balance) _withdrawReminder(i.id);
     if (directory.person(by).role == Role.parent) {
       inbox.notify(
         [_accountant],
@@ -219,7 +219,7 @@ class FinanceStore extends SchoolStore {
     commit(
       () => _invoices = {
         ..._invoices,
-        for (final i in targets) i.id: i.copyWith(remindedAt: now),
+        for (final i in targets) i.id: i.copyWith(remindedAt: () => now),
       },
     );
     for (final i in targets) {
@@ -231,6 +231,17 @@ class FinanceStore extends SchoolStore {
         link: 'fees:${i.id}',
         about: _reminder(i.id),
       );
+    }
+  }
+
+  /// Takes back the reminder of a bill with nothing left to pay. One that nobody
+  /// has read does not count as sent, in case the bill is owed again.
+  void _withdrawReminder(String invoiceId) {
+    final i = _invoices[invoiceId]!;
+    final unread = inbox.unreadBy(_reminder(i.id));
+    inbox.withdraw(_reminder(i.id));
+    if (unread.isNotEmpty && unread.containsAll(_family(i))) {
+      _put(i.copyWith(remindedAt: () => null));
     }
   }
 
@@ -311,16 +322,15 @@ class FinanceStore extends SchoolStore {
     final i = _invoices[invoiceId]!;
     if (i.isPaid || i.paid == 0) return;
     _put(i.copyWith(writtenOff: i.balance));
-    inbox
-      ..withdraw(_reminder(i.id))
-      ..notify(
-        _family(i),
-        kind: AlertKind.fee,
-        title: 'Nothing more to pay',
-        body: 'The school has written off the rest of ${_nameOf(i)}.',
-        link: 'fees:${i.id}',
-        about: _writeOff(i.id),
-      );
+    _withdrawReminder(i.id);
+    inbox.notify(
+      _family(i),
+      kind: AlertKind.fee,
+      title: 'Nothing more to pay',
+      body: 'The school has written off the rest of ${_nameOf(i)}.',
+      link: 'fees:${i.id}',
+      about: _writeOff(i.id),
+    );
   }
 
   /// Asks for the rest of a bill after all.
@@ -401,18 +411,15 @@ class FinanceStore extends SchoolStore {
       if (p.month.year == month.year && p.month.month == month.month) p,
   ];
 
-  bool isPaid(String staffId, DateTime month) => _payslips.any(
-    (p) =>
-        p.staffId == staffId &&
-        p.month.year == month.year &&
-        p.month.month == month.month,
-  );
+  /// What someone has been paid for a month so far, or null.
+  Payslip? payslipFor(String staffId, DateTime month) =>
+      payslipsIn(month).where((p) => p.staffId == staffId).firstOrNull;
 
-  /// Staff still to be paid for a month: everyone who worked here for some of
-  /// it, whether or not they have left since.
+  /// Staff still to be paid for a month, or for the rest of it: everyone who
+  /// worked here for some of it, whether or not they have left since.
   List<Staff> unpaidStaff(DateTime month) => [
     for (final s in directory.people.whereType<Staff>())
-      if (daysHere(s, month) > 0 && !isPaid(s.id, month)) s,
+      if (preview(s, month).gross > 0) s,
   ];
 
   /// How many days there are in a month.
@@ -447,24 +454,36 @@ class FinanceStore extends SchoolStore {
     ];
   }
 
-  /// What someone is owed for a month. Whoever joined or left during it is paid
-  /// for the days they were here.
+  /// What someone is still owed for a month. Whoever joined or left during it is
+  /// paid for the days they were here. Someone who was paid up to the day they
+  /// left, and is back after all, is owed the rest.
   Payslip preview(Staff s, DateTime month) {
     final gross = (s.monthlyPay * daysHere(s, month) / daysIn(month)).round();
+    final had = payslipFor(s.id, month);
     return Payslip(
       staffId: s.id,
       month: DateTime(month.year, month.month),
-      gross: gross,
-      deductions: (gross * _deductionRate).round(),
+      gross: gross - (had?.gross ?? 0),
+      deductions: (gross * _deductionRate).round() - (had?.deductions ?? 0),
       paidAt: now,
     );
   }
 
-  /// Pays everyone who has not been paid for [month]. Returns the new payslips.
+  /// Pays everyone what they are still owed for [month] and returns that. Their
+  /// payslip has all they were paid for the month.
   List<Payslip> runPayroll(DateTime month) {
     final fresh = [for (final s in unpaidStaff(month)) preview(s, month)];
     if (fresh.isEmpty) return fresh;
-    commit(() => _payslips = [..._payslips, ...fresh]);
+    commit(() {
+      for (final p in fresh) {
+        final had = payslipFor(p.staffId, month);
+        _payslips = [
+          for (final other in _payslips)
+            if (other != had) other,
+          had?.and(p) ?? p,
+        ];
+      }
+    });
     inbox.notify(
       [
         for (final p in fresh)

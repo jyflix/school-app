@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_app/data/data.dart';
 
@@ -73,6 +75,60 @@ void main() {
     s.directory.setActive(Cast.maya, active: true);
     expect(waits(), isTrue);
     expect(news(), 1);
+  });
+
+  group('a waiting request that comes back', () {
+    bool waitsWith(String person, String id) =>
+        s.leave.pendingFor(person).any((r) => r.id == id);
+    int told(String person, String id) =>
+        alerts(person).where((a) => a.about == id).length;
+    void hand(String teacherId) => s.directory.setHomeroom('8B', teacherId);
+
+    test('to a class teacher leaves them with as much to read as before', () {
+      final waiting = s.leave.pendingFor(Cast.okafor).length;
+      final unread = s.inbox.unread(Cast.okafor);
+      hand(Cast.zhang);
+      hand(Cast.okafor);
+      expect(s.leave.pendingFor(Cast.okafor), hasLength(waiting));
+      expect(s.inbox.unread(Cast.okafor), unread);
+    });
+
+    test('is no news to whoever has read of it', () {
+      final r = ask(Cast.maya, Cast.anita, thursday);
+      s.inbox.markAllRead(Cast.okafor);
+      hand(Cast.zhang);
+      expect(told(Cast.zhang, r.id), 1);
+      s.inbox.markAllRead(Cast.zhang);
+      // Not after the app was closed either.
+      final saved = jsonDecode(jsonEncode(s.leave.toJson())) as Json;
+      s.leave.restore(saved);
+      hand(Cast.okafor);
+      expect(waitsWith(Cast.okafor, r.id), isTrue);
+      expect(told(Cast.okafor, r.id), 0);
+      expect(told(Cast.zhang, r.id), 0);
+      hand(Cast.zhang);
+      expect(waitsWith(Cast.zhang, r.id), isTrue);
+      expect(told(Cast.zhang, r.id), 0);
+    });
+
+    test('is news to whoever had not read of it, once', () {
+      final r = ask(Cast.maya, Cast.anita, thursday);
+      hand(Cast.zhang);
+      hand(Cast.moreno);
+      hand(Cast.okafor);
+      expect(told(Cast.okafor, r.id), 1);
+      expect(told(Cast.zhang, r.id) + told(Cast.moreno, r.id), 0);
+    });
+
+    test('with the child it is for is no news either', () {
+      final r = ask(Cast.maya, Cast.anita, thursday);
+      s.inbox.markAllRead(Cast.okafor);
+      s.directory
+        ..setActive(Cast.maya, active: false)
+        ..setActive(Cast.maya, active: true);
+      expect(waitsWith(Cast.okafor, r.id), isTrue);
+      expect(told(Cast.okafor, r.id), 0);
+    });
   });
 
   test('a waiting request follows a child who changes class', () {

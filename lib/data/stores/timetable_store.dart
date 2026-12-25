@@ -202,6 +202,7 @@ class TimetableStore extends SchoolStore with CoverNews {
           absentTeacherId: l.teacherId,
         );
 
+  @override
   Lesson? lesson(String classId, int weekday, int slot) =>
       _lessons['$classId-$weekday-$slot'];
 
@@ -457,21 +458,20 @@ class TimetableStore extends SchoolStore with CoverNews {
       _lastSwap = null;
     });
     inbox.withdraw(about);
-    // Whoever lost a lesson to cover has it again.
-    tellStandIns(
-      given: [
-        for (final c in covers)
-          if (c.isAssigned && !gone.any((g) => identical(g, c))) c,
-      ],
-    );
+    // Whoever lost a lesson to cover has it again, and the other way round.
+    List<Cover> onlyIn(List<Cover> some, List<Cover> others) => [
+      for (final c in some)
+        if (c.isAssigned && !others.any((o) => identical(o, c))) c,
+    ];
+    tellStandIns(given: onlyIn(covers, gone), taken: onlyIn(gone, covers));
   }
 
   /// Brings cover in line with who is away and what they teach. Called whenever
   /// either has changed.
   ///
   /// Everyone who is away gets cover for each lesson still to come. Cover that
-  /// is no longer needed goes, and a stand-in who cannot take a lesson after
-  /// all gives it back.
+  /// is no longer needed goes. A stand-in who cannot take a lesson after all
+  /// gives it back, and has it again if they can and it is still open.
   void realignCovers() {
     bool needed(Cover c) =>
         lesson(c.classId, c.date.weekday, c.slot)?.teacherId ==
@@ -484,7 +484,7 @@ class TimetableStore extends SchoolStore with CoverNews {
           weekday: c.date.weekday,
         ).every((l) => l.slot != c.slot);
 
-    final next = <Cover>[], released = <Cover>[];
+    final next = <Cover>[], released = <Cover>[], returned = <Cover>[];
     for (final c in _covers) {
       final standIn = c.coverTeacherId;
       if (!isAhead(c.date, c.slot)) {
@@ -494,7 +494,22 @@ class TimetableStore extends SchoolStore with CoverNews {
       final keep = needed(c);
       final taken = standIn != null && keep && canTake(standIn, c);
       if (standIn != null && !taken) released.add(c);
-      if (keep) next.add(standIn != null && !taken ? c.assign(null) : c);
+      if (keep) next.add(standIn != null && !taken ? c.release() : c);
+    }
+    late final batch = newId('batch');
+    for (final (i, c) in next.indexed) {
+      final standIn = c.returnsTo;
+      if (standIn == null || c.isAssigned || !isAhead(c.date, c.slot)) continue;
+      // They may have been given another lesson at that time since.
+      final busy = next.any(
+        (o) =>
+            o.coverTeacherId == standIn &&
+            o.slot == c.slot &&
+            sameDay(o.date, c.date),
+      );
+      if (!busy && canTake(standIn, c)) {
+        returned.add(next[i] = c.assign(standIn, batch: batch));
+      }
     }
     final fresh = <Cover>[];
     for (final a in absences()) {
@@ -520,10 +535,11 @@ class TimetableStore extends SchoolStore with CoverNews {
     }
     if (next.length != _covers.length ||
         released.isNotEmpty ||
+        returned.isNotEmpty ||
         fresh.isNotEmpty) {
       commit(() => _covers = [...next, ...fresh]);
     }
-    tellStandIns(taken: released);
+    tellStandIns(given: returned, taken: released);
     for (final follow in followers) {
       follow();
     }

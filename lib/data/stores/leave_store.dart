@@ -145,7 +145,8 @@ class LeaveStore extends SchoolStore {
     final moved = [
       for (final r in _requests)
         if (r.status == LeaveStatus.pending)
-          if (_waitsWith(r) case final id when id != r.approverId) r.sendTo(id),
+          if (_waitsWith(r) case final id when id != r.approverId)
+            r.sendTo(id, known: inbox.unreadBy(r.id).isEmpty),
     ];
     if (moved.isEmpty) return;
     commit(() {
@@ -155,7 +156,7 @@ class LeaveStore extends SchoolStore {
     });
     for (final r in moved) {
       inbox.withdraw(r.id);
-      _tellApprover(r);
+      if (!r.knownTo.contains(r.approverId)) _tellApprover(r);
     }
   }
 
@@ -267,9 +268,10 @@ class LeaveStore extends SchoolStore {
 
   /// Ends someone's leave early: [day] is their first day back, and the days
   /// before it stay as they were. [by] says so, and the other side is told.
-  void comeBack(String requestId, DateTime day, {required String by}) {
+  /// False when it is too late to be back that day.
+  bool comeBack(String requestId, DateTime day, {required String by}) {
     final r = request(requestId);
-    if (r == null || !returnDays(r).any((d) => sameDay(d, day))) return;
+    if (r == null || !returnDays(r).any((d) => sameDay(d, day))) return false;
     final person = directory.person(r.personId);
     final covered = hasCover(r, from: day);
     final ordered = _put(r.comeBack(day));
@@ -306,6 +308,7 @@ class LeaveStore extends SchoolStore {
         about: about,
       );
     }
+    return true;
   }
 
   /// Whether any lesson from a day of someone's leave on is with a stand-in, or

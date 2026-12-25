@@ -84,6 +84,125 @@ void main() {
     expect(titles(Cast.diallo), ['3 lessons are no longer yours to cover']);
   });
 
+  group('lessons that come back to their stand-in', () {
+    Iterable<String?> standIns() => [
+      for (final t in three)
+        s.timetable.coverFor(t.date, t.classId, t.slot)?.coverTeacherId,
+    ];
+    final all = List.filled(3, Cast.diallo);
+
+    /// Ms Diallo asks for some of the days off, and gets them.
+    String off(int from, int to) {
+      s.leave.apply(
+        personId: Cast.diallo,
+        requestedBy: Cast.diallo,
+        kind: LeaveKind.sick,
+        from: DateTime(2026, 3, from),
+        to: DateTime(2026, 3, to),
+        reason: 'Flu.',
+      );
+      final id = s.leave.madeBy(Cast.diallo).first.id;
+      s.leave.decide(id, approve: true);
+      return id;
+    }
+
+    test('at once are told in one message, which is the only one', () {
+      for (final read in [false, true]) {
+        s.inbox.markAllRead(Cast.diallo);
+        final id = off(18, 20);
+        expect(standIns(), everyElement(isNull));
+        expect(titles(Cast.diallo), ['3 lessons are no longer yours to cover']);
+        if (read) s.inbox.markAllRead(Cast.diallo);
+        s.leave.reopen(id);
+        expect(standIns(), all);
+        expect(titles(Cast.diallo), ['You are covering 3 lessons']);
+        // Only news to someone who had read that they were gone.
+        expect(news(Cast.diallo).single.read, !read);
+        s.leave.withdraw(id);
+      }
+    });
+
+    test('come back when the stand-in does, who left by mistake', () {
+      s.inbox.markAllRead(Cast.diallo);
+      s.directory.setActive(Cast.diallo, active: false);
+      expect(standIns(), everyElement(isNull));
+      s.directory.setActive(Cast.diallo, active: true);
+      expect(standIns(), all);
+      expect(titles(Cast.diallo), ['You are covering 3 lessons']);
+    });
+
+    test('come back only for the days they are in after all', () {
+      s.inbox.markAllRead(Cast.diallo);
+      off(17, 20);
+      s.leave.comeBack(
+        s.leave.madeBy(Cast.diallo).first.id,
+        DateTime(2026, 3, 19),
+        by: Cast.diallo,
+      );
+      expect(standIns(), [null, Cast.diallo, Cast.diallo]);
+      expect(titles(Cast.diallo).first, 'You are covering 2 lessons');
+    });
+
+    test('with one they had not heard of are not said to be gone', () {
+      s.inbox.markAllRead(Cast.diallo);
+      final fourth = s.timetable.covers.firstWhere(
+        (c) =>
+            !c.isAssigned &&
+            c.date.day > 17 &&
+            c.absentTeacherId == Cast.okafor &&
+            s.timetable
+                .freeTeachers(c.date, c.slot)
+                .any((t) => t.id == Cast.diallo),
+      );
+      s.timetable.assignCover(fourth.id, Cast.diallo);
+      final id = off(18, 20);
+      expect(titles(Cast.diallo), ['3 lessons are no longer yours to cover']);
+      s.leave.reopen(id);
+      expect(titles(Cast.diallo), ['You are covering 4 lessons']);
+      expect(news(Cast.diallo).single.read, isFalse);
+    });
+
+    test('one by one are not said to be gone once all are back', () {
+      const gone = '3 lessons are no longer yours to cover';
+      s.inbox.markAllRead(Cast.diallo);
+      s.timetable.assignCovers([for (final c in three) c.id], (_) => null);
+      for (final c in three) {
+        expect(titles(Cast.diallo), contains(gone));
+        s.timetable.assignCover(c.id, Cast.diallo);
+      }
+      expect(standIns(), all);
+      expect(titles(Cast.diallo), hasLength(3));
+      expect(titles(Cast.diallo), isNot(contains(gone)));
+    });
+
+    test('are news as long as nobody had read that they were theirs', () {
+      final id = off(18, 20);
+      expect(titles(Cast.diallo), isEmpty);
+      s.leave.reopen(id);
+      expect(titles(Cast.diallo), ['You are covering 3 lessons']);
+      expect(news(Cast.diallo).single.read, isFalse);
+    });
+  });
+
+  test('a stand-in who gets the lesson for good is told only that', () {
+    s.inbox.markAllRead(Cast.diallo);
+    final before = s.inbox.forPerson(Cast.diallo);
+    final c = three.first;
+    final lesson = s.timetable.lesson(c.classId, c.date.weekday, c.slot)!;
+    s.timetable.setLesson(lesson.copyWith(teacherId: Cast.diallo));
+    final told = s.inbox.forPerson(Cast.diallo);
+    expect(told, hasLength(before.length + 1));
+    expect(told.first.title, 'You have a new lesson with ${c.classId}');
+
+    // The others too, one after the other.
+    for (final c in three.skip(1)) {
+      final lesson = s.timetable.lesson(c.classId, c.date.weekday, c.slot)!;
+      if (lesson.teacherId != Cast.okafor) continue;
+      s.timetable.setLesson(lesson.copyWith(teacherId: Cast.diallo));
+    }
+    expect(titles(Cast.diallo), isEmpty);
+  });
+
   test('a stand-in keeps to one message after the app was closed', () {
     final saved = jsonDecode(jsonEncode(s.timetable.toJson()));
     s.timetable.restore(saved as Json);

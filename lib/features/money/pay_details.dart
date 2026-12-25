@@ -15,15 +15,13 @@ String? cameOrWent(Staff staff, DateTime month, Fmt fmt) {
   return null;
 }
 
-/// `Gross pay`, or `Gross pay, 17 of 31 days` when they were not here for all of
-/// the month.
+/// `Gross pay`, or `Gross pay, 17 of 31 days` when it is not for all of the
+/// month. The days come from the amount: whether someone is thought to have
+/// left can change after they were paid.
 String grossLabel(Staff staff, Payslip slip) {
-  final days = FinanceStore.daysHere(staff, slip.month);
   final all = FinanceStore.daysIn(slip.month);
-  // Someone who left after pay had gone out was paid for all of it.
-  return days == all || slip.gross == staff.monthlyPay
-      ? 'Gross pay'
-      : 'Gross pay, $days of $all days';
+  final days = (slip.gross * all / staff.monthlyPay).round();
+  return days == all ? 'Gross pay' : 'Gross pay, $days of $all days';
 }
 
 /// Opens one person's pay for one month.

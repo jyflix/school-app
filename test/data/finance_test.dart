@@ -154,6 +154,52 @@ void main() {
     });
   });
 
+  group('a reminder', () {
+    /// What settles the bill for a moment, by mistake.
+    final mistakes = <String, void Function()>{
+      'paid in full': () =>
+          s.finance.undoPayment(record(s.finance.invoice(bill)!.balance).id),
+      'written off': () => s.finance
+        ..writeOff(bill)
+        ..undoWriteOff(bill),
+    };
+    Iterable<String> reminders() =>
+        news(Cast.anita).where((t) => t.contains('reminder'));
+
+    setUp(() => record(20000));
+
+    for (final MapEntry(key: how, value: settle) in mistakes.entries) {
+      test('nobody had read is forgotten when the bill is $how', () {
+        s.finance.remind([bill]);
+        settle();
+        expect(reminders(), isEmpty);
+        expect(s.finance.invoice(bill)!.remindedAt, isNull);
+        s.finance.remind([bill]);
+        expect(reminders(), hasLength(1));
+      });
+
+      test('somebody had read still counts when the bill is $how', () {
+        s.finance.remind([bill]);
+        s.inbox.markAllRead(Cast.anita);
+        settle();
+        expect(s.finance.wasReminded(s.finance.invoice(bill)!), isTrue);
+        s.finance.remind([bill]);
+        expect(reminders(), isEmpty);
+      });
+    }
+
+    test('of today counts by itself, whoever read the one before', () {
+      final (school, pass) = tickingSchool();
+      s = school;
+      s.finance.remind([bill]);
+      s.inbox.markAllRead(Cast.anita);
+      pass(const Duration(days: 7));
+      s.finance.remind([bill]);
+      s.finance.undoPayment(record(s.finance.invoice(bill)!.balance).id);
+      expect(s.finance.canRemind(s.finance.invoice(bill)!), isTrue);
+    });
+  });
+
   group('pay', () {
     final march = DateTime(2026, 3);
 
@@ -193,6 +239,48 @@ void main() {
     test('that went out before someone left is not due again', () {
       s.finance.runPayroll(march);
       s.directory.setActive(Cast.whitlock, active: false);
+      expect(s.finance.unpaidMonths(), isEmpty);
+      s.directory.setActive(Cast.whitlock, active: true);
+      expect(s.finance.unpaidMonths(), isEmpty);
+    });
+
+    test('for the rest of a month follows for someone who had not left', () {
+      final full = s.finance.preview(s.directory.staff(Cast.whitlock), march);
+      final everyone = s.finance
+          .unpaidStaff(march)
+          .fold(0, (sum, x) => sum + x.monthlyPay);
+      s.directory.setActive(Cast.whitlock, active: false);
+      s.finance.runPayroll(march);
+      final part = s.finance.payslipsFor(Cast.whitlock).first;
+      s.directory.setActive(Cast.whitlock, active: true);
+      final he = s.directory.staff(Cast.whitlock);
+
+      expect(s.finance.unpaidStaff(march), [he]);
+      expect(s.finance.unpaidMonths(), [march]);
+      expect(s.finance.unpaidMonths(staffId: Cast.okafor), isEmpty);
+      final rest = s.finance.preview(he, march);
+      expect(rest.gross, full.gross - part.gross);
+      expect(rest.net, full.net - part.net);
+
+      expect(s.finance.runPayroll(march).single.net, rest.net);
+      expect(news(he.id).first, 'You have been paid');
+      // One payslip for the month, with all of it, also after a restart.
+      final saved = jsonDecode(jsonEncode(s.finance.toJson())) as Json;
+      s.finance.restore(saved);
+      final slip = s.finance.payslipsFor(he.id).first;
+      expect((slip.month, slip.gross, slip.net), (march, full.gross, full.net));
+      expect(s.finance.payslipsFor(he.id)[1].month, DateTime(2026, 2));
+      expect(s.finance.payrollIn(march), everyone);
+      expect(s.finance.unpaidMonths(), isEmpty);
+      expect(s.finance.runPayroll(march), isEmpty);
+    });
+
+    test('for days after someone had left is not due, however often', () {
+      s.directory.setActive(Cast.whitlock, active: false);
+      s.finance.runPayroll(march);
+      s.directory
+        ..setActive(Cast.whitlock, active: true)
+        ..setActive(Cast.whitlock, active: false);
       expect(s.finance.unpaidMonths(), isEmpty);
     });
   });

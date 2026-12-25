@@ -123,8 +123,12 @@ class LeaveChange extends StatelessWidget {
       cancel: 'Keep it as it is',
     );
     if (!sure || !context.mounted) return;
-    Haptic.success(context);
-    leave.comeBack(request.id, day, by: me);
+    if (leave.comeBack(request.id, day, by: me)) {
+      Haptic.success(context);
+    } else {
+      final then = context.fmt.weekday(day);
+      Toast.problem(context, 'Too late to be back on $then.');
+    }
   }
 
   Future<void> _cancel(BuildContext context) async {
@@ -142,15 +146,22 @@ class LeaveChange extends StatelessWidget {
       danger: true,
     );
     if (!sure || !context.mounted) return;
+    if (!leave.canCancel(request)) return _tooLate(context);
     Toast.show(context, 'Time off cancelled');
     await closeThen(context, () => leave.cancel(request.id));
   }
 
   Future<void> _decline(BuildContext context) async {
+    final leave = context.read<LeaveStore>();
     final reply = await askWhyNot(context, request);
     if (reply == null || !context.mounted) return;
-    context.read<LeaveStore>().decide(request.id, approve: false, reply: reply);
+    if (!leave.canDecide(request, approve: false)) return _tooLate(context);
+    leave.decide(request.id, approve: false, reply: reply);
   }
+
+  /// For an answer given only after the days off had started.
+  void _tooLate(BuildContext context) =>
+      Toast.problem(context, 'Too late. The time off has begun.');
 
   Future<void> _approve(BuildContext context) async {
     final directory = context.read<DirectoryStore>();
