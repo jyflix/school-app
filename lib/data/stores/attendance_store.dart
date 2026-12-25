@@ -433,6 +433,11 @@ class AttendanceStore extends SchoolStore {
     // it had them in the room.
     if (markFor(studentId, at) == AttendanceMark.late) {
       _setMark(studentId, at, replaced ?? AttendanceMark.present);
+      // Leave that was approved since had left the day alone.
+      if (isExcused(studentId, at)) {
+        unexcuse(studentId, at);
+        excuse(studentId, at, at);
+      }
     }
     final student = directory.student(studentId);
     final mark = markFor(studentId, at);

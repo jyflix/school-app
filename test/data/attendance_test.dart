@@ -257,6 +257,36 @@ void main() {
       );
     });
 
+    test('does not take away leave that was approved since', () {
+      final today = s.clock.today;
+      s.attendance.take(
+        classId: '8B',
+        date: today,
+        marks: {
+          ...s.attendance.suggested('8B', today),
+          Cast.maya: AttendanceMark.absent,
+        },
+        by: Cast.okafor,
+      );
+      final id = log();
+      s.leave.apply(
+        personId: Cast.maya,
+        requestedBy: Cast.anita,
+        kind: LeaveKind.sick,
+        from: today,
+        to: today,
+        reason: 'A fever',
+      );
+      final request = s.leave.madeBy(Cast.anita).first.id;
+      s.leave.decide(request, approve: true);
+      expect(s.attendance.markFor(Cast.maya, today), AttendanceMark.late);
+      s.frontDesk.undoLate(id);
+      expect(s.attendance.markFor(Cast.maya, today), AttendanceMark.excused);
+      // Without the leave it is what the teacher marked.
+      s.leave.reopen(request);
+      expect(s.attendance.markFor(Cast.maya, today), AttendanceMark.absent);
+    });
+
     test('is put right with a parent who had read it', () {
       final id = log();
       s.inbox.markRead(s.inbox.forPerson(Cast.anita).first.id);

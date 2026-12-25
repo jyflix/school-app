@@ -190,32 +190,41 @@ class ExamStore extends SchoolStore {
     );
     final of = exam(on.examId);
     if (!of.published) return;
-    final about = 'mark/$paperId/$studentId';
-    inbox.withdraw(about);
-    if (after == null) return;
+    // Everyone hears what is different from what they last read, so news they
+    // have not read yet keeps the mark they knew before it.
+    final key = 'mark/$paperId/$studentId/';
     final student = directory.student(studentId);
-    final what =
-        '${DirectoryStore.subject(on.subjectId).name} mark '
-        '${before == null ? 'is in' : 'has changed'}';
-    final marks = '${of.name}: ${tidyScore(after)} out of ${on.maxMarks}.';
-    inbox
-      ..notify(
-        [studentId],
+    final subject = DirectoryStore.subject(on.subjectId).name;
+    for (final id in [studentId, ...student.guardianIds]) {
+      final told = [
+        for (final a in inbox.forPerson(id))
+          if (a.about?.startsWith(key) ?? false) a,
+      ];
+      final unread = told.where((a) => !a.read).firstOrNull;
+      final knew = unread == null
+          ? before
+          : double.tryParse(unread.about!.substring(key.length));
+      for (final a in told) {
+        inbox.withdraw(a.about!, from: {id});
+      }
+      if (after == knew) continue;
+      final (what, says) = after == null
+          ? ('was taken back', 'no mark for now')
+          : (
+              knew == null ? 'is in' : 'has changed',
+              '${tidyScore(after)} out of ${on.maxMarks}',
+            );
+      final own = id == studentId;
+      inbox.notify(
+        [id],
         kind: AlertKind.grade,
-        title: 'Your $what',
-        body: marks,
-        link: 'reportCard:${of.id}',
-        about: about,
-      )
-      ..notify(
-        student.guardianIds,
-        kind: AlertKind.grade,
-        title: "${student.firstName}'s $what",
-        body: marks,
+        title: '${own ? 'Your' : "${student.firstName}'s"} $subject mark $what',
+        body: '${of.name}: $says.',
         // A parent may have more than one child with this exam.
-        link: 'reportCard:${of.id}/$studentId',
-        about: about,
+        link: 'reportCard:${of.id}${own ? '' : '/$studentId'}',
+        about: '$key$knew',
       );
+    }
   }
 
   /// One subject each school day, all at the same time of day.
