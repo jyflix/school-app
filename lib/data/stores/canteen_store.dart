@@ -112,11 +112,20 @@ class CanteenStore extends SchoolStore {
     return counts;
   }
 
-  /// Places or replaces an order. Returns why not, or null when it worked.
+  int _price(List<String> dishIds) =>
+      dishIds.fold(0, (sum, id) => sum + dish(id).price);
+
+  /// Why a lunch cannot be ordered, or null when it can. Others that are
+  /// ordered first may have [spent] some of the wallet by then.
   ///
   /// Dishes that clash with a recorded allergy are always refused, whoever is
   /// ordering.
-  String? order(String studentId, DateTime date, List<String> dishIds) {
+  String? whyNot(
+    String studentId,
+    DateTime date,
+    List<String> dishIds, {
+    int spent = 0,
+  }) {
     if (dishIds.isEmpty) return 'Pick at least one dish';
     if (!isOpen(date)) return 'Orders for that day have closed';
     for (final id in dishIds) {
@@ -125,12 +134,19 @@ class CanteenStore extends SchoolStore {
       return '${dish(id).name} contains ${unsafe.first.toLowerCase()}, which '
           '${directory.student(studentId).firstName} is allergic to';
     }
-    final total = dishIds.fold(0, (sum, id) => sum + dish(id).price);
+    final back = orderFor(studentId, date)?.total ?? 0;
+    return balance(studentId) - spent + back < _price(dishIds)
+        ? 'Not enough in the wallet'
+        : null;
+  }
+
+  /// Places or replaces an order. Returns [whyNot], or null when it worked.
+  String? order(String studentId, DateTime date, List<String> dishIds) {
+    final problem = whyNot(studentId, date, dishIds);
+    if (problem != null) return problem;
+    final total = _price(dishIds);
     final previous = orderFor(studentId, date);
     final before = balance(studentId);
-    if (before + (previous?.total ?? 0) < total) {
-      return 'Not enough in the wallet';
-    }
     commit(() {
       if (previous != null) _refund(previous);
       _orders = [
@@ -240,7 +256,7 @@ class CanteenStore extends SchoolStore {
     }
     if (cancelled.isEmpty) return;
     cancelled.sort((a, b) => a.date.compareTo(b.date));
-    final days = _list([
+    final days = inWords([
       for (final o in cancelled) DateFormat('EEEE d MMMM').format(o.date),
     ]);
     final what = _allergens(cancelled.expand(clashes));
@@ -277,7 +293,7 @@ class CanteenStore extends SchoolStore {
     final found = clashes(order);
     final name = student.firstName;
     final what =
-        '${_list([for (final c in found) c.dish.name])} '
+        '${inWords([for (final c in found) c.dish.name])} '
         '${found.length == 1 ? 'contains' : 'contain'} ${_allergens(found)}';
     final desk = directory.firstWithRole(Role.frontDesk).id;
     if (inbox
@@ -320,17 +336,12 @@ class CanteenStore extends SchoolStore {
     }
   }
 
-  static String _allergens(Iterable<DishClash> clashes) => _list(
+  static String _allergens(Iterable<DishClash> clashes) => inWords(
     {
       for (final c in clashes)
         for (final a in c.allergens) a.toLowerCase(),
     }.toList(),
   );
-
-  /// `a`, `a and b`, `a, b and c`.
-  static String _list(List<String> items) => items.length < 2
-      ? items.join()
-      : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
 
   static String _walletOf(String studentId) => 'wallet/$studentId';
 

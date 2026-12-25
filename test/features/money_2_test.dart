@@ -152,8 +152,8 @@ void main() {
     ) async {
       await open(tester, Feature.fees, role: Role.parent, calm: true);
       await tester.tap(find.text(r'Pay $35'));
-      await tester.pump();
-      await tester.pump();
+      // A sheet that has just opened lets no touch in.
+      await settle(tester, 400);
       await slide(tester);
       await tester.pump();
       expect(find.text('PAID'), findsOne);

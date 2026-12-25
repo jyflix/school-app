@@ -146,6 +146,7 @@ void main() {
 
     group('that turns out not to be off orders lunch again', () {
       final wednesday = DateTime(2026, 3, 18);
+      final thursday = DateTime(2026, 3, 19);
       final friday = DateTime(2026, 3, 20);
       late School s;
       late void Function(Duration) pass;
@@ -189,7 +190,10 @@ void main() {
       });
 
       test('when the family calls it off', () {
-        expect(s.leave.lunchesOff(request, from: wednesday), hasLength(3));
+        expect(
+          s.leave.lunchIfBack(request, from: wednesday, why: true),
+          'The 3 lunches for those days are ordered again.',
+        );
         s.leave.cancel(request.id);
         expect(lunches(), [18, 19, 20]);
       });
@@ -214,6 +218,44 @@ void main() {
         );
       });
 
+      test('as far as the money goes, and says so before and after', () {
+        final two = [wednesday, thursday].fold(0, (sum, d) {
+          final dish = orderFor(s, d);
+          s.canteen.cancelOrder(s.canteen.orderFor(Cast.maya, d)!.id);
+          return sum + dish.price;
+        });
+        final now = s.canteen.balance(Cast.maya);
+        s.canteen.topUp(Cast.maya, two - now, by: Cast.anita);
+        const words =
+            'Lunch is ordered again for Wednesday 18 March and Thursday 19 '
+            'March, but not for Friday 20 March.';
+        const why = 'Not enough in the wallet.';
+        String? ifBack({required bool why}) =>
+            s.leave.lunchIfBack(request, from: wednesday, why: why);
+        expect(ifBack(why: true), '$words $why');
+        // A teacher is not told about a family's money.
+        expect(ifBack(why: false), words);
+        s.leave.decide(request.id, approve: false);
+        expect(lunches(), [18, 19]);
+        expect(
+          about(s, Cast.anita, 'Leave not approved').first.body,
+          endsWith('$words $why'),
+        );
+      });
+
+      test('but not on a day that is off for another reason', () {
+        final other = ask(s, friday, friday);
+        s.leave.decide(other.id, approve: true);
+        expect(
+          s.leave.lunchIfBack(request, from: wednesday, why: true),
+          'The 2 lunches for those days are ordered again.',
+        );
+        s.leave.cancel(request.id);
+        expect(lunches(), [18, 19]);
+        s.leave.cancel(other.id);
+        expect(lunches(), [18, 19, 20]);
+      });
+
       test('and leaves what was ordered in the meantime', () {
         final dish = s.canteen.menuOn(friday).last;
         expect(s.canteen.order(Cast.maya, friday, [dish.id]), isNull);
@@ -221,6 +263,21 @@ void main() {
         expect(lunches(), [18, 19, 20]);
         expect(s.canteen.orderFor(Cast.maya, friday)!.dishIds, [dish.id]);
       });
+    });
+
+    test('that ends once orders have closed says that there is no lunch', () {
+      final (s, pass) = tickingSchool();
+      final today = s.clock.today;
+      orderFor(s, today);
+      final request = ask(s, today, today);
+      s.leave.decide(request.id, approve: true);
+      pass(const Duration(hours: 1, minutes: 20));
+      s.leave.comeBack(request.id, today, by: Cast.okafor);
+      expect(s.canteen.orderFor(Cast.maya, today), isNull);
+      expect(
+        about(s, Cast.anita, 'is back on').single.body,
+        contains('Lunch on Tuesday 17 March is still cancelled.'),
+      );
     });
 
     test('leaves the lunch of a day they came in for', () {

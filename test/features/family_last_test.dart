@@ -76,6 +76,69 @@ void main() {
     expect(find.text('For Leo Fernandes, class 5A'), findsOne);
   });
 
+  group('time off that is called off', () {
+    final thursday = DateTime(2026, 3, 19);
+
+    /// Wednesday off for Leo, which cancelled his lunch. The money for it has
+    /// gone to another one since.
+    (School, String) timeOff() {
+      final s = demoSchool();
+      expect(
+        s.canteen.order(Cast.leo, _wednesday, [
+          safe(s, Cast.leo, _wednesday).id,
+        ]),
+        isNull,
+      );
+      s.leave.apply(
+        personId: Cast.leo,
+        requestedBy: Cast.anita,
+        kind: LeaveKind.family,
+        from: _wednesday,
+        to: _wednesday,
+        reason: 'A wedding',
+      );
+      final id = s.leave.madeBy(Cast.anita).first.id;
+      s.leave.decide(id, approve: true);
+      expect(
+        s.canteen.order(Cast.leo, thursday, [safe(s, Cast.leo, thursday).id]),
+        isNull,
+      );
+      return (s, id);
+    }
+
+    testWidgets('does not promise a lunch that cannot be ordered', (
+      tester,
+    ) async {
+      final (s, id) = timeOff();
+      await openPage(tester, s, Feature.leave, as: Cast.anita, arg: id);
+      await press(tester, button('Cancel this time off'));
+      expect(find.textContaining('ordered again'), findsNothing);
+      expect(
+        find.textContaining(
+          'Lunch on Wednesday 18 March is still cancelled. '
+          'Not enough in the wallet.',
+        ),
+        findsOne,
+      );
+      await press(tester, button('Cancel this time off').last);
+      expect(s.leave.request(id), isNull);
+      expect(s.canteen.orderFor(Cast.leo, _wednesday), isNull);
+    });
+
+    testWidgets('promises it once there is money for it', (tester) async {
+      final (s, id) = timeOff();
+      s.canteen.topUp(Cast.leo, 2000, by: Cast.anita);
+      await openPage(tester, s, Feature.leave, as: Cast.anita, arg: id);
+      await press(tester, button('Cancel this time off'));
+      expect(
+        find.textContaining('Lunch on Wednesday 18 March is ordered again.'),
+        findsOne,
+      );
+      await press(tester, button('Cancel this time off').last);
+      expect(s.canteen.orderFor(Cast.leo, _wednesday), isNotNull);
+    });
+  });
+
   group('a lunch that is not ordered when orders close', () {
     late School s;
     late void Function(Duration) forward;
