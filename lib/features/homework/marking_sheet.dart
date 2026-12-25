@@ -219,7 +219,8 @@ class _Foot extends StatelessWidget {
   }
 }
 
-/// The score as it will be written, with the ring closing once there is one.
+/// The score as it will be written, with the ring closing once there is one
+/// and a star once it cannot be higher.
 class _LiveScore extends StatelessWidget {
   const _LiveScore({required this.score, required this.points});
 
@@ -239,7 +240,13 @@ class _LiveScore extends StatelessWidget {
             : 'No score yet, out of $points',
         excludeSemantics: true,
         child: TweenAnimationBuilder<double>(
-          tween: Tween(end: given ? 1 : 0),
+          tween: Tween(
+            end: isFull(score, points)
+                ? 2
+                : given
+                ? 1
+                : 0,
+          ),
           duration: context.motion(Motion.slow),
           curve: Curves.easeInOutSine,
           builder: (context, t, child) => CustomPaint(

@@ -8,7 +8,8 @@ import '../../data/data.dart';
 /// The colours of a red pen: its ink, which the barrel shares, and the cone.
 typedef PenLook = ({Color ink, Color cone});
 
-/// One thing a hand does with a pen, and how long it takes.
+/// One thing a hand does with a pen, and how long that takes when it is not
+/// in a hurry.
 sealed class PenMove {
   const PenMove(this.ms);
 
@@ -147,6 +148,24 @@ Path ringPath(Rect around) {
   }
 
   return _joined([for (var i = 0; i <= steps; i++) at(i / steps)]);
+}
+
+/// A small star beside a [ring], in one go from the lower left and back again.
+/// It is large enough for its middle to stay open under a pen this [thick].
+Path starPath(Rect ring, double thick) {
+  // A little off from where a ruler would put the corners.
+  const corners = [
+    Offset(-.62, .86),
+    Offset(.05, -1),
+    Offset(.62, .78),
+    Offset(-1, -.24),
+    Offset(1, -.32),
+    Offset(-.74, .8),
+  ];
+  final size = math.max(14.0, thick * 4.6);
+  final center = ring.centerRight + Offset(size + 9, -size * .5);
+  return Path()
+    ..addPolygon([for (final c in corners) center + c * size], false);
 }
 
 /// Goes through the middle of each pair of points, the way a hand would.

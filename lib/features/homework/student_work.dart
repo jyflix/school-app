@@ -288,13 +288,15 @@ class _StudentWorkState extends State<StudentWork>
               ],
               HomeworkStatus.returned => [
                 MarkedSheet(
-                  key: ValueKey(work!.id),
+                  // Other marks are another sheet, which plays from the start.
+                  key: ObjectKey(work),
                   homework: homework,
-                  work: work,
+                  work: work!,
                   name: student.name,
                   signature:
                       '${directory.nameOf(store.markerOf(work))}, '
                       '${context.fmt.dayInline(work.returnedAt!)}',
+                  play: !store.hasSeen(homework.id, student.id, session.me.id),
                 ),
                 WordsLarge(work.text),
                 TheTask(homework),

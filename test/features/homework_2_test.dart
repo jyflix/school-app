@@ -8,6 +8,7 @@ import 'package:school_app/features/homework/marked_sheet.dart';
 import 'package:school_app/features/homework/photo_print.dart';
 import 'package:school_app/features/homework/plane_flight.dart';
 import 'package:school_app/features/homework/sheet.dart';
+import 'package:school_app/features/homework/sheet_layout.dart';
 
 import '../crawl/crawl.dart';
 import '../support/harness.dart';
@@ -87,6 +88,67 @@ void main() {
     expect(line.dy, lessThan(button.top));
     await shot(tester, 'writing-typing');
   });
+
+  for (final reader in const [
+    Reader('a phone', Screens.phone),
+    Reader('a small phone, large text', Screens.small, textScale: 1.3),
+  ]) {
+    testWidgets('words stay on the ruled lines of a long page: '
+        '${reader.name}', (tester) async {
+      final school = await openApp(tester, Role.student, reader);
+      final text = [for (var i = 1; i <= 30; i++) 'Step $i.'].join('\n');
+      final page = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is SheetPainter,
+      );
+      final rules = <double>[];
+      void readRules() {
+        rules.clear();
+        expect(
+          page,
+          paints..everything((method, arguments) {
+            if (method == #drawLine) {
+              final from = arguments.first as Offset;
+              if (from.dx == 0) rules.add(from.dy);
+            }
+            return true;
+          }),
+        );
+      }
+
+      await _open(tester, 'homework:hw-8b-math');
+      await tester.enterText(find.byType(TextField), text);
+      await settle(tester, 400);
+      readRules();
+      final unit = tester.getSize(page).width / SheetLayout.width;
+      final writing = tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .renderEditable;
+      double lineAt(int step) => writing
+          .getLocalRectForCaret(
+            TextPosition(offset: text.indexOf('Step $step.')),
+          )
+          .bottom;
+      expect(
+        (rules[29] - rules[0]) * unit,
+        moreOrLessEquals(lineAt(30) - lineAt(1), epsilon: .6),
+      );
+
+      // On the page everyone reads they keep to the lines as well.
+      school.homework
+        ..submit('hw-8b-math', Cast.maya, text: text)
+        ..returnWork('hw-8b-math', Cast.maya, score: 9);
+      await settle(tester, 600);
+      readRules();
+      final words = (tester.widget<CustomPaint>(page).painter! as SheetPainter)
+          .layout!
+          .words
+          .computeLineMetrics();
+      expect(
+        rules[29] - rules[0],
+        moreOrLessEquals(words[29].baseline - words[0].baseline, epsilon: .6),
+      );
+    });
+  }
 
   testWidgets('handing in folds the page up, sends it once and says so', (
     tester,

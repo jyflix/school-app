@@ -6,38 +6,56 @@ import 'seed_people.dart';
 
 // Homework --------------------------------------------------------------------
 
-/// Pen strokes a teacher might leave: ticks, an underline and a circle.
-/// Coordinates are fractions of the page width.
+/// Pen strokes a teacher might leave: ticks, an underline and a ring.
+///
+/// Lines of writing are counted from 1. Places along a line are fractions of
+/// the page's width.
 abstract final class RedPen {
-  static PenStroke tick(double x, double y, [double size = .06]) => PenStroke([
-    x,
-    y,
-    x + size * .18,
-    y + size * .22,
-    x + size * .34,
-    y + size * .46,
-    x + size * .52,
-    y + size * .12,
-    x + size * .76,
-    y - size * .3,
-    x + size,
-    y - size * .66,
-  ]);
+  /// What the letters on a line stand on.
+  static double _foot(int line) => .1185 + (line - 1) / 12;
 
-  static PenStroke underline(double x, double y, double width) => PenStroke([
+  static PenStroke tick(int line, double x, [double size = .06]) {
+    final y = _foot(line);
+    return PenStroke([
+      x,
+      y - size * .46,
+      x + size * .18,
+      y - size * .24,
+      x + size * .34,
+      y,
+      x + size * .52,
+      y - size * .34,
+      x + size * .76,
+      y - size * .76,
+      x + size,
+      y - size * 1.12,
+    ]);
+  }
+
+  /// A tick in front of a line, where it is never in the way of the words.
+  static PenStroke margin(int line) => tick(line, .008, .054);
+
+  static PenStroke underline(int line, double from, double to) => PenStroke([
     for (var i = 0; i <= 14; i++) ...[
-      x + width * i / 14,
-      y + math.sin(i * 1.1) * .0045 + i * .0004,
+      from + (to - from) * i / 14,
+      _foot(line) + .017 + math.sin(i * 1.1) * .003 + i * .0003,
     ],
   ]);
 
-  static PenStroke ring(double cx, double cy, double rx, double ry) =>
-      PenStroke([
-        for (var i = 0; i <= 26; i++) ...[
-          cx + rx * math.cos(-2.2 + i / 26 * 6.7) * (1 + i * .0022),
-          cy + ry * math.sin(-2.2 + i / 26 * 6.7) * (1 + i * .0022),
-        ],
-      ]);
+  /// Runs through the gaps beside the words, and squarer than an oval so that
+  /// it does not cut off the first and last letter.
+  static PenStroke ring(int line, double from, double to) {
+    double wide(double v) => v.sign * math.pow(v.abs(), .6);
+    return PenStroke([
+      for (var i = 0; i <= 32; i++) ...[
+        (from + to) / 2 +
+            ((to - from) / 2 + .0055) * wide(math.cos(-2.2 + i / 32 * 6.7)),
+        _foot(line) -
+            .011 +
+            .043 * wide(math.sin(-2.2 + i / 32 * 6.7)) * (1 + i * .005),
+      ],
+    ]);
+  }
 }
 
 ({List<Homework> homework, List<Submission> submissions}) demoHomework(
@@ -341,11 +359,11 @@ abstract final class RedPen {
           'the blennies. If the limpets disappeared, the algae would spread over '
           'the rocks, and the crabs would have to eat more winkles instead.',
       strokes: [
-        RedPen.tick(.86, .205),
-        RedPen.underline(.09, .375, .42),
-        RedPen.tick(.86, .415),
-        RedPen.ring(.5, .515, .2, .034),
-        RedPen.tick(.86, .62, .075),
+        RedPen.margin(2),
+        RedPen.underline(2, .094, .492),
+        RedPen.margin(4),
+        RedPen.ring(6, .327, .579),
+        RedPen.tick(8, .765, .054),
       ],
     ),
     Submission(
@@ -355,16 +373,17 @@ abstract final class RedPen {
       submittedAt: school(-4, 14, 20),
       returnedAt: school(-3, 15, 30),
       score: 8,
-      comment: 'Check question 7: close lines mean steep, not high.',
+      comment: 'Look at 4 and 7 again. Close lines mean steep, not high.',
       text:
-          '1. 240 m   2. North-east   3. The west side   4. 1.5 km\n'
-          '5. A valley   6. 120 m   7. High ground   8. The church\n'
+          '1. 240 m   2. North-east\n3. The west side   4. 1.5 km\n'
+          '5. A valley   6. 120 m\n7. High ground   8. The church\n'
           '9. Downhill   10. About 25 minutes',
       strokes: [
-        RedPen.tick(.86, .2),
-        RedPen.tick(.86, .29),
-        RedPen.ring(.67, .275, .155, .034),
-        RedPen.tick(.86, .37),
+        RedPen.tick(1, .8),
+        RedPen.ring(2, .495, .621),
+        RedPen.tick(3, .8),
+        RedPen.ring(4, .138, .379),
+        RedPen.tick(5, .8),
       ],
     ),
     Submission(
@@ -379,7 +398,7 @@ abstract final class RedPen {
           'number = int(input("Which table? "))\n'
           'for i in range(1, 13):\n'
           '    print(i, "x", number, "=", i * number)',
-      strokes: [RedPen.tick(.8, .22, .1), RedPen.underline(.08, .3, .5)],
+      strokes: [RedPen.underline(2, .23, .452), RedPen.tick(3, .85, .08)],
     ),
     Submission(
       homeworkId: 'hw-5a-bean',
@@ -404,11 +423,8 @@ abstract final class RedPen {
           'The library is quiet.\nWe had a picnic on the island.\n'
           'I will definitely be there.',
       strokes: [
-        RedPen.ring(.27, .1, .13, .036),
-        RedPen.tick(.8, .19),
-        RedPen.tick(.8, .28),
-        RedPen.tick(.8, .37),
-        RedPen.tick(.8, .46),
+        RedPen.ring(1, .183, .399),
+        for (var line = 2; line <= 5; line++) RedPen.tick(line, .76),
       ],
     ),
   ];
@@ -513,7 +529,7 @@ abstract final class RedPen {
           comment: marked
               ? comments[stableHash('${h.id}-${s.id}') % comments.length]
               : '',
-          strokes: marked ? [RedPen.tick(.84, .22)] : const [],
+          strokes: marked ? [RedPen.margin(1)] : const [],
         ),
       );
     }

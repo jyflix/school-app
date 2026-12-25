@@ -17,6 +17,9 @@ TextSpan scoreSpan(TextStyle pen, double? score, int points) => TextSpan(
 /// How far outside that score its ring runs.
 const ringRoom = EdgeInsets.fromLTRB(20, 7, 20, 1);
 
+/// Whether there was nothing more to get. A score like that has a star.
+bool isFull(double? score, int points) => score != null && score >= points;
+
 /// A score in the teacher's hand with a ring round it, for lists.
 class RingedScore extends StatelessWidget implements Roomy {
   const RingedScore(this.score, this.points, {super.key, this.size = 19});
@@ -43,30 +46,34 @@ class RingedScore extends StatelessWidget implements Roomy {
   );
 }
 
-/// Draws a ring round whatever it is painted over.
+/// Draws a ring round whatever it is painted over, and a star beside that.
 class RingPainter extends CustomPainter {
   const RingPainter(this.color, {required this.width, this.share = 1});
 
   final Color color;
   final double width;
 
-  /// How much of it has been drawn, from 0 to 1.
+  /// How much of it has been drawn: the ring from 0 to 1, the star from 1 to 2.
   final double share;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (share <= 0) return;
-    final ring = ringPath((Offset.zero & size).deflate(width / 2));
-    final metric = ring.computeMetrics().first;
-    canvas.drawPath(
-      share >= 1 ? ring : metric.extractPath(0, metric.length * share),
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
+    final box = (Offset.zero & size).deflate(width / 2);
+    final ink = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    for (final (i, line) in [ringPath(box), starPath(box, width)].indexed) {
+      final part = share - i;
+      if (part <= 0) return;
+      final metric = line.computeMetrics().first;
+      canvas.drawPath(
+        part >= 1 ? line : metric.extractPath(0, metric.length * part),
+        ink,
+      );
+    }
   }
 
   @override

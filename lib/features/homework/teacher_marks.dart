@@ -10,6 +10,9 @@ import 'sheet.dart';
 import 'sheet_layout.dart';
 
 /// Everything a teacher wrote, in the order it was written.
+///
+/// The pen moves as fast as a hand would, or faster when there is much to
+/// write: people came for the score, so that stands there after three seconds.
 class TeacherMarks {
   TeacherMarks({
     required this.work,
@@ -35,10 +38,11 @@ class TeacherMarks {
       return painter;
     }
 
-    // What the pen does on the page.
+    // What the pen does on the page, once that has slid into view.
     final page = Offset(0, SheetLayout.head * unit);
     var at = page + Offset(width + 30, width * .5);
-    _moves.add(const PenRest(620));
+    _moves.add(const PenRest(480));
+    _time();
     void draw(Path path, {double? ms}) {
       final line = PenLine(path, ink, ms: ms);
       final from = line.tip(0);
@@ -53,6 +57,7 @@ class TeacherMarks {
       if (stroke.points.length < 2) continue;
       draw(strokePath(stroke, width, page));
     }
+    _time(within: 1300);
 
     // The score, large, with a ring round it.
     var y = foot + SheetLayout.scoreTop;
@@ -61,9 +66,12 @@ class TeacherMarks {
       scale: math.min(_scale, 1.3),
     );
     final scoreAt = Offset(left + SheetLayout.scoreLeft, y);
-    _write(score, scoreAt, at, msPerLetter: 80);
+    _write(score, scoreAt, at, msPerLetter: 70);
     at = (_moves.last as PenWords).tip(1);
-    draw(ringPath(ringRoom.inflateRect(scoreAt & score.size)), ms: 520);
+    final ring = ringRoom.inflateRect(scoreAt & score.size);
+    draw(ringPath(ring), ms: 420);
+    _time(within: 1200);
+    if (isFull(work.score, points)) draw(starPath(ring, ink), ms: 460);
     y += score.height + SheetLayout.scoreGap;
 
     // The comment, in the same hand.
@@ -80,6 +88,7 @@ class TeacherMarks {
       y += comment.height + 8;
     }
     _moves.add(PenLift(at, Offset(width + 40, at.dy + 60), ms: 420));
+    _time(within: 3600);
 
     _by = lay(
       TextSpan(text: signature, style: type.caption),
@@ -87,7 +96,16 @@ class TeacherMarks {
     );
     _byAt = Offset(left, y);
     footHeight = y + _by.height + 18 - foot;
-    ms = _moves.fold(0.0, (n, m) => n + m.ms);
+    ms = _times.fold(0.0, (sum, ms) => sum + ms);
+  }
+
+  /// Settles how long the pen takes for what it has been given to do since
+  /// this was last called.
+  void _time({double within = double.infinity}) {
+    final next = _moves.sublist(_times.length);
+    final needed = next.fold(0.0, (sum, move) => sum + move.ms);
+    final haste = math.min(1.0, within / math.max(needed, 1));
+    _times.addAll([for (final move in next) move.ms * haste]);
   }
 
   /// Everything below the page: the score, the comment and who wrote them.
@@ -97,8 +115,8 @@ class TeacherMarks {
   /// that is the name below the comment.
   Rect areaAt(double share) {
     var left = share * ms;
-    for (final move in _moves) {
-      left -= move.ms;
+    for (final (i, move) in _moves.indexed) {
+      left -= _times[i];
       if (left > 0) continue;
       if (move.area case final area?) return area;
     }
@@ -115,6 +133,9 @@ class TeacherMarks {
 
   final _painters = <TextPainter>[];
   final _moves = <PenMove>[];
+
+  /// How long each move takes, in milliseconds.
+  final _times = <double>[];
   late final TextPainter _by;
   late final Offset _byAt;
 
@@ -168,7 +189,7 @@ class TeacherMarks {
     var shown = 1.0;
     for (final (i, move) in _moves.indexed) {
       if (left <= 0) break;
-      final done = (left / move.ms).clamp(0.0, 1.0);
+      final done = (left / _times[i]).clamp(0.0, 1.0);
       move.paint(canvas, done, look);
       tip = move.tip(done);
       // Fades in as it arrives over the page and out as it leaves.
@@ -177,7 +198,7 @@ class TeacherMarks {
         _ when i == _moves.length - 1 => 1 - done,
         _ => 1.0,
       };
-      left -= move.ms;
+      left -= _times[i];
     }
     _by.paint(canvas, _byAt);
     if (share < 1 && tip != null) {
