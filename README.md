@@ -29,7 +29,22 @@ The app opens on a made-up school, Larkfield. Pick a role on the first screen. T
 | Driver | Tomasz Nowak, North loop |
 | Front desk | Grace Mbeki |
 
-What one person does, the others see. Hand in homework as Maya, then mark it as Mr Okafor. Ask to leave early as Anita, then open the gate as Grace. To switch person, tap your picture at the top of any page.
+What one person does, the others see. Hand in the science homework as Maya, then mark it as Mr Okafor. Ask to leave early as Anita, then open the gate as Grace. To switch person, tap your picture on the Today page.
+
+## What each role gets
+
+| Role | Main features |
+| --- | --- |
+| Student | Lessons, homework, quizzes, flashcards, notes, a focus timer, questions to teachers, exams, report cards, badges, library, lunch and the bus |
+| Parent | The child's day as it happens, attendance, marks, fees and receipts, the lunch wallet, the bus on a map, gate passes, meetings, permission slips and time off |
+| Teacher | The register, setting and marking homework, the gradebook, quizzes, questions from students, merits, cover lessons, meetings and leave requests |
+| Principal | Insights, the timetable, cover, people, admissions, exams, approvals, spending and payroll |
+| Accountant | Bills, payments, reminders, spending, payroll and the money report |
+| Librarian | Lending and returns, reserved and overdue books, fines and the catalogue |
+| Driver | The run stop by stop, who is on board, the bus check and an emergency alert |
+| Front desk | Visitors and badges, gate passes, late arrivals, the sick bay and admissions |
+
+Everyone also has a calendar, a to-do list, chat, a noticeboard, polls, lost and found, an ID card, alerts, search, and light and dark looks.
 
 ## This is a demo
 

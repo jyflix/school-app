@@ -29,14 +29,35 @@ class AboutPage extends StatelessWidget {
       ),
       Section(
         title: 'Made with',
-        child: RowTile(
-          title: 'Open-source licences',
-          subtitle: 'Flutter, Gabarito, Atkinson Hyperlegible, Kalam and more',
-          onTap: () => showLicensePage(
-            context: context,
-            applicationName: 'Sundial',
-            applicationVersion: version,
-          ),
+        child: Rows(
+          children: [
+            // Flutter trims an icon font to the icons it finds in use, but
+            // ships it whole when it finds none. Without these two extra suns
+            // the app is 19 MB bigger.
+            const RowTile(
+              title: 'Icons',
+              subtitle: 'Material Symbols, the rounded ones',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  Icon(Symbols.sunny),
+                  Icon(Symbols.sunny_rounded),
+                  Icon(Symbols.sunny_sharp),
+                ],
+              ),
+            ),
+            RowTile(
+              title: 'Open-source licences',
+              subtitle:
+                  'Flutter, Gabarito, Atkinson Hyperlegible, Kalam and more',
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: 'Sundial',
+                applicationVersion: version,
+              ),
+            ),
+          ],
         ),
       ),
     ],

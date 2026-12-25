@@ -50,18 +50,18 @@
     @media (prefers-reduced-motion: reduce) { #dawn b { animation: none; } }
 
     /* On a big screen the app sits in a phone, beside a few words. */
-    @media (min-width: 760px) and (min-height: 640px) {
+    @media (min-width: 860px) and (min-height: 540px) {
       #stage {
         display: grid; grid-template-columns: minmax(0, 430px) auto;
         gap: clamp(32px, 7vw, 110px); place-content: center; align-items: center;
-        padding: 0 40px;
+        padding: 0 32px;
         background:
           radial-gradient(circle at 74% 50%, #35447F 0 34vmin, #222E60 34.1vmin 62vmin, #1B2450 62.1vmin 96vmin, #151D42 96.1vmin);
       }
       aside { display: block; }
       #phone {
         position: relative; overflow: hidden; border-radius: 38px;
-        height: min(844px, 100vh - 48px); aspect-ratio: 390 / 844;
+        width: 390px; height: min(844px, 100vh - 44px);
         outline: 10px solid #0B0F24;
       }
     }
@@ -81,10 +81,10 @@
     <h2>Worth a try</h2>
     <ul>
       <li>Drag the sun along its path to see any lesson of the day.</li>
-      <li>Join a club and watch the badge get stitched on.</li>
-      <li>Tap your picture at the top to become someone else.</li>
+      <li>Hand in the science homework and watch it fold into a paper plane.</li>
+      <li>Tap your picture on the Today page to become the teacher, and mark it.</li>
     </ul>
-    <small>What you change stays in this browser. The password is always sundial.</small>
+    <small>Nothing you do leaves this browser. The password is always sundial.</small>
   </aside>
   <main id="phone">
     <div id="dawn">
