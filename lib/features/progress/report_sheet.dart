@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'exam_facts.dart';
-import 'student_scope.dart';
+import 'fit.dart';
 
 /// The colour of the school's stamp pad.
 const stampInk = Color(0xFF2443B0);

@@ -11,7 +11,7 @@ export 'parent_today.dart' show ParentToday;
 
 /// Pages for this part of the app.
 final familyPages = <Feature, PageBuilder>{
-  Feature.child: (_) => const ChildPage(),
+  Feature.child: (arg) => ChildPage(id: arg),
   Feature.gatePass: (arg) => GatePassPage(id: arg),
   Feature.meetings: (_) => const MeetingsPage(),
   Feature.consents: (arg) => ConsentsPage(id: arg),

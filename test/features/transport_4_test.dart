@@ -256,7 +256,10 @@ void main() {
       t.leaveWithout(now(), [Cast.leo, Cast.maya]);
       expect(now().skipped, {Cast.leo, Cast.maya});
       expect(school.inbox.forPerson(Cast.anita), hasLength(before + 2));
-      expect(school.inbox.forPerson(Cast.anita).first.link, 'bus:north');
+      expect(
+        school.inbox.forPerson(Cast.anita).first.link,
+        'bus:north/${Cast.maya}',
+      );
     });
 
     test('a family can say the same thing only once', () {

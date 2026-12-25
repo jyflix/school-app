@@ -215,17 +215,18 @@ void main() {
       final other = school.directory
           .studentsIn('8B')
           .firstWhere((s) => s.id != Cast.maya);
-      for (final (role, arg) in [
-        (Role.parent, other.id),
-        (Role.student, other.id),
-        (Role.parent, 'nothing-here'),
-        (Role.frontDesk, 'nothing-here'),
+      for (final (role, arg, says) in [
+        (Role.parent, other.id, 'Student not found'),
+        (Role.student, other.id, 'Student not found'),
+        (Role.parent, 'nothing-here', 'Student not found'),
+        (Role.teacher, other.id, 'Nothing to show here'),
+        (Role.frontDesk, 'nothing-here', 'Student not found'),
       ]) {
         school.session.signInAs(Cast.demoFor[role]!);
         await tester.pumpWidget(const SizedBox());
         await pumpPage(tester, school, _page(Feature.health, arg), role: role);
         await settle(tester);
-        expect(find.text('Nothing to show here'), findsOneWidget);
+        expect(find.text(says), findsOneWidget);
         expect(find.text('Blood group'), findsNothing);
       }
       // The front desk may open anyone's.

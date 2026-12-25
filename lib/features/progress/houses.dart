@@ -7,7 +7,6 @@ import '../../data/data.dart';
 import 'fit.dart';
 import 'house_race.dart';
 import 'steady.dart';
-import 'student_scope.dart';
 
 /// The house race, the standings, and who is earning the points.
 class HousesPage extends StatefulWidget {

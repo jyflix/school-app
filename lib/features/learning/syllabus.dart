@@ -51,7 +51,7 @@ class _SyllabusPageState extends State<SyllabusPage> {
     if (courses.isEmpty) {
       return PageFrame(
         title: Feature.syllabus.title,
-        children: [
+        children: slideToChild(session.focusStudent, [
           const ChildSwitch(),
           EmptyState(
             title: 'No syllabus yet',
@@ -60,7 +60,7 @@ class _SyllabusPageState extends State<SyllabusPage> {
                 : 'It shows up here once the units are planned.',
             moment: 1.25,
           ),
-        ],
+        ]),
       );
     }
     final course =
@@ -103,7 +103,7 @@ class _SyllabusPageState extends State<SyllabusPage> {
               },
             )
           : null,
-      children: [
+      children: slideToChild(session.focusStudent, [
         const ChildSwitch(),
         Choices(
           value: course,
@@ -149,7 +149,7 @@ class _SyllabusPageState extends State<SyllabusPage> {
             finish: _Finish(paper),
           ),
         ),
-      ],
+      ]),
     );
   }
 

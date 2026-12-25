@@ -8,7 +8,6 @@ import '../../data/data.dart';
 import 'exam_facts.dart';
 import 'exam_path.dart';
 import 'fit.dart';
-import 'steady.dart';
 
 /// Exams for a student, or for the child a parent has picked.
 class FamilyExams extends StatelessWidget {
@@ -41,7 +40,7 @@ class FamilyExams extends StatelessWidget {
     ];
     return PageFrame(
       title: Feature.exams.title,
-      children: steady(context, [
+      children: slideToChild(student, [
         const ChildSwitch(),
         if (running != null)
           _Countdown(

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'student_scope.dart';
+import 'fit.dart';
 
 /// Where one house stands.
 typedef Standing = ({House house, int points});

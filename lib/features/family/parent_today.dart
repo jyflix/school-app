@@ -66,13 +66,10 @@ class _ParentTodayState extends State<ParentToday> {
           live: m.live,
         );
       },
-      children: [
+      children: slideToChild(child, [
         const ChildSwitch(padding: EdgeInsets.only(top: 18)),
-        SlideOnChange(
-          value: child.id,
-          child: _Standing(child: child, status: status, lessons: lessons),
-        ),
-        SlideOnChange(value: child.id, child: _NeedsYou(child)),
+        _Standing(child: child, status: status, lessons: lessons),
+        _NeedsYou(child),
         if (lessons.isEmpty)
           const SizedBox.shrink()
         else
@@ -80,14 +77,11 @@ class _ParentTodayState extends State<ParentToday> {
             title: 'Lessons',
             action: 'Week',
             onAction: () => context.open(Feature.timetable),
-            child: SlideOnChange(
-              value: child.id,
-              child: DayTimeline(lessons, scrubbing: _sun),
-            ),
+            child: DayTimeline(lessons, scrubbing: _sun),
           ),
         if (status.dayGoesOn) LaterToday(child) else const SizedBox.shrink(),
-        SlideOnChange(value: child.id, child: LatestNotice(child)),
-      ],
+        LatestNotice(child),
+      ]),
     );
   }
 

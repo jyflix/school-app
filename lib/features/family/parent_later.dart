@@ -34,45 +34,42 @@ class LaterToday extends StatelessWidget {
     void openLunch() => context.open(Feature.canteen, arg: child.id);
     return Section(
       title: 'Later today',
-      child: SlideOnChange(
-        value: child.id,
-        child: Rows(
-          indent: 58,
-          children: [
-            if (order != null)
-              RowTile(
-                leading: IconMark(Feature.canteen.icon, quiet: true),
-                title: Fmt.list([
-                  for (final id in order.dishIds) canteen.dish(id).name,
-                ]),
-                subtitle: 'Lunch at ${fmt.minute(lunch.start)}',
-                trailing: canteen.clashes(order).isNotEmpty
-                    ? const Tag(
-                        'Allergy',
-                        icon: Symbols.warning_rounded,
-                        tone: Tone.bad,
-                      )
-                    : null,
-                onTap: openLunch,
-              )
-            else if (minute < lunch.end && stays(lunch.start))
-              ActionRow(
-                leading: IconMark(Feature.canteen.icon, quiet: true),
-                title: 'No lunch ordered',
-                detail: 'Lunch is at ${fmt.minute(lunch.start)}',
-                action: 'Order',
-                onAction: openLunch,
-              ),
-            for (final c in clubs)
-              RowTile(
-                leading: IconMark(Feature.clubs.icon, quiet: true),
-                title: c.name,
-                subtitle: '${fmt.minute(c.time)}, ${c.place}',
-                onTap: () => context.open(Feature.clubs, arg: c.id),
-              ),
-            _GoingHome(child),
-          ],
-        ),
+      child: Rows(
+        indent: 58,
+        children: [
+          if (order != null)
+            RowTile(
+              leading: IconMark(Feature.canteen.icon, quiet: true),
+              title: Fmt.list([
+                for (final id in order.dishIds) canteen.dish(id).name,
+              ]),
+              subtitle: 'Lunch at ${fmt.minute(lunch.start)}',
+              trailing: canteen.clashes(order).isNotEmpty
+                  ? const Tag(
+                      'Allergy',
+                      icon: Symbols.warning_rounded,
+                      tone: Tone.bad,
+                    )
+                  : null,
+              onTap: openLunch,
+            )
+          else if (minute < lunch.end && stays(lunch.start))
+            ActionRow(
+              leading: IconMark(Feature.canteen.icon, quiet: true),
+              title: 'No lunch ordered',
+              detail: 'Lunch is at ${fmt.minute(lunch.start)}',
+              action: 'Order',
+              onAction: openLunch,
+            ),
+          for (final c in clubs)
+            RowTile(
+              leading: IconMark(Feature.clubs.icon, quiet: true),
+              title: c.name,
+              subtitle: '${fmt.minute(c.time)}, ${c.place}',
+              onTap: () => context.open(Feature.clubs, arg: c.id),
+            ),
+          _GoingHome(child),
+        ],
       ),
     );
   }

@@ -160,7 +160,7 @@ class _GatePassFormState extends State<GatePassForm> {
           icon: Symbols.confirmation_number_rounded,
           onPressed: () => _make(child),
         ),
-        children: [
+        children: slideToChild(child, [
           const ChildSwitch(padding: EdgeInsets.only(bottom: 4)),
           Section(
             title: 'When',
@@ -282,7 +282,7 @@ class _GatePassFormState extends State<GatePassForm> {
               onChanged: () => setState(() {}),
             ),
           ),
-        ],
+        ]),
       ),
     );
   }

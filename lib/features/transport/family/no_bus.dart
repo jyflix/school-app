@@ -36,7 +36,7 @@ class NoBusPage extends StatelessWidget {
     ];
     return PageFrame(
       title: 'School bus',
-      children: [
+      children: slideToChild(rider, [
         const ChildSwitch(),
         Text(
           self
@@ -84,7 +84,7 @@ class NoBusPage extends StatelessWidget {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 }

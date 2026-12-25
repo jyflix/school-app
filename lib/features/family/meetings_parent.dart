@@ -8,7 +8,6 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'booked_meeting.dart';
-import 'family_bits.dart';
 import 'teacher_times.dart';
 
 /// Meetings a parent has booked, and their child's teachers to book more with.
@@ -149,8 +148,8 @@ class _ParentMeetingsState extends State<ParentMeetings> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const ChildSwitch(padding: EdgeInsets.only(top: 2, bottom: 8)),
-              SlideOnChange(
-                value: child.id,
+              ChildSlide(
+                child,
                 child: Rows(
                   indent: 58,
                   children: [

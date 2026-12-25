@@ -39,7 +39,7 @@ class ClubsPage extends StatelessWidget {
               onTap: () => context.push<void>(const NewClubPage()),
             )
           : null,
-      children: [
+      children: slideToChild(student, [
         const ChildSwitch(),
         if (student != null) ...[
           PatchSash(mine, onTap: open),
@@ -85,7 +85,7 @@ class ClubsPage extends StatelessWidget {
               ),
             ),
         if (runs) const SizedBox(height: 64),
-      ],
+      ]),
     );
   }
 

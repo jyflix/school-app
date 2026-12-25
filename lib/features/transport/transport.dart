@@ -14,7 +14,7 @@ final transportPages = <Feature, PageBuilder>{
   Feature.trip: (_) => const TripPage(),
   Feature.riders: (_) => const RidersPage(),
   Feature.vehicleCheck: (_) => const CheckPage(),
-  Feature.bus: (routeId) => BusPage(routeId: routeId),
+  Feature.bus: (link) => BusPage(link: link),
   Feature.transport: (routeId) =>
       routeId == null ? const RoutesPage() : RoutePage(routeId),
 };

@@ -43,7 +43,7 @@ class FeesPage extends StatelessWidget {
           );
     return PageFrame(
       title: 'Fees',
-      children: [
+      children: slideToChild(child, [
         const ChildSwitch(),
         _Owed(unpaid),
         KeyedSubtree(
@@ -60,7 +60,7 @@ class FeesPage extends StatelessWidget {
               children: [for (final i in paid) _PaidRow(i)],
             ),
           ),
-      ],
+      ]),
     );
   }
 }

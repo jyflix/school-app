@@ -188,7 +188,8 @@ class ExamStore extends SchoolStore {
         kind: AlertKind.grade,
         title: "${student.firstName}'s $what",
         body: marks,
-        link: 'reportCard:${of.id}',
+        // A parent may have more than one child with this exam.
+        link: 'reportCard:${of.id}/$studentId',
         about: about,
       );
   }

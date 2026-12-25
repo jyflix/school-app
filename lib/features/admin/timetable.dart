@@ -37,27 +37,15 @@ class _TimetablePageState extends State<TimetablePage> {
   ChartLesson? _picked;
   EditNote _note = EditNote.hint;
 
-  @override
-  void initState() {
-    super.initState();
-    // News about one child's class opens on that child.
-    if (widget.arg == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final session = context.read<SessionStore>();
-      if (session.role != Role.parent) return;
-      final children = context.read<DirectoryStore>().childrenOf(session.me.id);
-      if (session.focusStudent.classId == widget.arg) return;
-      final child = children.where((c) => c.classId == widget.arg).firstOrNull;
-      if (child != null) session.pickChild(child.id);
-    });
-  }
-
   /// Whether two lessons have just changed places, for Undo.
   bool _swapped = false;
 
   /// Null when there is nobody to show.
-  WeekOwner? _owner(SessionStore session, DirectoryStore directory) {
+  WeekOwner? _owner(
+    SessionStore session,
+    DirectoryStore directory,
+    Student? about,
+  ) {
     final me = session.me;
     if (session.role.isStaff) {
       if (_chosen case final chosen?) return chosen;
@@ -67,7 +55,7 @@ class _TimetablePageState extends State<TimetablePage> {
           : WeekOwner.ofTeacher(me.id);
     }
     if (me is Guardian && directory.childrenOf(me.id).isEmpty) return null;
-    return WeekOwner.ofClass(session.focusStudent.classId);
+    return WeekOwner.ofClass((about ?? session.focusStudent).classId);
   }
 
   // Changing the timetable ---------------------------------------------------
@@ -207,13 +195,21 @@ class _TimetablePageState extends State<TimetablePage> {
   // Drawing ------------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StudentScope(
+    // News about one child's class opens on that child.
+    where: widget.arg == null ? null : (c) => c.classId == widget.arg,
+    title: 'Timetable',
+    otherwise: (context) => _page(context, null),
+    builder: _page,
+  );
+
+  Widget _page(BuildContext context, Student? about) {
     final session = context.watch<SessionStore>();
     final directory = context.watch<DirectoryStore>();
     final timetable = context.watch<TimetableStore>();
     final today = context.select((SchoolClock c) => c.today);
     final admin = session.role == Role.admin;
-    final owner = _owner(session, directory);
+    final owner = _owner(session, directory, about);
     if (owner == null) return _nobody(session, directory);
 
     final days = schoolWeek(today);
@@ -266,7 +262,7 @@ class _TimetablePageState extends State<TimetablePage> {
                   : _undo,
             )
           : null,
-      children: [
+      children: slideToChild(about, [
         const ChildSwitch(),
         if (admin)
           Padding(
@@ -320,7 +316,7 @@ class _TimetablePageState extends State<TimetablePage> {
               ),
             ),
           ),
-      ],
+      ]),
     );
   }
 

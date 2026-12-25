@@ -11,7 +11,7 @@ import 'report_card.dart';
 /// Pages for this part of the app.
 final progressPages = <Feature, PageBuilder>{
   Feature.progress: (arg) => const ProgressPage(),
-  Feature.reportCard: (arg) => ReportCardPage(examId: arg),
+  Feature.reportCard: (arg) => ReportCardPage(link: arg),
   Feature.exams: (arg) => const ExamsPage(),
   Feature.attendance: (arg) => AttendancePage(studentId: arg),
   Feature.achievements: (arg) => BadgesPage(studentId: arg),

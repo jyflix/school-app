@@ -194,7 +194,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
         s.guardianIds,
         title: '${s.firstName} is not on the bus after all',
         body: 'The driver has taken the mark back.',
-        link: 'bus:${t.routeId}',
+        link: 'bus:${t.routeId}/$studentId',
       );
     }
     // The bus did not leave without them, then.
@@ -206,7 +206,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
       body: t.run == TripRun.morning
           ? 'Picked up at ${currentStop(t).name}.'
           : 'On the way home.',
-      link: 'bus:${t.routeId}',
+      link: 'bus:${t.routeId}/$studentId',
     );
   }
 
@@ -224,7 +224,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
         s.guardianIds,
         title: '${s.firstName} is still on the bus',
         body: 'The driver has taken the mark back.',
-        link: 'bus:${t.routeId}',
+        link: 'bus:${t.routeId}/$studentId',
       );
     }
     _news(
@@ -232,7 +232,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
       s.guardianIds,
       title: '${s.firstName} got off the bus',
       body: 'Dropped at ${currentStop(t).name}.',
-      link: 'bus:${t.routeId}',
+      link: 'bus:${t.routeId}/$studentId',
     );
   }
 
@@ -283,7 +283,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
         body: t.run == TripRun.morning
             ? '${s.firstName} was not at ${currentStop(t).name}.'
             : '${s.firstName} was not at the bus when it left school.',
-        link: 'bus:${t.routeId}',
+        link: 'bus:${t.routeId}/$id',
       );
     }
   }
@@ -320,7 +320,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
       about: about,
     );
     tell([route(t.routeId).driverId], '${s.name} is', 'riders');
-    tell(s.guardianIds, '${s.firstName} is', 'bus:${t.routeId}');
+    tell(s.guardianIds, '${s.firstName} is', 'bus:${t.routeId}/$studentId');
     tell([studentId], 'You are', 'bus:${t.routeId}');
   }
 

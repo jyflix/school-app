@@ -12,61 +12,22 @@ import 'wallet.dart';
 
 /// Lunch. Families choose it; the front desk and the principal see what the
 /// kitchen has to cook.
-class LunchPage extends StatefulWidget {
+class LunchPage extends StatelessWidget {
   const LunchPage({super.key, this.studentId});
 
   /// The child to show, when a notification is about one of them.
   final String? studentId;
 
   @override
-  State<LunchPage> createState() => _LunchPageState();
-}
-
-class _LunchPageState extends State<LunchPage> {
-  /// Whether the child from the link has been made the one the app is about.
-  late bool _arrived = widget.studentId == null;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_arrived) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final session = context.read<SessionStore>();
-      if (session.role == Role.parent && _mine(session).isNotEmpty) {
-        session.pickChild(widget.studentId!);
-      }
-      setState(() => _arrived = true);
-    });
-  }
-
-  /// The student from the link, if this person may order for them.
-  Iterable<Student> _mine(SessionStore session) =>
-      (session.role == Role.parent
-              ? context.read<DirectoryStore>().childrenOf(session.me.id)
-              : [session.focusStudent])
-          .where((s) => s.id == widget.studentId);
-
-  @override
   Widget build(BuildContext context) {
-    final session = context.watch<SessionStore>();
-    if (session.role == Role.admin || session.role == Role.frontDesk) {
+    final role = context.watch<SessionStore>().role;
+    if (role == Role.admin || role == Role.frontDesk) {
       return const KitchenPage();
     }
-    if (widget.studentId != null && _mine(session).isEmpty) {
-      return const PageFrame(
-        title: 'Lunch',
-        children: [
-          EmptyState(
-            title: 'No lunch to show here',
-            message: 'This link is about a student who is not on your account.',
-            moment: 1.25,
-          ),
-        ],
-      );
-    }
-    return OrderLunchPage(
-      _arrived ? session.focusStudent : _mine(session).first,
+    return StudentScope(
+      id: studentId,
+      title: 'Lunch',
+      builder: (context, student) => OrderLunchPage(student),
     );
   }
 }
@@ -199,7 +160,7 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
             ),
             onDone: () => setState(() => _drafts.remove((student.id, day))),
           ),
-          children: [
+          children: slideToChild(student, [
             const ChildSwitch(),
             LunchWallet(student),
             const SizedBox(height: 14),
@@ -238,7 +199,7 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
                 onToggle: can ? (d) => _toggle(day, d, tray) : null,
               ),
             ),
-          ],
+          ]),
         ),
         for (final h in _hops)
           DishHop(

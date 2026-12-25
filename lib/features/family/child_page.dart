@@ -13,45 +13,44 @@ import 'leave_form.dart';
 /// Everything about one child: who they are at school, how they are doing, and
 /// the people who teach them.
 class ChildPage extends StatelessWidget {
-  const ChildPage({super.key});
+  const ChildPage({super.key, this.id});
+
+  /// The child a link is about.
+  final String? id;
 
   @override
-  Widget build(BuildContext context) {
-    final child = context.watch<SessionStore>().focusStudent;
+  Widget build(BuildContext context) =>
+      StudentScope(id: id, title: Feature.child.title, builder: _page);
+
+  Widget _page(BuildContext context, Student child) {
     final teacher = context.watch<DirectoryStore>().homeroomTeacherOf(child.id);
     return PageFrame(
       title: child.name,
-      children: [
+      children: slideToChild(child, [
         const ChildSwitch(),
-        SlideOnChange(
-          value: child.id,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ChildPortrait(child),
-              const SizedBox(height: 6),
-              _TeacherRow(
-                teacher,
-                leading: Avatar(teacher),
-                title: teacher.displayName,
-                subtitle: 'Class teacher of ${child.classId}',
-              ),
-            ],
-          ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ChildPortrait(child),
+            const SizedBox(height: 6),
+            _TeacherRow(
+              teacher,
+              leading: Avatar(teacher),
+              title: teacher.displayName,
+              subtitle: 'Class teacher of ${child.classId}',
+            ),
+          ],
         ),
-        SlideOnChange(value: child.id, child: _Figures(child)),
+        _Figures(child),
         _Shortcuts(child),
         Section(
           title: 'Recent merits',
           action: 'All',
           onAction: () => context.open(Feature.achievements, arg: child.id),
-          child: SlideOnChange(value: child.id, child: RecentMerits(child)),
+          child: RecentMerits(child),
         ),
-        Section(
-          title: 'Teachers',
-          child: SlideOnChange(value: child.id, child: _Teachers(child)),
-        ),
-      ],
+        Section(title: 'Teachers', child: _Teachers(child)),
+      ]),
     );
   }
 }
