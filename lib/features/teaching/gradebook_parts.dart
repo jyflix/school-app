@@ -191,10 +191,18 @@ class _LandingState extends State<Landing> with SingleTickerProviderStateMixin {
 
 /// How many marks fall in each stretch of the scale.
 class MarkSpread extends StatelessWidget {
-  const MarkSpread({super.key, required this.marks, required this.maxMarks});
+  const MarkSpread({
+    super.key,
+    required this.marks,
+    required this.maxMarks,
+    this.grown = 0,
+  });
 
   final Iterable<double> marks;
   final int maxMarks;
+
+  /// The bars grow from the ground again whenever this changes.
+  final int grown;
 
   static const _bands = [
     ('<50', 0),
@@ -226,6 +234,7 @@ class MarkSpread extends StatelessWidget {
       series: series,
       format: students,
       child: BarChart(
+        key: ValueKey(grown),
         labels: labels,
         series: series,
         format: students,

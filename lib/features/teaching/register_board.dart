@@ -17,15 +17,19 @@ class RegisterBoard extends StatelessWidget {
 
   /// The class, as short as it is written on a real board.
   final String title;
+
+  /// The room and the day, on a line each.
   final String place;
 
-  /// What is written by hand.
-  final String chalk;
+  /// What is written by hand, if anything.
+  final String? chalk;
 
   /// The time on the stamp, or null while the register is open.
   final String? takenAt;
 
-  /// The wooden frame and the shelf below it.
+  static const _frame = 6.0;
+
+  /// The wooden frame.
   static Color wood(Palette p) =>
       p.isDark ? const Color(0xFF7D5E41) : const Color(0xFFC79B6C);
 
@@ -33,85 +37,96 @@ class RegisterBoard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    return Column(
+    return Stack(
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 10, 14, 12),
+          padding: const EdgeInsets.fromLTRB(16, 10, 14, 13),
           decoration: BoxDecoration(
             color: p.hillShade,
             borderRadius: BorderRadius.circular(Corners.control),
-            border: Border.all(color: wood(p), width: 6),
+            border: Border.all(color: wood(p), width: _frame),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Swap(
-                          value: title,
-                          child: Text(
-                            title,
-                            style: type.display.copyWith(
-                              color: Colors.white,
-                              fontSize: 36,
-                              height: 1.1,
+              // The stamp is taller than the words, so the class makes room.
+              Resize(
+                clip: Clip.none,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      // Beside each other, unless the words are too large.
+                      child: Wrap(
+                        spacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Swap(
+                            value: title,
+                            child: Text(
+                              title,
+                              style: type.display.copyWith(
+                                color: Colors.white,
+                                fontSize: 36,
+                                height: 1.1,
+                              ),
                             ),
                           ),
-                        ),
-                        Swap(
-                          value: place,
-                          child: Text(
-                            place,
-                            style: type.small.copyWith(color: Colors.white),
+                          Swap(
+                            value: place,
+                            child: Text(
+                              place,
+                              style: type.small.copyWith(color: Colors.white),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (takenAt case final time?)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 2, 0),
-                      child: Stamp(
-                        'TAKEN',
-                        key: ValueKey((title, place)),
-                        detail: time,
-                        size: 21,
-                        angle: -.1,
-                        color: Colors.white,
+                        ],
                       ),
                     ),
-                ],
+                    if (takenAt case final time?)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 2, 0),
+                        child: Stamp(
+                          'TAKEN',
+                          key: ValueKey((title, place)),
+                          detail: time,
+                          size: 21,
+                          angle: -.1,
+                          color: Colors.white,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 6),
-              Swap(
-                value: chalk,
-                child: Text(
-                  chalk,
-                  style: type.pen.copyWith(
-                    color: Colors.white,
-                    fontSize: 18,
-                    height: 1.25,
+              Unfold(
+                open: chalk != null,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Swap(
+                    value: chalk,
+                    child: Text(
+                      chalk ?? '',
+                      style: type.pen.copyWith(
+                        color: Colors.white,
+                        fontSize: 18,
+                        height: 1.25,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ],
           ),
         ),
-        const _Shelf(),
+        const PositionedDirectional(end: 34, bottom: _frame, child: _Chalks()),
       ],
     );
   }
 }
 
-/// The shelf under the board, with the chalk and the duster on it.
-class _Shelf extends StatelessWidget {
-  const _Shelf();
+/// The chalk and the duster, on the lower edge of the frame.
+class _Chalks extends StatelessWidget {
+  const _Chalks();
 
   static const _pink = Color(0xFFE5897A);
   static const _blue = Color(0xFF7FA5DC);
@@ -128,47 +143,29 @@ class _Shelf extends StatelessWidget {
         borderRadius: BorderRadius.circular(1.5),
       ),
     );
-    return Column(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 7,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(40, 4, 40, 0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: 7,
-            children: [
-              chalk(20, _pink),
-              chalk(12, _blue),
-              // A wooden back on dark felt.
-              Container(
-                width: 36,
-                height: 11,
-                alignment: Alignment.topCenter,
-                decoration: BoxDecoration(
-                  color: p.inkSoft,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(3),
-                  ),
-                ),
-                child: Container(
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: wood,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(3),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        chalk(20, _pink),
+        chalk(12, _blue),
+        // A wooden back on dark felt.
         Container(
-          height: 6,
-          margin: const EdgeInsets.symmetric(horizontal: 14),
+          width: 36,
+          height: 11,
+          alignment: Alignment.topCenter,
           decoration: BoxDecoration(
-            color: wood,
-            borderRadius: BorderRadius.circular(3),
+            color: p.inkSoft,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+          ),
+          child: Container(
+            height: 6,
+            decoration: BoxDecoration(
+              color: wood,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(3),
+              ),
+            ),
           ),
         ),
       ],

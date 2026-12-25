@@ -7,8 +7,8 @@ import 'register_list.dart';
 import 'register_room.dart';
 import 'register_sheet.dart';
 
-/// The classroom, edge to edge: the wall with its board, the teacher's desk,
-/// and the class behind it.
+/// The classroom, edge to edge: the wall with its board, and the class facing
+/// it.
 class RegisterStage extends StatelessWidget {
   const RegisterStage({
     super.key,
@@ -60,12 +60,13 @@ class RegisterStage extends StatelessWidget {
           ),
           child: RegisterBoard(
             title: sheet.schoolClass.id,
-            place: '$room, ${fmt.weekday(sheet.date)}',
+            place: '$room\n${fmt.weekday(sheet.date)}',
             takenAt: taken == null ? null : fmt.time(taken.takenAt),
             chalk: taken != null
                 ? 'Taken by $takenBy'
+                // Rows have a button for each mark and need no telling.
                 : listed
-                ? 'Who is late or absent?'
+                ? null
                 : 'Tap for late, again for absent',
           ),
         ),
@@ -76,19 +77,6 @@ class RegisterStage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Unfold(
-                open: taken == null,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Center(
-                    child: _TeachersDesk(
-                      waiting: sheet.waiting.isNotEmpty,
-                      exceptions: sheet.hasExceptions,
-                      onEveryone: onEveryone,
-                    ),
-                  ),
-                ),
-              ),
               AnimatedSwitcher(
                 duration: context.motion(Motion.base),
                 child: listed
@@ -128,6 +116,19 @@ class RegisterStage extends StatelessWidget {
                   style: context.type.small,
                 ),
               ],
+              Unfold(
+                open: taken == null,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Center(
+                    child: _TheRest(
+                      waiting: sheet.waiting.isNotEmpty,
+                      exceptions: sheet.hasExceptions,
+                      onEveryone: onEveryone,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -136,10 +137,12 @@ class RegisterStage extends StatelessWidget {
   }
 }
 
-/// The teacher's desk at the front: one button that ticks everyone, then word
-/// that the room is done.
-class _TeachersDesk extends StatelessWidget {
-  const _TeachersDesk({
+/// Ticks everyone who has not been marked, for after the class has been looked
+/// over. Then it says that the room is done.
+///
+/// It is quiet, because saving is what finishes the job, and does the same.
+class _TheRest extends StatelessWidget {
+  const _TheRest({
     required this.waiting,
     required this.exceptions,
     required this.onEveryone,
@@ -152,7 +155,7 @@ class _TeachersDesk extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 54),
+    constraints: const BoxConstraints(minHeight: 44),
     child: AnimatedSwitcher(
       duration: context.motion(Motion.base),
       // One leaves before the other arrives, so their words never overlap.
@@ -163,6 +166,8 @@ class _TeachersDesk extends StatelessWidget {
               exceptions ? 'Everyone else is here' : 'Everyone is here',
               key: ValueKey(exceptions),
               icon: Symbols.done_all_rounded,
+              kind: ButtonKind.soft,
+              small: true,
               onPressed: onEveryone,
             )
           : Row(

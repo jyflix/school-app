@@ -1,0 +1,94 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:school_app/app/nav.dart';
+import 'package:school_app/app/pages.dart';
+import 'package:school_app/core/core.dart';
+import 'package:school_app/data/data.dart';
+import 'package:school_app/features/teaching/register_bar.dart';
+import 'package:school_app/features/teaching/register_seat.dart';
+
+import '../support/harness.dart';
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  Future<void> open(
+    WidgetTester tester, {
+    String? classId = '8B',
+    String teacher = Cast.okafor,
+    Size size = Screens.phone,
+  }) async {
+    final s = demoSchool()..session.signInAs(teacher);
+    useScreen(tester, size);
+    await pumpPage(
+      tester,
+      s,
+      appPages.build(Feature.register, classId),
+      role: Role.teacher,
+    );
+    await settle(tester);
+  }
+
+  /// Where every seat is, front row first.
+  List<Rect> seats(WidgetTester tester) => [
+    for (final e in find.byType(RegisterSeat).evaluate())
+      tester.getRect(find.byWidget(e.widget)),
+  ];
+
+  testWidgets('the register opens on the class, not on what is around it', (
+    tester,
+  ) async {
+    await open(tester);
+    final foot = tester.getTopLeft(find.byType(RegisterBar)).dy;
+    final inView = seats(tester).where((r) => r.bottom < foot).length;
+    expect(inView, greaterThanOrEqualTo(12));
+    // One button stands out, and that is the one that finishes the job.
+    expect(
+      [
+        for (final b in tester.widgetList<AppButton>(find.byType(AppButton)))
+          if (b.kind == ButtonKind.primary) b.label,
+      ],
+      ['Save register'],
+    );
+  });
+
+  testWidgets('what else there is to do stands behind the class', (
+    tester,
+  ) async {
+    await open(tester, size: const Size(390, 1500));
+    final last = seats(tester).last.bottom;
+    for (final text in ['Everyone is here', 'Answer', 'This week']) {
+      expect(tester.getTopLeft(find.text(text)).dy, greaterThan(last));
+    }
+    // The seat itself says that there is something to answer.
+    expect(find.text('Asked off'), findsOne);
+  });
+
+  testWidgets('the class it opens on starts the line of classes', (
+    tester,
+  ) async {
+    // Teaches all eight classes, and 8B is the last of them.
+    final s = demoSchool();
+    final teacher = s.directory.teachers.firstWhere(
+      (t) =>
+          s.directory.homeroomsOf(t.id).isEmpty &&
+          {for (final l in s.timetable.teachingLoad(t.id)) l.classId}.length ==
+              8,
+    );
+    await open(tester, teacher: teacher.id);
+    final line = find.byType(ChoicePill);
+    expect(tester.widget<ChoicePill>(line.first).label, '8B');
+    expect(line, findsNWidgets(8));
+    final tops = {
+      for (final e in line.evaluate())
+        tester.getTopLeft(find.byWidget(e.widget)).dy,
+    };
+    expect(tops, hasLength(1));
+
+    // It stays there when another class is looked at.
+    await tester.tap(find.widgetWithText(ChoicePill, '5A'));
+    await settle(tester, 700);
+    expect(tester.widget<ChoicePill>(line.first).label, '8B');
+    expect(tester.widget<ChoicePill>(line.at(1)).selected, isTrue);
+  });
+}
