@@ -255,6 +255,8 @@ class _FocusPageState extends State<FocusPage> with TickerProviderStateMixin {
       },
       child: Scaffold(
         backgroundColor: p.hill,
+        // Nobody types here. A keyboard belongs to a page on top of this one.
+        resizeToAvoidBottomInset: false,
         body: LayoutBuilder(
           builder: (context, box) {
             final size = box.biggest;
