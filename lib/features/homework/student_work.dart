@@ -219,8 +219,7 @@ class _StudentWorkState extends State<StudentWork>
     final homework = widget.homework;
     final student = widget.student;
     final store = context.watch<HomeworkStore>();
-    // Late by itself while the page is open, without anyone touching it.
-    context.select((SchoolClock c) => homework.dueOn.isBefore(c.now));
+    watchMinute(context);
     final session = context.watch<SessionStore>();
     final own = session.role == Role.student;
     _remember(session.me.id);

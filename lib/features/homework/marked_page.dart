@@ -73,6 +73,7 @@ class _MarkedPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final directory = context.watch<DirectoryStore>();
     final store = context.watch<HomeworkStore>();
+    watchMinute(context);
     final work = store.submission(homework.id, studentId)!;
     final name = directory.nameOf(studentId);
     return PageFrame(

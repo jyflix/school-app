@@ -40,9 +40,7 @@ class _SetFormState extends State<SetForm> {
     _ => null,
   };
 
-  /// Null until someone picks a day. Until then it stays the day it was or, for
-  /// new homework, is the next lesson.
-  DateTime? _day;
+  DateTime? _picked;
   late int _points = widget.change?.points ?? 20;
   late int _minutes = widget.change?.minutes ?? 30;
   bool _tried = false;
@@ -54,6 +52,13 @@ class _SetFormState extends State<SetForm> {
     _brief.dispose();
     super.dispose();
   }
+
+  /// The day someone picked, as long as it is still to come. Without one it
+  /// stays the day it was or, for new homework, is the next lesson.
+  DateTime? get _day => switch (_picked) {
+    final day? when day.isAfter(context.fmt.now) => day,
+    _ => null,
+  };
 
   static const _startOfDay = 8 * 60 + 20;
 
@@ -159,6 +164,7 @@ class _SetFormState extends State<SetForm> {
 
   @override
   Widget build(BuildContext context) {
+    watchMinute(context);
     final now = context.fmt.now;
     final p = context.colors;
     final type = context.type;
@@ -232,7 +238,7 @@ class _SetFormState extends State<SetForm> {
                   schoolDaysOnly: true,
                   onChanged: (d) => setState(
                     // Back on the day it was, it is due when it was.
-                    () => _day = change != null && sameDay(d, change.dueOn)
+                    () => _picked = change != null && sameDay(d, change.dueOn)
                         ? null
                         : d,
                   ),
