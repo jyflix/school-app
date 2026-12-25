@@ -64,8 +64,9 @@ class AttendanceStore extends SchoolStore {
   /// What the front desk logged as students came in after the bell.
   List<LateArrival> _lates;
 
-  /// Student id to days they have permission to miss.
-  Map<String, Set<String>> _excused = {};
+  /// Student id to the days they have permission to miss, each with the mark it
+  /// took the place of, if there was one.
+  Map<String, Map<String, AttendanceMark?>> _excused = {};
 
   DateTime get termStart => _termStart;
 
@@ -152,7 +153,7 @@ class AttendanceStore extends SchoolStore {
           : null);
 
   bool isExcused(String studentId, DateTime date) =>
-      _excused[studentId]?.contains(dayKey(date)) ?? false;
+      _excused[studentId]?.containsKey(dayKey(date)) ?? false;
 
   /// Newest first.
   List<LateArrival> latesOn(DateTime date) =>
@@ -428,20 +429,40 @@ class AttendanceStore extends SchoolStore {
   /// corrected, whatever it was, except one on which the front desk saw the
   /// student come in: they were in school for part of it, and it stays late.
   void excuse(String studentId, DateTime from, DateTime to) {
+    final marked = [
+      for (final d in schoolDays(from: from, to: to))
+        if (arrivalOf(studentId, d) == null) d,
+    ];
     commit(
       () => _excused = {
         ..._excused,
         studentId: {
-          ...?_excused[studentId],
           for (var d = dayOf(from); !d.isAfter(dayOf(to)); d = addDays(d, 1))
-            dayKey(d),
+            dayKey(d): null,
+          for (final d in marked) dayKey(d): markFor(studentId, d),
+          // Permission given twice still knows the mark from before the first.
+          ...?_excused[studentId],
         },
       },
     );
-    for (final d in schoolDays(from: from, to: to)) {
-      if (arrivalOf(studentId, d) == null) {
-        _setMark(studentId, d, AttendanceMark.excused);
-      }
+    for (final d in marked) {
+      _setMark(studentId, d, AttendanceMark.excused);
+    }
+  }
+
+  /// Takes back permission to be away on a day. A mark it changed goes back to
+  /// what it was, unless the register has been corrected since.
+  void unexcuse(String studentId, DateTime date) {
+    if (!isExcused(studentId, date)) return;
+    final before = _excused[studentId]![dayKey(date)];
+    commit(
+      () => _excused = {
+        ..._excused,
+        studentId: {..._excused[studentId]!}..remove(dayKey(date)),
+      },
+    );
+    if (before != null && markFor(studentId, date) == AttendanceMark.excused) {
+      _setMark(studentId, date, before);
     }
   }
 
@@ -457,7 +478,10 @@ class AttendanceStore extends SchoolStore {
         for (final r in day.values) r.toJson(),
     ],
     'lates': [for (final l in _lates) l.toJson()],
-    'excused': {for (final e in _excused.entries) e.key: e.value.toList()},
+    'excused': {
+      for (final e in _excused.entries)
+        e.key: {for (final d in e.value.entries) d.key: d.value?.name},
+    },
   };
 
   @override
@@ -468,7 +492,16 @@ class AttendanceStore extends SchoolStore {
     _lates = json.list('lates', LateArrival.fromJson);
     _excused = {
       for (final e in json.object('excused').entries)
-        e.key: (e.value! as List<Object?>).cast<String>().toSet(),
+        e.key: switch (e.value) {
+          final Map<Object?, Object?> days => {
+            for (final MapEntry(:key, :value) in days.entries)
+              key! as String: value == null
+                  ? null
+                  : AttendanceMark.values.byName(value as String),
+          },
+          // Saved before the marks were kept.
+          final days => {for (final d in days! as List) d as String: null},
+        },
     };
   });
 }

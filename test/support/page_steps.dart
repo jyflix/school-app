@@ -23,6 +23,7 @@ Future<void> openPage(
   Size size = const Size(390, 1700),
   double textScale = 1,
   Brightness brightness = Brightness.light,
+  bool calm = false,
 }) async {
   s.session.signInAs(as);
   useScreen(tester, size);
@@ -33,6 +34,7 @@ Future<void> openPage(
     appPages.build(feature, arg),
     textScale: textScale,
     brightness: brightness,
+    calm: calm,
   );
   await settle(tester);
 }

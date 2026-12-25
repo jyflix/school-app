@@ -324,16 +324,13 @@ class _Away extends StatelessWidget {
     TimetableStore timetable,
     DateTime today,
   ) {
-    final request = leave
-        .madeBy(s.id)
-        .where((r) => r.personId == s.id && r.covers(today))
-        .firstOrNull;
+    final request = leave.leaveOn(s.id, today);
     final covers = [
       for (final c in coversAhead(timetable))
         if (c.absentTeacherId == s.id && sameDay(c.date, today)) c,
     ];
     final open = covers.where((c) => !c.isAssigned).length;
-    final back = request == null ? null : nextSchoolDay(request.to);
+    final back = request == null ? null : nextSchoolDay(request.until);
     return PersonTile(
       s,
       subtitle: [

@@ -57,7 +57,7 @@ class _LeaveFormState extends State<LeaveForm> {
         (r) =>
             r.status != LeaveStatus.declined &&
             !r.from.isAfter(_days.to) &&
-            !r.to.isBefore(_days.from),
+            !r.until.isBefore(_days.from),
       )
       .firstOrNull;
 
@@ -173,7 +173,7 @@ class _LeaveFormState extends State<LeaveForm> {
                 const SizedBox(height: 14),
                 DayRangePicker(
                   value: _days,
-                  first: addDays(today, -14),
+                  first: addDays(today, -LeaveStore.daysBack),
                   last: addDays(today, 200),
                   taken: (d) => asked.any(
                     (r) => r.status != LeaveStatus.declined && r.covers(d),
@@ -187,7 +187,7 @@ class _LeaveFormState extends State<LeaveForm> {
                     clash == null
                         ? null
                         : 'You have already asked for '
-                              '${rangeInWords(context, (from: clash.from, to: clash.to))}. '
+                              '${rangeInWords(context, daysOff(clash))}. '
                               'Choose other days, or withdraw that request first.',
                   ),
                 ),

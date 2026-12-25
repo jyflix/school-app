@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/close_page.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
@@ -83,9 +84,8 @@ class _Change extends StatelessWidget {
       danger: true,
     );
     if (!sure || !context.mounted) return;
-    store.cancel(exam.id);
-    Navigator.pop(context);
     Toast.show(context, '${exam.name} cancelled');
+    await closeThen(context, () => store.cancel(exam.id));
   }
 
   @override

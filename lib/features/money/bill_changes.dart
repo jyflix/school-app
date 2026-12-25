@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/close_page.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 
@@ -23,12 +24,11 @@ class BillChange extends StatelessWidget {
         ? await _askOne(context)
         : await _askAll(context, sent.length, open);
     if (gone == null || !context.mounted) return;
-    finance.takeBack(gone);
-    Navigator.pop(context);
     Toast.show(
       context,
       gone.length == 1 ? 'Bill taken back' : '${gone.length} bills taken back',
     );
+    await closeThen(context, () => finance.takeBack(gone));
   }
 
   Future<List<String>?> _askOne(BuildContext context) async {

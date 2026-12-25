@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/close_page.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'approvals_page.dart';
 import 'day_range.dart';
 import 'family_bits.dart';
+import 'leave_changes.dart';
 import 'leave_form.dart';
 import 'leave_letter.dart';
 import 'leave_words.dart';
@@ -23,11 +25,11 @@ class LeavePage extends StatelessWidget {
     final all = context.watch<LeaveStore>().madeBy(me.id);
     final ahead = [
       for (final r in all)
-        if (!r.to.isBefore(today)) r,
+        if (!r.until.isBefore(today)) r,
     ]..sort((a, b) => a.from.compareTo(b.from));
     final behind = [
       for (final r in all)
-        if (r.to.isBefore(today)) r,
+        if (r.until.isBefore(today)) r,
     ];
     void ask() => context.push(const LeaveForm(), name: Feature.leave.name);
     final parent = me is Guardian;
@@ -109,7 +111,7 @@ class _Ahead extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          RangeFigure((from: request.from, to: request.to)),
+          RangeFigure(daysOff(request)),
           const SizedBox(height: 12),
           Text(
             request.reason,
@@ -132,14 +134,13 @@ class _Behind extends StatelessWidget {
   Widget build(BuildContext context) {
     final person = context.watch<DirectoryStore>().find(request.personId);
     final me = context.watch<SessionStore>().me;
-    final range = (from: request.from, to: request.to);
     return RowTile(
       leading: DateLeaf(request.from, quiet: true),
       title: [
         if (person != null && person.id != me.id) person.firstName,
-        Fmt.count(request.schoolDays, 'day'),
+        daysAway(request),
       ].join(', '),
-      subtitle: '${rangeShort(context, range)}. ${request.reason}',
+      subtitle: '${rangeShort(context, daysOff(request))}. ${request.reason}',
       trailing: LeaveTag(request.status),
       onTap: () => _openRequest(context, request),
     );
@@ -244,6 +245,7 @@ class LeaveRequestPage extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ),
+        LeaveChange(request),
       ],
     );
   }
@@ -260,14 +262,8 @@ class LeaveRequestPage extends StatelessWidget {
     );
     if (!sure || !context.mounted) return;
     final leave = context.read<LeaveStore>();
-    final route = ModalRoute.of(context);
     Toast.show(context, 'Request withdrawn');
-    if (Navigator.of(context).canPop()) {
-      // Goes once this page is out of sight, so it never shows as missing.
-      Navigator.of(context).pop();
-      await route?.completed;
-    }
-    leave.withdraw(request.id);
+    await closeThen(context, () => leave.withdraw(request.id));
   }
 }
 

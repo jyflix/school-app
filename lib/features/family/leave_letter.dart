@@ -62,6 +62,13 @@ class LeaveLetter extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           RangeFigure(range),
+          if (request.backOn case final day?) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Back on ${context.fmt.weekday(day)}',
+              style: type.pen.copyWith(color: p.ink),
+            ),
+          ],
           const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -6,6 +6,11 @@ import '../../data/data.dart';
 /// A first and a last day. The first is never after the last.
 typedef DayRange = ({DateTime from, DateTime to});
 
+/// The days a request is for or, when someone was back early, those they were
+/// really away.
+DayRange daysOff(LeaveRequest r) =>
+    (from: r.from, to: r.until.isBefore(r.from) ? r.from : r.until);
+
 /// School days in a range, counting both ends.
 int schoolDaysIn(DayRange r) {
   var n = 0;

@@ -65,8 +65,8 @@ class _ApprovalPileState extends State<ApprovalPile>
   /// What saying yes would mean, for the letters in view.
   Map<String, List<LeaveEffect>> _effects = const {};
 
-  /// The last decision, said in words below the pile.
-  ({String text, bool yes})? _said;
+  /// The request that was answered last.
+  String? _last;
 
   double _width = 320;
   double get _threshold => _width * .3;
@@ -157,15 +157,9 @@ class _ApprovalPileState extends State<ApprovalPile>
     final height = _pile.currentContext?.size?.height ?? 0;
     final from = _x.value;
     final leave = context.read<LeaveStore>();
-    final directory = context.read<DirectoryStore>();
     final travels = !context.calm;
     setState(() {
-      _said = (
-        text:
-            '${yes ? 'Approved' : 'Declined'} for '
-            '${directory.nameOf(request.personId)}.',
-        yes: yes,
-      );
+      _last = request.id;
       if (travels) {
         _gone.add((
           request: request,
@@ -182,6 +176,22 @@ class _ApprovalPileState extends State<ApprovalPile>
     leave.decide(request.id, approve: yes, reply: reply);
   }
 
+  /// Takes the last answer back. The letter returns by the way it went.
+  void _undo(LeaveRequest last) {
+    // The second half of a double tap.
+    if (_last != last.id) return;
+    setState(() {
+      _last = null;
+      _gone.removeWhere((g) => g.request.id == last.id);
+    });
+    context.read<LeaveStore>().reopen(last.id);
+    // The next letter may be on its way out by now. That one goes first.
+    if (context.calm || _busy) return;
+    _x
+      ..value = _width * (last.status == LeaveStatus.approved ? 1.2 : -1.2)
+      ..animateTo(0, duration: Motion.slow, curve: Motion.enter);
+  }
+
   @override
   Widget build(BuildContext context) {
     // Three show at most; more would only add edges.
@@ -196,6 +206,9 @@ class _ApprovalPileState extends State<ApprovalPile>
 
   Widget _layout(BuildContext context, List<LeaveRequest> shown) {
     final directory = context.watch<DirectoryStore>();
+    final leave = context.watch<LeaveStore>();
+    final last = leave.request(_last ?? '');
+    final undoable = last != null && leave.canReopen(last) ? last : null;
     _effects = {
       for (final r in shown)
         if (directory.find(r.personId) case final person?)
@@ -248,11 +261,13 @@ class _ApprovalPileState extends State<ApprovalPile>
         if (shown.isNotEmpty) ...[
           const SizedBox(height: 30),
           _Buttons(
-            said: _said,
             onDecline: () => _pressed(yes: false),
             onApprove: () => _pressed(yes: true),
           ),
+          const SizedBox(height: 4),
         ],
+        if (shown.isNotEmpty || undoable != null)
+          _Below(undoable, onUndo: _undo),
       ],
     );
   }
@@ -293,8 +308,10 @@ class _ApprovalPileState extends State<ApprovalPile>
                   onHorizontalDragUpdate: _busy
                       ? null
                       : (d) => _dragged(d.primaryDelta ?? 0),
-                  onHorizontalDragEnd: (d) => _released(d.primaryVelocity ?? 0),
-                  onHorizontalDragCancel: _springBack,
+                  onHorizontalDragEnd: _busy
+                      ? null
+                      : (d) => _released(d.primaryVelocity ?? 0),
+                  onHorizontalDragCancel: _busy ? null : _springBack,
                   child: letter,
                 ),
               ),
@@ -314,19 +331,13 @@ class _ApprovalPileState extends State<ApprovalPile>
 }
 
 class _Buttons extends StatelessWidget {
-  const _Buttons({
-    required this.said,
-    required this.onDecline,
-    required this.onApprove,
-  });
+  const _Buttons({required this.onDecline, required this.onApprove});
 
-  final ({String text, bool yes})? said;
   final VoidCallback onDecline;
   final VoidCallback onApprove;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.colors;
     final decline = AppButton(
       'Decline',
       wide: true,
@@ -340,42 +351,72 @@ class _Buttons extends StatelessWidget {
       icon: Symbols.check_rounded,
       onPressed: onApprove,
     );
-    return Column(
-      children: [
-        if (context.largeText) ...[
-          approve,
-          const SizedBox(height: 10),
-          decline,
-        ] else
-          Row(
+    return context.largeText
+        ? Column(children: [approve, const SizedBox(height: 10), decline])
+        : Row(
             children: [
               Expanded(child: decline),
               const SizedBox(width: 12),
               Expanded(child: approve),
             ],
-          ),
-        const SizedBox(height: 10),
-        Semantics(
-          liveRegion: true,
-          child: Swap(
-            value: said,
-            alignment: Alignment.center,
-            child: Text(
-              said?.text ??
-                  'Or drag the letter: right to approve, left to decline.',
-              textAlign: TextAlign.center,
-              style: context.type.caption.copyWith(
-                color: switch (said?.yes) {
-                  true => p.goodText,
-                  false => p.badText,
-                  null => null,
-                },
-                fontWeight: said == null ? null : FontWeight.w600,
-              ),
+          );
+  }
+}
+
+/// Says what became of the last letter, and lets it be taken back. It stays
+/// here, for a message that floats would lie on the buttons for the next one.
+class _Below extends StatelessWidget {
+  const _Below(this.last, {required this.onUndo});
+
+  /// Null until a letter is answered. Then it says how to drag one.
+  final LeaveRequest? last;
+  final ValueChanged<LeaveRequest> onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.colors;
+    final caption = context.type.caption;
+    final child = switch (last) {
+      null => Text(
+        'Or drag the letter: right to approve, left to decline.',
+        textAlign: TextAlign.center,
+        style: caption,
+      ),
+      final last => Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '${last.status == LeaveStatus.approved ? 'Approved' : 'Declined'} '
+            'for ${context.watch<DirectoryStore>().nameOf(last.personId)}.',
+            textAlign: TextAlign.center,
+            style: caption.copyWith(
+              color: last.status == LeaveStatus.approved
+                  ? p.goodText
+                  : p.badText,
+              fontWeight: FontWeight.w600,
             ),
           ),
+          AppButton(
+            'Undo',
+            small: true,
+            kind: ButtonKind.plain,
+            onPressed: () => onUndo(last),
+          ),
+        ],
+      ),
+    };
+    return Semantics(
+      liveRegion: true,
+      child: ConstrainedBox(
+        // As tall as the button, so that nothing below it moves.
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Swap(
+          value: (last?.id, last?.status),
+          alignment: Alignment.center,
+          child: child,
         ),
-      ],
+      ),
     );
   }
 }
