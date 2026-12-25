@@ -17,6 +17,7 @@ import '../theme/theme.dart';
 import '../utils/format.dart';
 import '../widgets/fit_text.dart';
 import '../widgets/page_frame.dart';
+import '../widgets/roomy.dart';
 import 'sky_colors.dart';
 import 'sky_painter.dart';
 
@@ -114,18 +115,17 @@ class SkyHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
     // Bigger text needs a taller hill. Past 1.4 the hero stops growing.
-    final scale = media.textScaler.scale(16) / 16;
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final text = scale.clamp(1.0, 1.4);
-    final short = (media.size.height * .5).clamp(300.0, 352.0);
-    return MediaQuery(
-      data: media.copyWith(textScaler: TextScaler.linear(text)),
+    final short = (MediaQuery.heightOf(context) * .5).clamp(300.0, 352.0);
+    return TextSize(
+      TextScaler.linear(text),
       child: SliverPersistentHeader(
         pinned: true,
         delegate: _HeroDelegate(
           hero: this,
-          inset: media.padding.top,
+          inset: MediaQuery.paddingOf(context).top,
           tall: short + (text - 1) * 150,
           compact: 58 + (text - 1) * 38,
           hillShare: 112 * text,

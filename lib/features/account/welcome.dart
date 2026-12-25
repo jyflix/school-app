@@ -121,23 +121,20 @@ class _WelcomePageState extends State<WelcomePage>
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final inset = MediaQuery.paddingOf(context);
     final brightness = Theme.of(context).brightness;
     final looks = [for (final r in Role.values) Palette.of(r, brightness)];
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;
-        final top = media.padding.top;
+        final top = inset.top;
         final words = _HillWords.fit(
           context,
           width: size.width - 2 * _side(context),
-          room: size.height - _skyAtLeast(size) - media.padding.bottom,
+          room: size.height - _skyAtLeast(size) - inset.bottom,
         );
-        final double horizon =
-            (size.height - words.height - media.padding.bottom).clamp(
-              _skyAtLeast(size),
-              size.height * .56,
-            );
+        final double horizon = (size.height - words.height - inset.bottom)
+            .clamp(_skyAtLeast(size), size.height * .56);
         final arc = SunArc(
           width: size.width,
           top: math.min(top + 108, horizon - 70),
@@ -208,8 +205,8 @@ class _WelcomePageState extends State<WelcomePage>
                         opacity: ready,
                         child: Transform.translate(
                           offset: Offset(0, 40 * (1 - ready)),
-                          child: MediaQuery(
-                            data: media.copyWith(textScaler: words.scaler),
+                          child: TextSize(
+                            words.scaler,
                             child: _onTheHill(context, hill, words),
                           ),
                         ),

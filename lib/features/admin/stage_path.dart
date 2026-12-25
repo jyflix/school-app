@@ -112,8 +112,8 @@ class StagePathState extends State<StagePath> with TickerProviderStateMixin {
     return OverlayPortal(
       controller: _overlay,
       overlayChildBuilder: _road,
-      child: MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: text),
+      child: TextSize(
+        text,
         child: ClipRRect(
           key: _scene,
           borderRadius: BorderRadius.circular(Corners.panel),

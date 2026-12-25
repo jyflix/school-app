@@ -43,11 +43,11 @@ class _TeacherTodayState extends State<TeacherToday> {
 
     // The greeting in the sky has a fixed height, which text grown past 1.15
     // spills out of. The page below it still grows all the way.
-    final media = MediaQuery.of(context);
-    final sky = media.textScaler.clamp(maxScaleFactor: 1.15);
-    final narrow = media.size.width / sky.scale(1) < 300;
-    return MediaQuery(
-      data: media.copyWith(textScaler: sky),
+    final text = MediaQuery.textScalerOf(context);
+    final sky = text.clamp(maxScaleFactor: 1.15);
+    final narrow = MediaQuery.widthOf(context) / sky.scale(1) < 300;
+    return TextSize(
+      sky,
       child: TodayFrame(
         scrubbing: _sun,
         momentAt: (minute) {
@@ -114,7 +114,7 @@ class _TeacherTodayState extends State<TeacherToday> {
             ],
             _Waiting(me),
           ])
-            MediaQuery(data: media, child: section),
+            TextSize(text, child: section),
         ],
       ),
     );

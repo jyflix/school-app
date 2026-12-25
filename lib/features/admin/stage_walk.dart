@@ -64,8 +64,8 @@ class _StageWalkState extends State<StageWalk>
     final text = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
     final height = trailHeight(text);
     final there = widget.stage == AdmissionStage.enrolled;
-    return MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: text),
+    return TextSize(
+      text,
       child: Semantics(
         label:
             'Stop ${widget.stage.index + 1} of '
