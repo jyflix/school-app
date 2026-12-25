@@ -5,6 +5,8 @@ import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/homework/marking_sheet.dart';
 import 'package:school_app/features/homework/marking_tools.dart';
+import 'package:school_app/features/homework/page_turn.dart';
+import 'package:school_app/features/homework/paper_pile.dart';
 import 'package:school_app/features/homework/score_ruler.dart';
 
 import '../crawl/crawl.dart';
@@ -27,15 +29,24 @@ Future<void> _show(WidgetTester tester, Finder what, [double at = .5]) async {
   await tester.pump();
 }
 
+Future<void> _signIn(WidgetTester tester, School school, String who) async {
+  school.session.signInAs(who);
+  await settle(tester, 1500);
+}
+
 /// Homework for 8B with work from the first [count] of its students.
-(Homework, List<Student>) _handedIn(School school, int count) {
+(Homework, List<Student>) _handedIn(
+  School school,
+  int count, {
+  Duration dueIn = const Duration(days: 2),
+}) {
   final homework = school.homework.assign(
     classId: '8B',
     subjectId: 'science',
     teacherId: Cast.okafor,
     title: 'Why the sky is blue',
     brief: 'Explain it to someone in Grade 5.',
-    dueOn: school.clock.now.add(const Duration(days: 2)),
+    dueOn: school.clock.now.add(dueIn),
   );
   final students = school.directory.studentsIn('8B').take(count).toList();
   for (final s in students) {
@@ -49,6 +60,23 @@ double? _score(WidgetTester tester) =>
 
 int _strokes(WidgetTester tester) =>
     tester.widget<MarkingSheet>(find.byType(MarkingSheet)).strokes.length;
+
+/// Where the middle of the page in the air is drawn.
+Offset _flying(WidgetTester tester) {
+  late Offset at;
+  expect(
+    find.descendant(
+      of: find.byType(PageTurn),
+      matching: find.byType(CustomPaint),
+    ),
+    paints..something((method, arguments) {
+      if (method != #translate) return false;
+      at = Offset(arguments[0] as double, arguments[1] as double);
+      return true;
+    }),
+  );
+  return at;
+}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -178,5 +206,86 @@ void main() {
     }
     await settle(tester, 700);
     expect(find.text('One page marked'), findsOneWidget);
+  });
+
+  testWidgets('the last page lands on the pile', (tester) async {
+    final school = await openApp(tester, Role.teacher, _reader);
+    final (homework, _) = _handedIn(school, 1);
+    await _open(tester, 'marking:${homework.id}');
+    await tester.tap(find.byType(ScoreRuler));
+    await settle(tester, 700);
+    await tester.tap(find.textContaining('Return to '));
+    await tester.pump();
+    await tester.pump();
+    final lands = PageTurn.duration.inMilliseconds * PageTurn.landsAt;
+    for (var ms = 20; ms < lands; ms += 20) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    final pile = tester.getCenter(find.byType(LandingPile));
+    expect((_flying(tester) - pile).distance, lessThan(12));
+    await settle(tester, 700);
+    expect(tester.getCenter(find.byType(LandingPile)), pile);
+  });
+
+  testWidgets('the end of a stack says who can read the marks', (tester) async {
+    final school = await openApp(tester, Role.teacher, _calm);
+    for (final (count, line) in [
+      (1, 'can see what you wrote.'),
+      (2, 'Each student can see their own marks.'),
+    ]) {
+      final (homework, students) = _handedIn(school, count);
+      await _open(tester, 'marking:${homework.id}');
+      for (var i = 0; i < count; i++) {
+        await tester.tap(find.byType(ScoreRuler));
+        await settle(tester, 700);
+        await tester.tap(find.textContaining('Return to '));
+        await settle(tester, 700);
+      }
+      expect(
+        find.text(count == 1 ? '${students.single.firstName} $line' : line),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Done'));
+      await settle(tester, 700);
+    }
+  });
+
+  testWidgets('late work says so wherever it is met', (tester) async {
+    final school = await openApp(tester, Role.student, _reader);
+    final (late, _) = _handedIn(school, 0, dueIn: const Duration(minutes: -3));
+    final (punctual, _) = _handedIn(school, 0);
+    for (final h in [late, punctual]) {
+      school.homework.submit(h.id, Cast.maya, text: 'Blue light scatters.');
+    }
+    final tag = find.descendant(of: topPage, matching: find.text('Late'));
+    final teachers = [(late, findsOneWidget), (punctual, findsNothing)];
+
+    for (final (who, of) in [(Cast.maya, ''), (Cast.anita, '/stu-maya')]) {
+      if (who != Cast.maya) await _signIn(tester, school, who);
+      await _open(tester, 'homework:${late.id}$of');
+      expect(find.text('Today, 10:24 am, after it was due'), findsOneWidget);
+      await shot(tester, 'late-$who');
+      await _open(tester, 'homework:${punctual.id}$of');
+      expect(find.text('Today, 10:24 am'), findsOneWidget);
+    }
+
+    await _signIn(tester, school, Cast.okafor);
+    for (final (homework, expected) in teachers) {
+      await _open(tester, 'marking:${homework.id}');
+      expect(tag, expected, reason: 'under the pen');
+      if (homework == late) await shot(tester, 'late-marking');
+      school.homework.returnWork(homework.id, Cast.maya, score: 12);
+      await _open(tester, 'homework:${homework.id}');
+      expect(tag, expected, reason: 'on the list, once it is marked');
+      if (homework == late) await shot(tester, 'late-list');
+      await _open(tester, 'marking:${homework.id}/${Cast.maya}');
+      expect(tag, expected, reason: 'looking back');
+    }
+    await _signIn(tester, school, Cast.maya);
+    for (final (homework, expected) in teachers) {
+      await _open(tester, 'homework:${homework.id}');
+      expect(tag, expected, reason: 'on the page Maya gets back');
+    }
+    expect(tester.takeException(), isNull);
   });
 }

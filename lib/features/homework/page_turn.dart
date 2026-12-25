@@ -17,7 +17,6 @@ class PageTurn extends StatelessWidget {
     required this.from,
     required this.to,
     required this.window,
-    this.angle = 0,
   });
 
   /// Runs once from 0 to 1 over [duration].
@@ -27,9 +26,9 @@ class PageTurn extends StatelessWidget {
   final ui.Image page;
   final Rect from;
 
-  /// The top of the pile, and how the page comes to rest on it.
-  final Rect to;
-  final double angle;
+  /// The top of the pile, and how the page comes to rest on it. Asked on every
+  /// frame, because the pile can move while the page is in the air.
+  final ({Rect rect, double angle}) Function() to;
 
   /// The part of the screen the page was showing in.
   final Rect window;
@@ -62,6 +61,7 @@ class _TurnPainter extends CustomPainter {
     final t = turn.animation.value / PageTurn.landsAt;
     if (t >= 1) return;
     final from = turn.from;
+    final (rect: to, :angle) = turn.to();
     final w = from.width, h = from.height;
     final over = const Cubic(.5, 0, .4, 1).transform(_part(t, 0, .66));
     final go = const Cubic(.6, 0, .4, 1).transform(_part(t, .28, 1));
@@ -87,16 +87,18 @@ class _TurnPainter extends CustomPainter {
     final share = (x / w).clamp(0.0, 1.0);
     final middle = Offset(w * (.5 + share * .5 + share * share * .5), h / 2);
     final at =
-        Offset.lerp(from.center, turn.to.center, go)! -
+        Offset.lerp(from.center, to.center, go)! -
         Offset(0, math.sin(go * math.pi) * 34);
-    final scale = math.pow(turn.to.width / w, go).toDouble();
+    final scale = math.pow(to.width / w, go).toDouble();
+    // The page and a sheet in the pile are not quite the same shape.
+    final squash = 1 + ((to.height / to.width) / (h / w) - 1) * go;
 
     canvas
       ..save()
       ..clipRect(Rect.lerp(turn.window, Offset.zero & size, _part(t, 0, .3))!)
       ..translate(at.dx, at.dy)
-      ..rotate(turn.angle * go)
-      ..scale(scale, scale * _squash(go))
+      ..rotate(angle * go)
+      ..scale(scale, scale * squash)
       ..translate(-middle.dx, -middle.dy);
     final edge = Paint()
       ..color = look.edge
@@ -131,13 +133,6 @@ class _TurnPainter extends CustomPainter {
       canvas.drawPath(back, edge);
     }
     canvas.restore();
-  }
-
-  /// The page and a sheet in the pile are not quite the same shape.
-  double _squash(double go) {
-    final own = turn.from.height / turn.from.width;
-    final pile = turn.to.height / turn.to.width;
-    return 1 + (pile / own - 1) * go;
   }
 
   /// The part of a flat shape where [inside] is not negative.

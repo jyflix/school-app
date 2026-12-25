@@ -18,9 +18,9 @@ import 'sheet_layout.dart';
 class MarkingSheet extends StatefulWidget {
   const MarkingSheet({
     super.key,
+    required this.homework,
     required this.work,
     required this.name,
-    required this.points,
     required this.strokes,
     required this.onStrokes,
     required this.tool,
@@ -31,9 +31,9 @@ class MarkingSheet extends StatefulWidget {
     this.hints = true,
   });
 
+  final Homework homework;
   final Submission work;
   final String name;
-  final int points;
   final List<PenStroke> strokes;
   final ValueChanged<List<PenStroke>> onStrokes;
 
@@ -72,12 +72,13 @@ class _MarkingSheetState extends State<MarkingSheet> {
     final work = widget.work;
     final fresh = _fresh;
     final drawing = fresh != null && widget.strokes.lastOrNull == fresh;
-    return Sheet(
+    return Sheet.handedIn(
+      work,
+      homework: widget.homework,
       name: widget.name,
-      date: context.fmt.shortDate(work.submittedAt!),
       foot: _Foot(
         score: widget.score,
-        points: widget.points,
+        points: widget.homework.points,
         refused: widget.refused,
         comment: widget.comment,
         focus: widget.commentFocus,

@@ -18,20 +18,18 @@ import 'teacher_marks.dart';
 class MarkedSheet extends StatefulWidget {
   const MarkedSheet({
     super.key,
+    required this.homework,
     required this.work,
-    required this.points,
     required this.name,
-    required this.date,
     required this.signature,
     this.play = true,
   });
 
+  final Homework homework;
   final Submission work;
-  final int points;
 
-  /// Whose work it is, and when it was handed in.
+  /// Whose work it is.
   final String name;
-  final String date;
 
   /// Who marked it, and when.
   final String signature;
@@ -88,7 +86,7 @@ class _MarkedSheetState extends State<MarkedSheet>
   TeacherMarks _layOut(BuildContext context, double width, double pageHeight) {
     final next = TeacherMarks(
       work: widget.work,
-      points: widget.points,
+      points: widget.homework.points,
       signature: widget.signature,
       width: width,
       foot: SheetLayout.head * Sheet.unit(width) + pageHeight,
@@ -146,9 +144,10 @@ class _MarkedSheetState extends State<MarkedSheet>
                               still: !_plays,
                               look: (ink: p.pen, cone: look.back),
                             ),
-                            child: Sheet(
+                            child: Sheet.handedIn(
+                              work,
+                              homework: widget.homework,
                               name: widget.name,
-                              date: widget.date,
                               foot: Semantics(
                                 label:
                                     'Marked ${marks.spokenScore}. '

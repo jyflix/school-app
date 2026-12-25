@@ -71,7 +71,6 @@ class _MarkedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fmt = context.fmt;
     final directory = context.watch<DirectoryStore>();
     final store = context.watch<HomeworkStore>();
     final work = store.submission(homework.id, studentId)!;
@@ -91,13 +90,12 @@ class _MarkedPage extends StatelessWidget {
       ),
       children: [
         MarkedSheet(
+          homework: homework,
           work: work,
-          points: homework.points,
           name: name,
-          date: fmt.shortDate(work.submittedAt!),
           signature:
               '${directory.nameOf(store.markerOf(work))}, '
-              '${fmt.dayInline(work.returnedAt!)}',
+              '${context.fmt.dayInline(work.returnedAt!)}',
           play: false,
         ),
         WordsLarge(work.text),

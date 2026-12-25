@@ -109,13 +109,7 @@ class SetDetail extends StatelessWidget {
                     leading: Avatar(student, size: 42),
                     title: student.name,
                     subtitle: context.fmt.dayTime(work.submittedAt!),
-                    trailing: work.submittedAt!.isAfter(homework.dueOn)
-                        ? const Tag(
-                            'Late',
-                            icon: Symbols.schedule_rounded,
-                            tone: Tone.warn,
-                          )
-                        : null,
+                    trailing: work.isLate(homework) ? _late : null,
                     onTap: own
                         ? () => context.open(
                             Feature.marking,
@@ -138,7 +132,7 @@ class SetDetail extends StatelessWidget {
                   RowTile(
                     leading: Avatar(student, size: 42),
                     title: student.name,
-                    subtitle: work.comment.isEmpty ? null : work.comment,
+                    subtitleWidget: _afterMarks(context, homework, work),
                     trailing: RingedScore(work.score ?? 0, homework.points),
                     onTap: own
                         ? () => context.open(
@@ -155,6 +149,30 @@ class SetDetail extends StatelessWidget {
       ],
     );
   }
+}
+
+const _late = Tag('Late', icon: Symbols.schedule_rounded, tone: Tone.warn);
+
+/// What stands under a name once the work is marked: the comment, and whether
+/// it came in late. Null when there is neither.
+Widget? _afterMarks(BuildContext context, Homework homework, Submission work) {
+  final comment = work.comment.trim();
+  final late = work.isLate(homework);
+  if (comment.isEmpty && !late) return null;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 6,
+    children: [
+      if (comment.isNotEmpty)
+        Text(
+          comment,
+          style: context.type.small,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      if (late) _late,
+    ],
+  );
 }
 
 /// Ways to change homework that some of the class still have to hand in, or to

@@ -44,8 +44,6 @@ class MarkingPage extends StatefulWidget {
 typedef _Turned = ({
   ui.Image page,
   Rect from,
-  Rect to,
-  double angle,
   Rect window,
 
   /// How far down the page it was when it was sent.
@@ -144,6 +142,13 @@ class _MarkingPageState extends State<MarkingPage>
     _landed = 0;
   }
 
+  /// Goes on with another homework. The last page need not reach the pile
+  /// first.
+  void _startOn(String homeworkId) {
+    if (_turned != null) _turn.value = 1;
+    setState(() => _begin(homeworkId));
+  }
+
   bool get _finished => _at >= _queue.length;
 
   void _give(double score, {required bool show}) {
@@ -233,26 +238,7 @@ class _MarkingPageState extends State<MarkingPage>
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
     if (turned == null) return Haptic.success(context);
-    _turn.value = 0;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      // After the last page the pile is somewhere else, so look again.
-      final pile = rectOf(_pile);
-      if (pile != null) {
-        final (:rect, :angle) = topOfPile(pile, _at);
-        setState(
-          () => _turned = (
-            page: turned.page,
-            from: turned.from,
-            to: rect,
-            angle: angle,
-            window: turned.window,
-            scrolled: turned.scrolled,
-          ),
-        );
-      }
-      _turn.forward(from: 0);
-    });
+    _turn.forward(from: 0);
   }
 
   /// Takes a picture of the page as it lies there.
@@ -271,8 +257,6 @@ class _MarkingPageState extends State<MarkingPage>
         ),
       ),
       from: from,
-      to: from,
-      angle: 0,
       window: window,
       scrolled: _scroll.offset,
     );
@@ -365,10 +349,10 @@ class _MarkingPageState extends State<MarkingPage>
                             ),
                             child: MarkingDone(
                               homework: homework,
-                              marked: _queue.length,
+                              marked: _queue,
                               landed: _landed,
                               pile: _pile,
-                              onNext: (id) => setState(() => _begin(id)),
+                              onNext: _startOn,
                             ),
                           )
                         : SingleChildScrollView(
@@ -423,8 +407,10 @@ class _MarkingPageState extends State<MarkingPage>
                     animation: _turn,
                     page: turned.page,
                     from: turned.from,
-                    to: turned.to,
-                    angle: turned.angle,
+                    to: () => switch (rectOf(_pile)) {
+                      final pile? => topOfPile(pile, _at),
+                      null => (rect: turned.from, angle: 0),
+                    },
                     window: turned.window,
                   ),
                 ),
@@ -460,9 +446,9 @@ class _MarkingPageState extends State<MarkingPage>
               key: _sheet,
               child: MarkingSheet(
                 key: ValueKey(work.id),
+                homework: homework,
                 work: work,
                 name: student.name,
-                points: homework.points,
                 strokes: _marks.strokes,
                 onStrokes: _marks.draw,
                 tool: typing ? null : _tool,

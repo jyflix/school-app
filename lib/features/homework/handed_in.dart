@@ -75,7 +75,10 @@ class HandedIn extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            context.fmt.dayTime(work.submittedAt!),
+            [
+              context.fmt.dayTime(work.submittedAt!),
+              if (work.isLate(homework)) 'after it was due',
+            ].join(', '),
             style: type.row.copyWith(fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 10),
@@ -154,8 +157,14 @@ class _TrailPainter extends CustomPainter {
 
 /// The work itself, folded away until someone wants to read it again.
 class SentCopy extends StatefulWidget {
-  const SentCopy({super.key, required this.work, required this.student});
+  const SentCopy({
+    super.key,
+    required this.homework,
+    required this.work,
+    required this.student,
+  });
 
+  final Homework homework;
   final Submission work;
   final Student student;
 
@@ -193,9 +202,10 @@ class _SentCopyState extends State<SentCopy> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Sheet(
+                  Sheet.handedIn(
+                    work,
+                    homework: widget.homework,
                     name: widget.student.name,
-                    date: context.fmt.shortDate(work.submittedAt!),
                     child: SheetBuilder(
                       work,
                       builder: (context, layout) => Stack(

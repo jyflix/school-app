@@ -264,7 +264,7 @@ class _StudentWorkState extends State<StudentWork>
                           key: _sheet,
                           child: Sheet(
                             name: student.name,
-                            date: context.fmt.shortDate(context.fmt.now),
+                            day: context.fmt.now,
                             child: _writing(work?.photo),
                           ),
                         ),
@@ -289,10 +289,9 @@ class _StudentWorkState extends State<StudentWork>
               HomeworkStatus.returned => [
                 MarkedSheet(
                   key: ValueKey(work!.id),
+                  homework: homework,
                   work: work,
-                  points: homework.points,
                   name: student.name,
-                  date: context.fmt.shortDate(work.submittedAt!),
                   signature:
                       '${directory.nameOf(store.markerOf(work))}, '
                       '${context.fmt.dayInline(work.returnedAt!)}',
@@ -309,7 +308,12 @@ class _StudentWorkState extends State<StudentWork>
                   own: own,
                   fresh: _sending,
                 ),
-                SentCopy(key: ValueKey(work.id), work: work, student: student),
+                SentCopy(
+                  key: ValueKey(work.id),
+                  homework: homework,
+                  work: work,
+                  student: student,
+                ),
                 TheTask(homework),
               ],
               _ => [
