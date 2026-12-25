@@ -38,6 +38,7 @@ class LunchTrayBar extends StatelessWidget {
     required this.order,
     required this.canChange,
     required this.closed,
+    required this.tooLate,
     required this.dishes,
     required this.others,
     required this.tray,
@@ -51,8 +52,12 @@ class LunchTrayBar extends StatelessWidget {
   final MealOrder? order;
   final bool canChange;
 
-  /// Whether today's lunch has been served.
+  /// Whether [day] is today, and orders for it have closed.
   final bool closed;
+
+  /// What became of trays for today that were not ordered in time, if any. It
+  /// is said whichever day and child they are looking at.
+  final String? tooLate;
 
   /// What is on the tray now.
   final List<Dish> dishes;
@@ -101,6 +106,17 @@ class LunchTrayBar extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 12),
+      if (tooLate case final line?) ...[
+        Semantics(
+          liveRegion: true,
+          child: StatusLine(
+            line,
+            icon: Symbols.warning_rounded,
+            tone: Tone.warn,
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
       _next(context),
     ],
   );
@@ -122,10 +138,12 @@ class LunchTrayBar extends StatelessWidget {
       );
     }
     if (!canChange) {
+      // The line above has said that orders for today have closed.
+      if (closed && tooLate != null) return const SizedBox.shrink();
       return _Quiet(
         order == null
             ? closed
-                  ? 'Lunch has been served today. Choose another day.'
+                  ? 'Orders for today have closed. Choose another day.'
                   : 'No lunch was ordered.'
             : past
             ? 'This was lunch $on.'
@@ -168,8 +186,9 @@ class LunchTrayBar extends StatelessWidget {
     }
     // Someone who fills the whole week orders it in one go.
     final trays = [if (dishes.isNotEmpty) _this, ...others];
+    final cost = trays.fold(0, (sum, t) => sum + t.cost);
     final balance = canteen.balance(student.id);
-    final short = trays.fold(0, (sum, t) => sum + t.cost) - balance;
+    final short = cost - balance;
     if (short > 0) {
       return _TooMuch(
         student,
@@ -178,7 +197,7 @@ class LunchTrayBar extends StatelessWidget {
         // The money may still be enough for the one in front of them.
         only: trays.length > 1 && dishes.isNotEmpty && _this.cost <= balance
             ? AppButton(
-                'Order only $on',
+                '${order == null ? 'Order' : 'Change'} only $on',
                 kind: ButtonKind.soft,
                 wide: true,
                 onPressed: () => _order(context, [_this]),
@@ -186,15 +205,20 @@ class LunchTrayBar extends StatelessWidget {
             : null,
       );
     }
+    final fresh = trays.any((t) => t.order == null);
     final price = fmt.money(trays.fold(0, (sum, t) => sum + t.price));
     return AppButton(
       switch (trays) {
         [] => 'Order lunch',
         [final t] when t.day != day =>
-          'Order lunch for ${fmt.dayInline(t.day)}, $price',
-        [LunchTray(order: null)] => 'Order lunch for $price',
-        [_] => 'Change order to $price',
-        _ => 'Order ${trays.length} lunches for $price',
+          fresh
+              ? 'Order lunch for ${fmt.dayInline(t.day)}, $price'
+              : 'Change lunch for ${fmt.dayInline(t.day)} to $price',
+        [_] => fresh ? 'Order lunch for $price' : 'Change order to $price',
+        // Some may be paid for in part already, or cost less than they did.
+        _ =>
+          '${fresh ? 'Order' : 'Change'} ${trays.length} lunches'
+              '${cost > 0 ? ' for ${fmt.money(cost)}' : ''}',
       },
       wide: true,
       onPressed: trays.isEmpty ? null : () => _order(context, trays),

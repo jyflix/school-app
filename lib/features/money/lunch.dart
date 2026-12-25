@@ -64,9 +64,8 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
   int _turns = 0;
 
   /// Where each dish stands on the menu of a day, and on the tray. Two menus are
-  /// on screen for a moment when the student or the day changes, even two of the
-  /// same day for someone who goes there and back, so every menu has keys of its
-  /// own.
+  /// on screen for a moment when the day changes, even two of the same day for
+  /// someone who goes there and back, so every menu has keys of its own.
   final _onMenu = <(String, DateTime, int, String), GlobalKey>{};
   final _onTray = <String, GlobalKey>{};
   final _hops = <_Hop>[];
@@ -110,9 +109,9 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
     });
   }
 
-  /// Every tray that would be lost on leaving: filled, changed or emptied, but
-  /// not ordered that way. They can be for more than one child.
-  List<LunchTray> _unsent(CanteenStore canteen) => [
+  /// Every tray that is filled, changed or emptied, but not ordered that way.
+  /// They can be for more than one child.
+  List<LunchTray> _changed(CanteenStore canteen) => [
     for (final MapEntry(key: (id, day), value: dishes) in _drafts.entries)
       if ((
             studentId: id,
@@ -120,9 +119,31 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
             dishes: [for (final d in dishes) canteen.dish(d)],
             order: canteen.orderFor(id, day),
           )
-          case final tray when canteen.isOpen(day) && tray.isChanged)
+          case final tray when tray.isChanged)
         tray,
   ]..sort((a, b) => a.day.compareTo(b.day));
+
+  /// What becomes of trays for today that were not ordered in time.
+  String? _tooLate(List<LunchTray> trays) {
+    if (trays.isEmpty) return null;
+    final own = trays.first.studentId == context.read<SessionStore>().me.id;
+    final directory = context.read<DirectoryStore>();
+    String name(LunchTray t) => directory.student(t.studentId).firstName;
+    final without = [
+      for (final t in trays)
+        if (t.order == null) name(t),
+    ];
+    final left = Fmt.list([
+      if (without.isNotEmpty)
+        '${own ? 'you' : Fmt.list(without)} '
+            '${own || without.length > 1 ? 'have' : 'has'} no lunch today',
+      for (final t in trays)
+        if (t.order != null)
+          "${own ? 'your' : "${name(t)}'s"} lunch stays as it was ordered",
+    ]);
+    return 'Orders for today closed at '
+        '${context.fmt.minute(CanteenStore.closesAt)}, so $left.';
+  }
 
   Future<void> _ask(List<LunchTray> unsent) async {
     final me = context.read<SessionStore>().me;
@@ -179,9 +200,25 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
         ? today
         : nextSchoolDay(today);
     final week = schoolWeek(first);
-    final day = week.contains(_day) ? _day! : first;
 
-    final unsent = _unsent(canteen);
+    final changed = _changed(canteen);
+    // Lost on leaving.
+    final unsent = [
+      for (final t in changed)
+        if (canteen.isOpen(t.day)) t,
+    ];
+    // Lost already, because orders for today have closed.
+    final missed = [
+      for (final t in changed)
+        if (t.day == today && !canteen.isOpen(today)) t,
+    ];
+    final day = week.contains(_day)
+        ? _day!
+        // The menu they were choosing from stays when it closes.
+        : missed.isNotEmpty && week.contains(today)
+        ? today
+        : first;
+
     final mine = [
       for (final t in unsent)
         if (t.studentId == student.id) t,
@@ -211,6 +248,7 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
             order: order,
             canChange: can,
             closed: day == today && !can,
+            tooLate: _tooLate(missed),
             dishes: [for (final id in tray) canteen.dish(id)],
             others: [
               for (final t in mine)
@@ -251,6 +289,9 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
               open: can,
             ),
             AnimatedSwitcher(
+              // The page slides over to another child, and their menu with it.
+              // Only the menus of two days fade into each other.
+              key: ValueKey(student.id),
               duration: context.motion(Motion.base),
               switchInCurve: Motion.enter,
               switchOutCurve: Motion.exit,

@@ -368,33 +368,97 @@ class LeaveStore extends SchoolStore {
         'wallet.';
   }
 
-  /// The lunches cancelled for someone's days off that can still be cooked,
-  /// from a day on.
-  List<MealOrder> lunchesOff(LeaveRequest r, {required DateTime from}) => [
-    for (final o in _lunches)
-      if (o.studentId == r.personId &&
-          !o.date.isBefore(dayOf(from)) &&
-          canteen.isOpen(o.date) &&
-          canteen.orderFor(o.studentId, o.date) == null)
-        o,
-  ];
+  /// The lunches cancelled for a student's days off that they would still eat
+  /// on days they are [inSchool] after all, the next one first. Each comes with
+  /// why it cannot be ordered again, or null when it can.
+  List<(MealOrder, String?)> _lunchesOff(
+    String studentId,
+    bool Function(DateTime day) inSchool,
+  ) {
+    final wanted = [
+      for (final o in _lunches)
+        if (o.studentId == studentId &&
+            inSchool(o.date) &&
+            !canteen.isOver(o.date) &&
+            canteen.orderFor(studentId, o.date) == null)
+          o,
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    final lunches = <(MealOrder, String?)>[];
+    var spent = 0;
+    for (final o in wanted) {
+      final problem = canteen.whyNot(
+        studentId,
+        o.date,
+        o.dishIds,
+        spent: spent,
+      );
+      if (problem == null) spent += o.total;
+      lunches.add((o, problem));
+    }
+    return lunches;
+  }
+
+  /// What becomes of the lunches cancelled for someone's days off when they are
+  /// in school from a day on after all. Null when there are none. [why] one
+  /// cannot be ordered again is for the family only.
+  String? lunchIfBack(
+    LeaveRequest r, {
+    required DateTime from,
+    required bool why,
+  }) => _lunchInWords(
+    _lunchesOff(
+      r.personId,
+      (day) =>
+          !day.isBefore(dayOf(from)) &&
+          // Another request may cover the same day.
+          _approvedOn(day)
+              .every((x) => x.id == r.id || x.personId != r.personId),
+    ),
+    why: why,
+  );
 
   /// Orders lunch again for days that are not off after all, and says so for the
   /// family.
   String? _orderLunches(LeaveRequest r) {
-    bool off(MealOrder o) =>
-        o.studentId != r.personId || leaveOn(r.personId, o.date) != null;
-    final wanted = lunchesOff(r, from: now).where((o) => !off(o)).toList();
-    commit(() => _lunches = _lunches.where(off).toList());
-    final ordered = [
-      for (final o in wanted)
-        if (canteen.order(o.studentId, o.date, o.dishIds) == null) o,
+    bool inSchool(DateTime day) => leaveOn(r.personId, day) == null;
+    final lunches = _lunchesOff(r.personId, inSchool);
+    commit(
+      () => _lunches = [
+        for (final o in _lunches)
+          if (o.studentId != r.personId || !inSchool(o.date)) o,
+      ],
+    );
+    for (final (o, problem) in lunches) {
+      if (problem == null) canteen.order(o.studentId, o.date, o.dishIds);
+    }
+    return _lunchInWords(lunches, why: true);
+  }
+
+  static String? _lunchInWords(
+    List<(MealOrder, String?)> lunches, {
+    required bool why,
+  }) {
+    if (lunches.isEmpty) return null;
+    final again = [
+      for (final (o, problem) in lunches)
+        if (problem == null) o,
     ];
-    final not = wanted.where((o) => !ordered.contains(o)).toList();
-    if (wanted.isEmpty) return null;
+    final not = [
+      for (final (o, problem) in lunches)
+        if (problem != null) o,
+    ];
+    String days(List<MealOrder> of) =>
+        inWords([for (final o in of) _date(o.date)]);
     return [
-      if (ordered.isNotEmpty) '${_which(ordered)} ordered again.',
-      if (not.isNotEmpty) '${_which(not)} still cancelled.',
+      if (not.isEmpty)
+        '${_which(again)} ordered again.'
+      else if (again.isEmpty)
+        '${_which(not)} still cancelled.'
+      else
+        'Lunch is ordered again for ${days(again)}, but not for ${days(not)}.',
+      if (why)
+        for (final problem in {for (final (_, problem) in lunches) ?problem})
+          '$problem.',
     ].join(' ');
   }
 

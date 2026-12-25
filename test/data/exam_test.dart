@@ -233,16 +233,59 @@ void main() {
       expect(news(Cast.maya), hasLength(before));
     });
 
+    test('and taken away again is news too', () {
+      final p = paper();
+      final before = news(Cast.anita).length;
+      s.exams
+        ..setMark(p.id, Cast.maya, 61)
+        ..setMark(p.id, Cast.maya, null);
+      expect(news(Cast.anita), hasLength(before + 1));
+      expect(
+        news(Cast.anita).first,
+        "Maya's Science mark was taken back. Baseline test: no mark for now.",
+      );
+      expect(
+        news(Cast.maya).first,
+        startsWith('Your Science mark was taken back.'),
+      );
+    });
+
+    test('that is put right before anyone reads of it is not news', () {
+      final p = paper();
+      final was = s.exams.mark(p.id, Cast.maya);
+      final before = news(Cast.anita);
+      for (final wrong in [8.0, null]) {
+        s.exams
+          ..setMark(p.id, Cast.maya, wrong)
+          ..setMark(p.id, Cast.maya, was);
+        expect(news(Cast.anita), before);
+      }
+      s.exams.setMark(p.id, Cast.maya, 8);
+      s.inbox.markAllRead(Cast.anita);
+      s.exams.setMark(p.id, Cast.maya, was);
+      expect(
+        news(Cast.anita).first,
+        startsWith("Maya's Science mark has changed."),
+      );
+    });
+
     test('that fills a gap is in, not changed', () {
       final p = paper();
-      s.exams
-        ..setMark(p.id, Cast.maya, null)
-        ..setMark(p.id, Cast.maya, 70);
-      expect(news(Cast.maya).first, startsWith('Your Science mark is in'));
       s.exams.setMark(p.id, Cast.maya, null);
+      s.inbox.markAllRead(Cast.maya);
+      final before = news(Cast.maya);
+      s.exams.setMark(p.id, Cast.maya, 70);
+      expect(news(Cast.maya).first, startsWith('Your Science mark is in'));
+      s.exams.setMark(p.id, Cast.maya, 72);
+      expect(news(Cast.maya).first, startsWith('Your Science mark is in'));
+      // Whoever has not read of it hears nothing when it goes.
+      s.exams.setMark(p.id, Cast.maya, null);
+      expect(news(Cast.maya), before.skip(1));
+      // Anita has yet to read that the first one went.
+      s.exams.setMark(p.id, Cast.maya, 74);
       expect(
-        news(Cast.maya),
-        isNot(contains(startsWith('Your Science mark is in'))),
+        news(Cast.anita).first,
+        startsWith("Maya's Science mark has changed."),
       );
     });
   });

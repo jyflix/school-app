@@ -12,7 +12,7 @@ import 'report_card.dart';
 final progressPages = <Feature, PageBuilder>{
   Feature.progress: (arg) => const ProgressPage(),
   Feature.reportCard: (arg) => ReportCardPage(link: arg),
-  Feature.exams: (arg) => const ExamsPage(),
+  Feature.exams: (arg) => ExamsPage(classIds: arg?.split(',')),
   Feature.attendance: (arg) => AttendancePage(studentId: arg),
   Feature.achievements: (arg) => BadgesPage(studentId: arg),
   Feature.houses: (arg) => const HousesPage(),

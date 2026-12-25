@@ -50,6 +50,11 @@ String tidyScore(double v) =>
 String clockTime(DateTime t) =>
     '${(t.hour + 11) % 12 + 1}:${t.minute.toString().padLeft(2, '0')}';
 
+/// `a`, `a and b`, `a, b and c`, in a message.
+String inWords(List<String> items) => items.length < 2
+    ? items.join()
+    : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
+
 /// Replaces the first item matching [test], keeping order.
 List<T> replaceWhere<T>(
   List<T> items,

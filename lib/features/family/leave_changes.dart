@@ -84,11 +84,7 @@ class LeaveChange extends StatelessWidget {
     ];
     return [
       if (person is Student) '${person.firstName} is expected in school $when.',
-      if (leave.lunchesOff(request, from: day) case final off
-          when off.isNotEmpty)
-        off.length == 1
-            ? 'The lunch that was cancelled is ordered again.'
-            : 'The lunches that were cancelled are ordered again.',
+      ?leave.lunchIfBack(request, from: day, why: request.requestedBy == me),
       if (covered)
         self
             ? 'Your lessons $when are yours again.'

@@ -190,32 +190,41 @@ class ExamStore extends SchoolStore {
     );
     final of = exam(on.examId);
     if (!of.published) return;
-    final about = 'mark/$paperId/$studentId';
-    inbox.withdraw(about);
-    if (after == null) return;
+    // Everyone hears what is different from what they last read, so news they
+    // have not read yet keeps the mark they knew before it.
+    final key = 'mark/$paperId/$studentId/';
     final student = directory.student(studentId);
-    final what =
-        '${DirectoryStore.subject(on.subjectId).name} mark '
-        '${before == null ? 'is in' : 'has changed'}';
-    final marks = '${of.name}: ${tidyScore(after)} out of ${on.maxMarks}.';
-    inbox
-      ..notify(
-        [studentId],
+    final subject = DirectoryStore.subject(on.subjectId).name;
+    for (final id in [studentId, ...student.guardianIds]) {
+      final told = [
+        for (final a in inbox.forPerson(id))
+          if (a.about?.startsWith(key) ?? false) a,
+      ];
+      final unread = told.where((a) => !a.read).firstOrNull;
+      final knew = unread == null
+          ? before
+          : double.tryParse(unread.about!.substring(key.length));
+      for (final a in told) {
+        inbox.withdraw(a.about!, from: {id});
+      }
+      if (after == knew) continue;
+      final (what, says) = after == null
+          ? ('was taken back', 'no mark for now')
+          : (
+              knew == null ? 'is in' : 'has changed',
+              '${tidyScore(after)} out of ${on.maxMarks}',
+            );
+      final own = id == studentId;
+      inbox.notify(
+        [id],
         kind: AlertKind.grade,
-        title: 'Your $what',
-        body: marks,
-        link: 'reportCard:${of.id}',
-        about: about,
-      )
-      ..notify(
-        student.guardianIds,
-        kind: AlertKind.grade,
-        title: "${student.firstName}'s $what",
-        body: marks,
+        title: '${own ? 'Your' : "${student.firstName}'s"} $subject mark $what',
+        body: '${of.name}: $says.',
         // A parent may have more than one child with this exam.
-        link: 'reportCard:${of.id}/$studentId',
-        about: about,
+        link: 'reportCard:${of.id}${own ? '' : '/$studentId'}',
+        about: '$key$knew',
       );
+    }
   }
 
   /// One subject each school day, all at the same time of day.
@@ -242,8 +251,15 @@ class ExamStore extends SchoolStore {
   /// The families of an exam who know of it: all but those whose first news of
   /// it is still unread.
   Set<String> _aware(String examId) =>
-      _families([for (final p in papers(examId: examId)) p.classId])
-          .difference(inbox.unreadBy(examId));
+      _families(_classes(examId)).difference(inbox.unreadBy(examId));
+
+  Set<String> _classes(String examId) => {
+    for (final p in papers(examId: examId)) p.classId,
+  };
+
+  /// The exams of some classes. For a parent that means a child in one of them.
+  static String _link(Iterable<String> classIds) =>
+      'exams:${classIds.join(',')}';
 
   static String _newDates(String examId) => '$examId/dates';
 
@@ -288,7 +304,7 @@ class ExamStore extends SchoolStore {
       kind: AlertKind.event,
       title: '$name dates are out',
       body: '${subjectIds.length} papers. Check the exam timetable.',
-      link: 'exams',
+      link: _link(classIds),
       about: id,
     );
   }
@@ -330,7 +346,7 @@ class ExamStore extends SchoolStore {
         kind: AlertKind.event,
         title: 'New dates for ${exam(examId).name}',
         body: 'Check the exam timetable.',
-        link: 'exams',
+        link: _link(_classes(examId)),
         about: _newDates(examId),
       );
     return true;
@@ -341,6 +357,7 @@ class ExamStore extends SchoolStore {
     if (!isAhead(examId)) return;
     final name = exam(examId).name;
     final aware = _aware(examId);
+    final link = _link(_classes(examId));
     commit(() {
       _exams = _exams.where((e) => e.id != examId).toList();
       _papers = _papers.where((p) => p.examId != examId).toList();
@@ -351,7 +368,7 @@ class ExamStore extends SchoolStore {
       kind: AlertKind.event,
       title: '$name cancelled',
       body: 'Its papers are off the exam timetable.',
-      link: 'exams',
+      link: link,
     );
   }
 

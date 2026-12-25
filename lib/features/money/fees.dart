@@ -14,14 +14,24 @@ import 'slip.dart';
 /// of a child who has left are here whichever child is chosen, since they can no
 /// longer be chosen themselves.
 class FeesPage extends StatelessWidget {
-  const FeesPage({super.key});
+  const FeesPage({super.key, this.studentId});
+
+  /// The child that news was about.
+  final String? studentId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StudentScope(
+    id: studentId,
+    title: 'Fees',
+    otherwise: (context) =>
+        _page(context, context.watch<SessionStore>().focusStudent),
+    builder: _page,
+  );
+
+  Widget _page(BuildContext context, Student child) {
     final finance = context.watch<FinanceStore>();
     final directory = context.watch<DirectoryStore>();
     final session = context.watch<SessionStore>();
-    final child = session.focusStudent;
     context.select((SchoolClock c) => c.today);
     final gone = [
       for (final s in directory.people.whereType<Student>())

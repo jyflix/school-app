@@ -299,7 +299,7 @@ class FinanceStore extends SchoolStore {
           kind: AlertKind.fee,
           title: 'Bill taken back',
           body: '${_nameOf(i)} does not have to be paid any more.',
-          link: 'fees',
+          link: 'fees:/${i.studentId}',
         );
     }
   }
