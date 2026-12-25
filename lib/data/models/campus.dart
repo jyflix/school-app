@@ -35,9 +35,22 @@ final class Book {
   final int pages;
   final String shelf;
 
-  /// Copies the library owns, on the shelf or not.
+  /// Copies the library owns, on the shelf or not. None once the book has been
+  /// taken off the shelves for good. Then only its loans still speak of it.
   final int copies;
   final String blurb;
+
+  Book copyWith({String? id, int? copies}) => Book(
+    id: id ?? this.id,
+    title: title,
+    author: author,
+    genre: genre,
+    year: year,
+    pages: pages,
+    shelf: shelf,
+    copies: copies ?? this.copies,
+    blurb: blurb,
+  );
 
   Json toJson() => {
     'id': id,
@@ -140,6 +153,7 @@ final class Reservation {
     required this.personId,
     required this.at,
     this.ready = false,
+    this.fromLoan,
   });
 
   final String id;
@@ -150,13 +164,21 @@ final class Reservation {
   /// True once a copy is waiting at the desk.
   final bool ready;
 
-  Reservation markReady() => Reservation(
+  /// The loan that brought this copy back, if it was not on the shelf.
+  final String? fromLoan;
+
+  Reservation markReady({String? fromLoan}) => Reservation(
     id: id,
     bookId: bookId,
     personId: personId,
     at: at,
     ready: true,
+    fromLoan: fromLoan,
   );
+
+  /// Back in line, when the copy was not there after all.
+  Reservation markWaiting() =>
+      Reservation(id: id, bookId: bookId, personId: personId, at: at);
 
   Json toJson() => {
     'id': id,
@@ -164,6 +186,7 @@ final class Reservation {
     'personId': personId,
     'at': at.toIso8601String(),
     'ready': ready,
+    'fromLoan': fromLoan,
   };
 
   factory Reservation.fromJson(Json j) => Reservation(
@@ -172,6 +195,7 @@ final class Reservation {
     personId: j.str('personId'),
     at: j.date('at'),
     ready: j.flag('ready'),
+    fromLoan: j.strOr('fromLoan'),
   );
 }
 

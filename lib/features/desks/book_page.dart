@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'add_book.dart';
 import 'book_keeper.dart';
 import 'book_look.dart';
 import 'book_reader.dart';
@@ -32,6 +33,7 @@ class BookPage extends StatelessWidget {
     if (book == null) return const _Missing();
     final me = session.me;
     final reads = me is Student || session.role == Role.teacher;
+    final keeps = session.role == Role.librarian;
     final children = [
       switch (session.role) {
         Role.librarian => KeeperStatus(book),
@@ -39,12 +41,21 @@ class BookPage extends StatelessWidget {
         _ when reads => ReaderStatus(book: book, personId: me.id),
         _ => KeeperStatus(book),
       },
-      _About(book),
+      _About(book, onChange: keeps ? () => _change(context, book) : null),
+      if (keeps && !library.openLoans.any((l) => l.bookId == id))
+        Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: AppButton(
+            'Take it off the shelves',
+            kind: ButtonKind.plain,
+            onPressed: () => _remove(context, book),
+          ),
+        ),
     ];
     return PageFrame(
       title: book.title,
       subtitle: book.author,
-      bottom: session.role == Role.librarian
+      bottom: keeps
           ? _lend(context, library, book)
           : reads
           ? readerAction(context, book, me.id)
@@ -81,6 +92,36 @@ class BookPage extends StatelessWidget {
             onPressed: () => context.push(LendingDesk(bookId: book.id)),
           );
   }
+}
+
+Future<void> _change(BuildContext context, Book book) async {
+  final library = context.read<LibraryStore>();
+  final changed = await context.push<Book>(AddBookPage(book: book));
+  if (changed != null) library.changeBook(changed);
+}
+
+Future<void> _remove(BuildContext context, Book book) async {
+  final library = context.read<LibraryStore>();
+  final waiting = library.queueFor(book.id).length;
+  final sure = await confirm(
+    context,
+    title: 'Take ${book.title} off the shelves?',
+    message: [
+      'Nobody can find or borrow it any more.',
+      if (waiting > 0)
+        '${Fmt.count(waiting, 'reader')} who reserved it will be told.',
+    ].join(' '),
+    action: 'Take it off',
+    cancel: 'Keep it',
+    danger: true,
+  );
+  if (!sure || !context.mounted) return;
+  final page = ModalRoute.of(context);
+  Navigator.pop(context);
+  Toast.show(context, '${book.title} is off the shelves');
+  // Once the shelf is showing again, so it can be seen to go.
+  await page?.completed;
+  library.removeBook(book.id);
 }
 
 class _Missing extends StatelessWidget {
@@ -187,13 +228,18 @@ class _ChildrenStatus extends StatelessWidget {
 }
 
 class _About extends StatelessWidget {
-  const _About(this.book);
+  const _About(this.book, {required this.onChange});
 
   final Book book;
+
+  /// For whoever looks after the books.
+  final VoidCallback? onChange;
 
   @override
   Widget build(BuildContext context) => Section(
     title: 'About this book',
+    action: onChange == null ? null : 'Change',
+    onAction: onChange,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

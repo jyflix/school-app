@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/models.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
@@ -31,8 +33,12 @@ class LibraryStore extends SchoolStore {
 
   // Books --------------------------------------------------------------------
 
+  /// Everything the library has, by title.
   List<Book> get books =>
-      _books.values.toList()..sort((a, b) => a.title.compareTo(b.title));
+      _books.values.where((b) => b.copies > 0).toList()
+        ..sort((a, b) => a.title.compareTo(b.title));
+
+  /// A book that somebody has or had, whether or not the library still has it.
   Book book(String id) => _books[id]!;
 
   List<Book> search(String query, {Genre? genre}) {
@@ -48,15 +54,14 @@ class LibraryStore extends SchoolStore {
         .toList();
   }
 
+  /// Copies that are out, or kept at the desk for someone.
+  int inUse(String bookId) =>
+      _loans.where((l) => l.bookId == bookId && l.isOut).length +
+      _reservations.where((r) => r.bookId == bookId && r.ready).length;
+
   /// Copies on the shelf that nobody has a claim on.
-  int available(String bookId) {
-    final out = _loans.where((l) => l.bookId == bookId && l.isOut).length;
-    final held = _reservations
-        .where((r) => r.bookId == bookId && r.ready)
-        .length;
-    final free = book(bookId).copies - out - held;
-    return free < 0 ? 0 : free;
-  }
+  int available(String bookId) =>
+      math.max(0, book(bookId).copies - inUse(bookId));
 
   /// Most borrowed first.
   List<({Book book, int times})> popular({int take = 5}) {
@@ -65,33 +70,51 @@ class LibraryStore extends SchoolStore {
       counts[l.bookId] = (counts[l.bookId] ?? 0) + 1;
     }
     final all = [
-      for (final e in counts.entries) (book: book(e.key), times: e.value),
+      for (final e in counts.entries)
+        if (book(e.key).copies > 0) (book: book(e.key), times: e.value),
     ]..sort((a, b) => b.times.compareTo(a.times));
     return all.take(take).toList();
   }
 
-  void addBook({
-    required String title,
-    required String author,
-    required Genre genre,
-    required int year,
-    required int pages,
-    required String shelf,
-    required int copies,
-    String blurb = '',
-  }) {
-    final b = Book(
-      id: newId('book'),
-      title: title,
-      author: author,
-      genre: genre,
-      year: year,
-      pages: pages,
-      shelf: shelf,
-      copies: copies,
-      blurb: blurb,
+  /// Puts a new book on the shelf, under an id of its own.
+  Book addBook(Book draft) {
+    final b = draft.copyWith(id: newId('book'));
+    commit(() => _books = {..._books, b.id: b});
+    return b;
+  }
+
+  /// Corrects what is written down about a book. There are never fewer copies
+  /// than are [inUse], and new ones go to whoever is waiting.
+  void changeBook(Book changed) {
+    final b = changed.copyWith(
+      copies: math.max(changed.copies, inUse(changed.id)),
     );
     commit(() => _books = {..._books, b.id: b});
+    for (var n = available(b.id); n > 0; n--) {
+      _holdForNext(b.id);
+    }
+  }
+
+  /// Takes a book off the shelves for good, once every copy is back. Whoever
+  /// had reserved it is told.
+  void removeBook(String id) {
+    if (_loans.any((l) => l.bookId == id && l.isOut)) return;
+    final b = book(id);
+    final queue = queueFor(id);
+    commit(() {
+      _books = {..._books, id: b.copyWith(copies: 0)};
+      _reservations = _reservations.where((r) => r.bookId != id).toList();
+    });
+    for (final r in queue) {
+      _forget(r.id);
+    }
+    inbox.notify(
+      [for (final r in queue) r.personId],
+      kind: AlertKind.library,
+      title: '${b.title} is no longer in the library',
+      body: 'Your reservation is gone with it.',
+      link: 'library:$id',
+    );
   }
 
   // Loans --------------------------------------------------------------------
@@ -145,13 +168,19 @@ class LibraryStore extends SchoolStore {
 
   /// Why someone cannot borrow a book right now, or null when they can.
   String? blockedReason(String bookId, String personId) {
-    final out = loansOf(personId).where((l) => l.isOut).toList();
-    if (out.any((l) => l.bookId == bookId)) return 'Already has this book';
-    if (out.length >= maxLoans) return 'Has $maxLoans books out already';
+    if (_readerBlock(bookId, personId) case final block?) return block;
     final held = _reservations.any(
       (r) => r.bookId == bookId && r.personId == personId && r.ready,
     );
     if (!held && available(bookId) == 0) return 'No copies on the shelf';
+    return null;
+  }
+
+  /// The same, but only for what has to do with the reader.
+  String? _readerBlock(String bookId, String personId) {
+    final out = loansOf(personId).where((l) => l.isOut).toList();
+    if (out.any((l) => l.bookId == bookId)) return 'Already has this book';
+    if (out.length >= maxLoans) return 'Has $maxLoans books out already';
     return null;
   }
 
@@ -169,7 +198,7 @@ class LibraryStore extends SchoolStore {
       _loans = [l, ..._loans];
       _reservations = _reservations.where((r) => r != reserved).toList();
     });
-    if (reserved != null) inbox.withdraw(reserved.id);
+    if (reserved != null) _forget(reserved.id);
     inbox.notify(
       [personId],
       kind: AlertKind.library,
@@ -193,26 +222,43 @@ class LibraryStore extends SchoolStore {
       ),
     );
     inbox.withdraw(loanId);
-    _holdForNext(l.bookId);
+    _holdForNext(l.bookId, fromLoan: loanId);
     return loan(loanId);
   }
 
   /// Whether a book taken back can still go back out to who had it. Not once
-  /// its copy has gone to someone else.
+  /// its copy has gone to someone else, or to someone who reserved it since.
   bool canUndoReturn(Loan before) =>
       loan(before.id)?.isOut == false &&
-      available(before.bookId) > 0 &&
-      blockedReason(before.bookId, before.personId) == null;
+      (available(before.bookId) > 0 || _keptFrom(before) != null) &&
+      _readerBlock(before.bookId, before.personId) == null;
 
-  /// Puts a loan back as it was, after the wrong book was taken back.
+  /// The reservation that a loan's copy is kept for since it came back.
+  Reservation? _keptFrom(Loan loan) =>
+      _reservations.where((r) => r.fromLoan == loan.id).firstOrNull;
+
+  /// Puts a loan back as it was, after the wrong book was taken back. Whoever
+  /// its copy was kept for is in line again.
   void undoReturn(Loan before) {
     if (!canUndoReturn(before)) return;
-    commit(
-      () => _loans = replaceWhere(
-        _loans,
-        (l) => l.id == before.id,
-        (_) => before,
-      ),
+    final kept = available(before.bookId) > 0 ? null : _keptFrom(before);
+    commit(() {
+      _loans = replaceWhere(_loans, (l) => l.id == before.id, (_) => before);
+      _reservations = replaceWhere(
+        _reservations,
+        (r) => r == kept,
+        (r) => r.markWaiting(),
+      );
+    });
+    if (kept == null) return;
+    inbox.notify(
+      inbox.withdraw('${kept.id}/ready'),
+      kind: AlertKind.library,
+      title: '${book(kept.bookId).title} is not ready yet',
+      body:
+          'It was marked as back by mistake. You will hear when a copy is in.',
+      link: 'library:${kept.bookId}',
+      about: '${kept.id}/ready',
     );
   }
 
@@ -327,7 +373,7 @@ class LibraryStore extends SchoolStore {
     commit(
       () => _reservations = _reservations.where((r) => r.id != id).toList(),
     );
-    inbox.withdraw(id);
+    _forget(id);
     if (by != r.personId) {
       inbox.notify(
         [r.personId],
@@ -337,26 +383,37 @@ class LibraryStore extends SchoolStore {
         link: 'library:${r.bookId}',
       );
     }
-    if (available(r.bookId) > 0) _holdForNext(r.bookId);
+    if (available(r.bookId) > 0) {
+      _holdForNext(r.bookId, fromLoan: r.fromLoan);
+    }
   }
 
-  void _holdForNext(String bookId) {
+  /// Takes back what was said about a reservation that is over.
+  void _forget(String reservationId) => inbox
+    ..withdraw(reservationId)
+    ..withdraw('$reservationId/ready');
+
+  /// Keeps a free copy for whoever waits longest. [fromLoan] may have brought
+  /// it back.
+  void _holdForNext(String bookId, {String? fromLoan}) {
     final next = queueFor(bookId).where((r) => !r.ready).firstOrNull;
     if (next == null) return;
     commit(
       () => _reservations = replaceWhere(
         _reservations,
         (r) => r.id == next.id,
-        (r) => r.markReady(),
+        (r) => r.markReady(fromLoan: fromLoan),
       ),
     );
+    final about = '${next.id}/ready';
+    inbox.withdraw(about);
     inbox.notify(
       [next.personId],
       kind: AlertKind.library,
       title: '${book(bookId).title} is ready',
       body: 'Pick it up from the library desk.',
       link: 'library:$bookId',
-      about: next.id,
+      about: about,
     );
   }
 
