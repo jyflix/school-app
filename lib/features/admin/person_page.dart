@@ -209,6 +209,9 @@ class _Header extends StatelessWidget {
       Staff s => 'Since ${context.fmt.month(s.joined)}',
       Guardian _ => null,
     };
+    final left = person.active
+        ? null
+        : Stamp('LEFT', color: p.badText, size: 22, angle: .16);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -222,11 +225,15 @@ class _Header extends StatelessWidget {
                 children: [
                   Text(describe(context, person), style: type.heading),
                   if (since != null) Text(since, style: type.small),
+                  if (left != null && context.cramped)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: left,
+                    ),
                 ],
               ),
             ),
-            if (!person.active)
-              Stamp('LEFT', color: p.badText, size: 22, angle: .16),
+            if (left != null && !context.cramped) left,
           ],
         ),
         if (person.id != me.id)

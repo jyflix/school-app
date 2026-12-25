@@ -39,7 +39,8 @@ Future<Uint8List> buildReportPdf(ReportCardData data, Fmt fmt) async {
                 _fact('Class', data.schoolClass.label, flex: 2),
                 if (data.roll case final roll?)
                   _fact('Roll number', '$roll', flex: 2),
-                _fact('Class teacher', data.teacher, flex: 3),
+                if (data.teacher case final teacher?)
+                  _fact('Class teacher', teacher, flex: 3),
               ],
             ),
             pw.SizedBox(height: 24),
@@ -57,7 +58,10 @@ Future<Uint8List> buildReportPdf(ReportCardData data, Fmt fmt) async {
             pw.Spacer(),
             pw.Row(
               children: [
-                _signature('Class teacher', data.teacher),
+                if (data.teacher case final teacher?)
+                  _signature('Class teacher', teacher)
+                else
+                  pw.Spacer(),
                 pw.SizedBox(width: 48),
                 _signature('Principal', data.principal ?? ''),
               ],

@@ -6,6 +6,9 @@ import 'package:school_app/app/app.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/desks/lateness.dart';
+import 'package:school_app/features/progress/attendance_class.dart';
+import 'package:school_app/features/progress/report_sheet.dart';
 
 import '../support/harness.dart';
 import '../support/page_steps.dart';
@@ -210,4 +213,79 @@ void main() {
       expect(find.text('2 waiting for an answer'), findsOneWidget);
     },
   );
+
+  group('while a class has no class teacher, the principal is not said to be '
+      'it', () {
+    setUp(() => s.directory.setActive(Cast.okafor, active: false));
+
+    for (final (where, who, feature, arg) in [
+      ('on the profile of a student', Cast.maya, Feature.profile, null),
+      (
+        'on their page for staff',
+        Cast.petrov,
+        Feature.studentProfile,
+        Cast.maya,
+      ),
+    ]) {
+      testWidgets(where, (tester) async {
+        await openPage(
+          tester,
+          s,
+          feature,
+          as: who,
+          arg: arg,
+          size: const Size(390, 3200),
+        );
+        expect(find.text('Class teacher'), findsOneWidget);
+        expect(find.text('Dr Cho'), findsNothing);
+        expect(find.text('Dr Cho, for now'), findsOneWidget);
+      });
+    }
+
+    testWidgets('to the front desk', (tester) async {
+      await openPage(tester, s, Feature.lateLog, as: Cast.mbeki);
+      final page = tester.element(find.byType(PageFrame));
+      unawaited(showLateness(page, s.directory.student(Cast.maya)));
+      await settle(tester, 900);
+      expect(find.text('Dr Cho'), findsOneWidget);
+      expect(find.text('Class teacher'), findsNothing);
+      expect(find.text('Looks after 8B for now'), findsOneWidget);
+    });
+
+    for (final who in [Cast.cho, Cast.petrov]) {
+      testWidgets('nor asked for the register, to $who', (tester) async {
+        s.session.signInAs(who);
+        useScreen(tester, Screens.phone);
+        await pumpPage(tester, s, const ClassAttendance(classId: '8B'));
+        await settle(tester);
+        expect(find.text('Not taken yet today'), findsOneWidget);
+        expect(find.text('No class teacher'), findsOneWidget);
+        expect(find.textContaining('Dr Cho'), findsNothing);
+        expect(find.textContaining('Your 20 students'), findsNothing);
+      });
+    }
+
+    testWidgets('on a printed report', (tester) async {
+      await openPage(tester, s, Feature.reportCard, as: Cast.anita);
+      final data = ReportCardData.of(
+        tester.element(find.byType(PageFrame)),
+        s.directory.student(Cast.maya),
+        s.exams.exam('ex-mid'),
+      );
+      expect(data.principal, 'Dr Cho');
+      expect(data.teacher, isNull);
+    });
+
+    testWidgets('to a student after stormy days', (tester) async {
+      final (s, wait) = tickingSchool();
+      s.learning.logMood(Cast.maya, 1);
+      wait(const Duration(days: 1));
+      s.learning.logMood(Cast.maya, 1);
+      s.directory.setActive(Cast.okafor, active: false);
+      await openPage(tester, s, Feature.mood, as: Cast.maya);
+      expect(find.text('2 stormy days in a row'), findsOneWidget);
+      expect(find.textContaining('is your class teacher'), findsNothing);
+      expect(button('Write to Dr Cho'), findsOneWidget);
+    });
+  });
 }

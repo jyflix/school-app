@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/mood.dart';
 import '../../app/nav.dart';
+import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'steady.dart';
@@ -165,7 +166,12 @@ class _Talk extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final teacher = context.watch<DirectoryStore>().homeroomTeacherOf(me.id);
+    final directory = context.watch<DirectoryStore>();
+    final teacher = directory.homeroomTeacherOf(me.id);
+    final role =
+        classTeacher(directory, directory.classById(me.classId)) == null
+        ? 'looks after your class for now'
+        : 'is your class teacher';
     return Padding(
       padding: const EdgeInsets.only(top: 22),
       child: Panel(
@@ -187,8 +193,8 @@ class _Talk extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'It can help to tell someone. ${teacher.displayName} is your '
-              'class teacher and will only know what you choose to write.',
+              'It can help to tell someone. ${teacher.displayName} $role and '
+              'will only know what you choose to write.',
               style: context.type.body.copyWith(color: context.colors.inkSoft),
             ),
             const SizedBox(height: 14),
