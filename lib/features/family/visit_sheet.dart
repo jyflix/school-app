@@ -51,7 +51,14 @@ class _Outcome extends StatelessWidget {
                     : const SizedBox.shrink(),
                 onTap: () {
                   if (visit.outcome != o) {
-                    desk.updateOutcome(visit.id, o);
+                    final where = context.read<TransportStore>().whereabouts(
+                      visit.studentId,
+                    );
+                    desk.updateOutcome(
+                      visit.id,
+                      o,
+                      gone: where is OnBus || where is OffBus,
+                    );
                     Haptic.success(context);
                   }
                   Navigator.of(context).pop();

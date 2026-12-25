@@ -280,9 +280,7 @@ class CanteenStore extends SchoolStore {
         '${_list([for (final c in found) c.dish.name])} '
         '${found.length == 1 ? 'contains' : 'contain'} ${_allergens(found)}';
     final desk = directory.firstWithRole(Role.frontDesk).id;
-    if (inbox
-        .forPerson(desk)
-        .any((a) => a.about == order.id && a.body.startsWith(what))) {
+    if (inbox.toldAbout(desk, order.id).any((a) => a.body.startsWith(what))) {
       return;
     }
     inbox.withdraw(order.id);

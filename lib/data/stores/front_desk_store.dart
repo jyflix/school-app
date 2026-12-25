@@ -396,11 +396,13 @@ class FrontDeskStore extends SchoolStore {
 
   /// Notes what became of a visit. The family hears about it, and the class
   /// teacher when the student goes home. Once they have been seen somewhere
-  /// else, or the day is over, it only puts the record right.
-  void updateOutcome(String visitId, CareOutcome outcome) {
+  /// else, or the day is over, it only puts the record right. Only the buses
+  /// know whether they are already [gone] with one.
+  void updateOutcome(String visitId, CareOutcome outcome, {bool gone = false}) {
     final v = _visits.where((v) => v.id == visitId).firstOrNull;
     if (v == null || v.outcome == outcome) return;
     final happensNow = switch (lastSeen(v.studentId, now)) {
+      _ when gone => false,
       // There is no class to go back to after the last bell.
       _
           when outcome == CareOutcome.backToClass &&
@@ -423,12 +425,8 @@ class FrontDeskStore extends SchoolStore {
     final lead = _leadOf(v.studentId);
     // What a teacher has read, or was told since, must not stay wrong.
     final leadKnows = inbox
-        .forPerson(lead)
-        .any(
-          (a) =>
-              a.about == visitId &&
-              (a.read || v.outcome != CareOutcome.sentHome),
-        );
+        .toldAbout(lead, visitId)
+        .any((a) => a.read || v.outcome != CareOutcome.sentHome);
     // Only the last word counts, also after a slip of the finger.
     inbox.withdraw(visitId);
     _tellOutcome(

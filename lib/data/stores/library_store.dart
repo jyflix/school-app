@@ -319,9 +319,8 @@ class LibraryStore extends SchoolStore {
   }
 
   /// Whether the reader has been reminded of a late book today.
-  bool remindedToday(Loan loan) => inbox
-      .forPerson(loan.personId)
-      .any((a) => a.about == loan.id && sameDay(a.at, now));
+  bool remindedToday(Loan loan) =>
+      inbox.toldAbout(loan.personId, loan.id).any((a) => sameDay(a.at, now));
 
   // Reservations -------------------------------------------------------------
 

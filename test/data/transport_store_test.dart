@@ -256,6 +256,29 @@ void main() {
       expect(titles(s, Cast.anita).first, 'The bus is back on time');
     });
 
+    test('that is taken back reaches whoever has read it and cleared it', () {
+      final (s, _) = tickingSchool(DateTime(2026, 3, 17, 14, 52));
+      final t = s.transport..start('north', TripRun.afternoon);
+      Trip now() => t.trip('north', TripRun.afternoon);
+      void clear() => s.inbox
+        ..markAllRead(Cast.anita)
+        ..clearRead(Cast.anita);
+      t.tickOn(now(), Cast.maya);
+      clear();
+      t.tickOn(now(), Cast.maya);
+      expect(titles(s, Cast.anita), ['Maya is not on the bus after all']);
+
+      t.tickOff(now(), Cast.maya);
+      clear();
+      t.tickOff(now(), Cast.maya);
+      expect(titles(s, Cast.anita), ['Maya is still on the bus']);
+
+      t.reportDelay(now(), 15, 'Traffic');
+      clear();
+      t.reportDelay(now(), 0, '');
+      expect(titles(s, Cast.anita), ['The bus is back on time']);
+    });
+
     test('that the bus left without a child goes when the child is on it', () {
       final (s, _) = tickingSchool(DateTime(2026, 3, 17, 14, 52));
       final t = s.transport..start('north', TripRun.afternoon);

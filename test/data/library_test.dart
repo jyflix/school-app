@@ -184,6 +184,15 @@ void main() {
       expect(last(Cast.anita).title, "Leo's library book is overdue");
     });
 
+    test('counts for the day also when the reader has cleared it', () {
+      final loan = library.overdue.first;
+      library.remindOverdue([loan.id]);
+      s.inbox
+        ..markAllRead(loan.personId)
+        ..clearRead(loan.personId);
+      expect(library.remindedToday(loan), isTrue);
+    });
+
     test('goes away once the book is back', () {
       final loan = library.overdue.first;
       library.remindOverdue([loan.id]);

@@ -509,7 +509,7 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
   }
 
   bool _hasRead(String personId, String about) =>
-      inbox.forPerson(personId).any((a) => a.about == about && a.read);
+      inbox.toldAbout(personId, about).any((a) => a.read);
 
   /// Takes back what turned out not to be so. Only those who have read it need
   /// to hear that.
