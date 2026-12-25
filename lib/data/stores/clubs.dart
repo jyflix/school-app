@@ -16,9 +16,15 @@ mixin ClubRecords on SchoolStore {
   List<Club> _clubs = [];
   final _leaders = Handover();
 
-  List<Json> clubsToJson() => [for (final c in _clubs) c.toJson()];
+  Json clubsToJson() => {
+    'clubs': [for (final c in _clubs) c.toJson()],
+    'leaders': _leaders.toJson(),
+  };
 
-  void restoreClubs(Json json) => _clubs = json.list('clubs', Club.fromJson);
+  void restoreClubs(Json json) {
+    _clubs = json.list('clubs', Club.fromJson);
+    _leaders.restore(json.object('leaders'));
+  }
 
   /// The clubs there are to begin with.
   @protected

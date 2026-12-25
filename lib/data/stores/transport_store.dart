@@ -583,7 +583,7 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
     'trips': [for (final t in _trips.values) t.toJson()],
     'checks': [for (final c in _checks) c.toJson()],
     'alarms': alarmsToJson(),
-    'drivers': driversToJson(),
+    ...driversToJson(),
     'ticks': {
       for (final e in _ticks.entries) e.key: e.value.at.toIso8601String(),
     },

@@ -65,12 +65,29 @@ void main() {
     s.directory.setActive(Cast.nowak, active: false);
     final before = titles(Cast.anita);
     final lind = hire('Rosa Lind');
-    s.transport
-      ..giveRoute('north', lind.id, by: Cast.cho)
-      ..giveRoute('north', Cast.nowak, by: Cast.cho);
+    s.transport.giveRoute('north', lind.id, by: Cast.cho);
+    s = reopened(s);
+    s.transport.giveRoute('north', Cast.nowak, by: Cast.cho);
     expect(s.transport.driverOf(north()), isNull);
     expect(titles(lind.id), isEmpty);
     expect(titles(Cast.anita), before);
+  });
+
+  test('a bus given to two drivers in a row, and taken back once, is news to '
+      'all', () {
+    final [lind, coach] = [hire('Rosa Lind'), hire('Cy Coach')];
+    s.transport
+      ..giveRoute('north', lind.id, by: Cast.cho)
+      ..giveRoute('north', coach.id, by: Cast.cho);
+    for (final id in [Cast.nowak, Cast.anita, Cast.leo]) {
+      expect(titles(id).first, 'Cy Coach drives the North loop now');
+    }
+    s.transport.giveRoute('north', lind.id, by: Cast.cho);
+    for (final id in [Cast.nowak, Cast.anita, Cast.leo]) {
+      expect(titles(id).first, 'Rosa Lind drives the North loop now');
+    }
+    expect(titles(lind.id), ['You drive the North loop now']);
+    expect(titles(coach.id), isEmpty);
   });
 
   test('a driver who has left is not told who takes the bus', () {

@@ -406,7 +406,7 @@ class CommunityStore extends SchoolStore with ClubRecords {
     'notices': [for (final n in _notices) n.toJson()],
     'events': [for (final e in _events) e.toJson()],
     'polls': [for (final p in _polls) p.toJson()],
-    'clubs': clubsToJson(),
+    ...clubsToJson(),
     'lost': [for (final l in _lost) l.toJson()],
   };
 

@@ -287,6 +287,85 @@ void main() {
         expect(titles(id), known);
       }
     });
+
+    group('that changes hands more than once', () {
+      late void Function(Duration) pass;
+      late String ada, ben;
+      setUp(() {
+        (s, pass) = tickingSchool();
+        [ada, ben] = robotics().memberIds.take(2).toList();
+      });
+
+      void give(String to) =>
+          s.community.giveClub('cl-robot', to, by: Cast.cho);
+
+      /// What somebody's list says about who runs it.
+      List<String> says(String id) => [
+        for (final a in s.inbox.toldAbout(id, 'cl-robot/lead')) a.title,
+      ];
+
+      test('is news to whoever ran it in the morning', () {
+        give(Cast.bell);
+        give(Cast.petrov);
+        expect(says(Cast.zhang), ['Mr Petrov runs Robotics now']);
+        expect(says(Cast.bell), isEmpty);
+        // Whether or not he had read of the first change.
+        s.inbox.markAllRead(Cast.zhang);
+        give(Cast.moreno);
+        expect(says(Cast.zhang), ['Ms Moreno runs Robotics now']);
+      });
+
+      test('and goes back one step, tells everyone who has it', () {
+        give(Cast.bell);
+        give(Cast.petrov);
+        give(Cast.bell);
+        expect(says(Cast.bell), ['You run Robotics now']);
+        expect(says(Cast.petrov), isEmpty);
+        for (final id in [Cast.zhang, ada]) {
+          expect(says(id), ['Mr Bell runs Robotics now']);
+        }
+      });
+
+      test('and goes all the way back, is news to those who had read of any '
+          'change', () {
+        give(Cast.bell);
+        s.inbox.markAllRead(ada);
+        give(Cast.petrov);
+        give(Cast.zhang);
+        expect(says(ada), ['Mr Zhang runs Robotics now']);
+        for (final id in [ben, Cast.zhang, Cast.bell, Cast.petrov]) {
+          expect(says(id), isEmpty, reason: id);
+        }
+      });
+
+      test('a day later and back, tells whoever missed the first change', () {
+        give(Cast.bell);
+        s.inbox.markAllRead(ada);
+        pass(const Duration(days: 1));
+        // The app was closed for the night.
+        s = reopened(s);
+        give(Cast.petrov);
+        give(Cast.bell);
+        expect(says(ada), isEmpty, reason: 'she knows it is Mr Bell');
+        expect(says(ben), ['Mr Bell runs Robotics now']);
+        expect(says(Cast.zhang), ['Mr Bell runs Robotics now']);
+        expect(says(Cast.bell), ['You run Robotics now']);
+      });
+
+      test(
+        'says nothing more to whoever ran it another day, or has left it',
+        () {
+          give(Cast.bell);
+          s.inbox.markAllRead(Cast.zhang);
+          s.community.toggleClub('cl-robot', ada, by: ada);
+          pass(const Duration(days: 1));
+          final unread = s.inbox.unread(Cast.zhang);
+          give(Cast.petrov);
+          expect(s.inbox.unread(Cast.zhang), unread);
+          expect(says(ada), isEmpty);
+        },
+      );
+    });
   });
 
   group('a poll', () {
