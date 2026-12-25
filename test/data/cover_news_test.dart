@@ -143,6 +143,38 @@ void main() {
       expect(titles(Cast.diallo).first, 'You are covering 2 lessons');
     });
 
+    test('with one they had not heard of are not said to be gone', () {
+      s.inbox.markAllRead(Cast.diallo);
+      final fourth = s.timetable.covers.firstWhere(
+        (c) =>
+            !c.isAssigned &&
+            c.date.day > 17 &&
+            c.absentTeacherId == Cast.okafor &&
+            s.timetable
+                .freeTeachers(c.date, c.slot)
+                .any((t) => t.id == Cast.diallo),
+      );
+      s.timetable.assignCover(fourth.id, Cast.diallo);
+      final id = off(18, 20);
+      expect(titles(Cast.diallo), ['3 lessons are no longer yours to cover']);
+      s.leave.reopen(id);
+      expect(titles(Cast.diallo), ['You are covering 4 lessons']);
+      expect(news(Cast.diallo).single.read, isFalse);
+    });
+
+    test('one by one are not said to be gone once all are back', () {
+      const gone = '3 lessons are no longer yours to cover';
+      s.inbox.markAllRead(Cast.diallo);
+      s.timetable.assignCovers([for (final c in three) c.id], (_) => null);
+      for (final c in three) {
+        expect(titles(Cast.diallo), contains(gone));
+        s.timetable.assignCover(c.id, Cast.diallo);
+      }
+      expect(standIns(), all);
+      expect(titles(Cast.diallo), hasLength(3));
+      expect(titles(Cast.diallo), isNot(contains(gone)));
+    });
+
     test('are news as long as nobody had read that they were theirs', () {
       final id = off(18, 20);
       expect(titles(Cast.diallo), isEmpty);

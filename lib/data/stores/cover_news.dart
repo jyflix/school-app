@@ -18,10 +18,17 @@ mixin CoverNews on SchoolStore {
   /// What the news that someone covers a lesson is filed under, and the news
   /// that they no longer cover some.
   static String _covering(Cover c) => '${c.batch ?? c.id}/${c.coverTeacherId}';
-  static String _released(List<Cover> lessons) {
-    final ids = [for (final c in lessons) c.id]..sort();
-    return '${ids.join('+')}/off/${lessons.first.coverTeacherId}';
-  }
+  static String _released(List<Cover> lessons) =>
+      '${[for (final c in lessons) c.id].join('+')}/off/'
+      '${lessons.first.coverTeacherId}';
+
+  /// The lessons that are gone according to some news. None if it is about
+  /// anything else.
+  static Set<String> _gone(AppAlert news) =>
+      switch (news.about?.split('/off/')) {
+        [final ids, _] => ids.split('+').toSet(),
+        _ => const {},
+      };
 
   /// Tells stand-ins which lessons they were [given] and which were [taken] from
   /// them, in one message each.
@@ -35,20 +42,21 @@ mixin CoverNews on SchoolStore {
     List<Cover> taken = const [],
   }) {
     final news = <String, List<Cover>>{}, off = <String, List<Cover>>{};
-    final back = <String, List<Cover>>{}, known = <Cover>{};
     for (final c in given) {
-      (back[c.coverTeacherId!] ??= []).add(c);
       (news[_covering(c)] ??= []).add(c);
     }
-    for (final lessons in back.values) {
-      // They went one at a time, or all at once.
-      for (final gone in [
-        for (final c in lessons) [c],
-        if (lessons.length > 1) lessons,
-      ]) {
-        final about = _released(gone);
-        if (inbox.unreadBy(about).isNotEmpty) known.addAll(gone);
-        inbox.withdraw(about);
+    // News that lessons are gone goes once all of them are theirs again.
+    final known = <String>{};
+    for (final id in {for (final c in given) c.coverTeacherId!}) {
+      final theirs = {
+        for (final c in covers)
+          if (c.coverTeacherId == id) c.id,
+      };
+      for (final a in inbox.forPerson(id)) {
+        final gone = _gone(a);
+        if (gone.isEmpty || !theirs.containsAll(gone)) continue;
+        if (!a.read) known.addAll(gone);
+        inbox.withdraw(a.about!);
       }
     }
     for (final c in taken) {
@@ -72,7 +80,7 @@ mixin CoverNews on SchoolStore {
         unread ? left : fresh,
         taking: true,
         about: about,
-        read: !unread && fresh.every(known.contains),
+        read: !unread && fresh.every((c) => known.contains(c.id)),
       );
     }
     for (final lessons in off.values) {

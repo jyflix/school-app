@@ -471,7 +471,7 @@ class TimetableStore extends SchoolStore with CoverNews {
   ///
   /// Everyone who is away gets cover for each lesson still to come. Cover that
   /// is no longer needed goes. A stand-in who cannot take a lesson after all
-  /// gives it back, and has it again if they can before someone else has it.
+  /// gives it back, and has it again if they can and it is still open.
   void realignCovers() {
     bool needed(Cover c) =>
         lesson(c.classId, c.date.weekday, c.slot)?.teacherId ==
@@ -484,25 +484,31 @@ class TimetableStore extends SchoolStore with CoverNews {
           weekday: c.date.weekday,
         ).every((l) => l.slot != c.slot);
 
-    final batch = newId('batch');
     final next = <Cover>[], released = <Cover>[], returned = <Cover>[];
     for (final c in _covers) {
+      final standIn = c.coverTeacherId;
       if (!isAhead(c.date, c.slot)) {
         next.add(c);
         continue;
       }
-      final standIn = c.coverTeacherId ?? c.returnsTo;
       final keep = needed(c);
       final taken = standIn != null && keep && canTake(standIn, c);
-      if (taken == c.isAssigned) {
-        if (keep) next.add(c);
-      } else if (taken) {
-        final again = c.assign(standIn, batch: batch);
-        returned.add(again);
-        next.add(again);
-      } else {
-        released.add(c);
-        if (keep) next.add(c.release());
+      if (standIn != null && !taken) released.add(c);
+      if (keep) next.add(standIn != null && !taken ? c.release() : c);
+    }
+    late final batch = newId('batch');
+    for (final (i, c) in next.indexed) {
+      final standIn = c.returnsTo;
+      if (standIn == null || c.isAssigned || !isAhead(c.date, c.slot)) continue;
+      // They may have been given another lesson at that time since.
+      final busy = next.any(
+        (o) =>
+            o.coverTeacherId == standIn &&
+            o.slot == c.slot &&
+            sameDay(o.date, c.date),
+      );
+      if (!busy && canTake(standIn, c)) {
+        returned.add(next[i] = c.assign(standIn, batch: batch));
       }
     }
     final fresh = <Cover>[];

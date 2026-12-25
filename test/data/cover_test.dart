@@ -117,6 +117,46 @@ void main() {
       expect(cover(first.id).coverTeacherId, standIn.id);
     });
 
+    group('and who has another one at that time by now', () {
+      late Cover second;
+
+      setUp(() {
+        s.timetable.assignCover(
+          first.id,
+          s.timetable.freeTeachers(first.date, first.slot).first.id,
+        );
+        s.leave.reopen(theirLeave());
+        // Someone else who teaches then is away as well.
+        final lesson = s.timetable
+            .weekly(weekday: first.date.weekday)
+            .firstWhere(
+              (l) =>
+                  l.slot == first.slot &&
+                  l.classId != first.classId &&
+                  !s.timetable.isAway(l.teacherId, first.date),
+            );
+        takeOff(lesson.teacherId, first.date);
+        second = s.timetable.coverFor(first.date, lesson.classId, first.slot)!;
+        s.timetable.assignCover(second.id, standIn.id);
+        s.timetable.assignCover(first.id, null);
+      });
+
+      test('is not theirs again', () {
+        s.timetable.realignCovers();
+        expect(cover(second.id).coverTeacherId, standIn.id);
+        expect(cover(first.id).isAssigned, isFalse);
+      });
+
+      test('is not theirs again with the other one either', () {
+        takeOff(standIn.id, first.date);
+        expect(cover(second.id).isAssigned, isFalse);
+        s.leave.reopen(theirLeave());
+        expect([
+          for (final c in [first, second]) cover(c.id).coverTeacherId,
+        ], unorderedEquals([standIn.id, null]));
+      });
+    });
+
     test('waits for them while the app is closed', () {
       s = reopened(s);
       s.leave.reopen(theirLeave());

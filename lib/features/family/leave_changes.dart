@@ -130,7 +130,8 @@ class LeaveChange extends StatelessWidget {
     if (leave.comeBack(request.id, day, by: me)) {
       Haptic.success(context);
     } else {
-      Toast.problem(context, 'Too late to be back today.');
+      final then = context.fmt.weekday(day);
+      Toast.problem(context, 'Too late to be back on $then.');
     }
   }
 

@@ -141,13 +141,13 @@ void main() {
     });
 
     /// Time off tomorrow that has a yes.
-    String off(School s, String person, String by) {
+    String off(School s, String person, String by, {int days = 1}) {
       s.leave.apply(
         personId: person,
         requestedBy: by,
         kind: LeaveKind.sick,
         from: wednesday,
-        to: wednesday,
+        to: addDays(wednesday, days - 1),
         reason: 'A cold',
       );
       final id = s.leave.madeBy(by).first.id;
@@ -210,6 +210,23 @@ void main() {
       await press(tester, button('Back early').last, 800);
       expect(s.leave.request(id)!.backOn, isNull);
       expect(find.textContaining('Too late'), findsOneWidget);
+    });
+
+    testWidgets('names the day it was about, also a night later', (
+      tester,
+    ) async {
+      final (s, pass) = tickingSchool();
+      final id = off(s, Cast.maya, Cast.anita, days: 2);
+      pass(DateTime(2026, 3, 18, 13).difference(tuesday));
+      await openPage(tester, s, Feature.leave, as: Cast.anita, arg: id);
+      await press(tester, button('Back early'));
+      await chooseDay(tester, wednesday);
+      expect(find.text('Back today?'), findsOneWidget);
+      await waitUntil(tester, s, pass, DateTime(2026, 3, 19, 7));
+      await press(tester, button('Back early').last, 800);
+      expect(s.leave.request(id)!.backOn, isNull);
+      expect(find.textContaining('today'), findsNothing);
+      expect(find.textContaining('18 March.'), findsOneWidget);
     });
   });
 
