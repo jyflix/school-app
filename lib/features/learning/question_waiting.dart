@@ -26,14 +26,20 @@ class WaitingQuestion extends StatefulWidget {
 }
 
 class _WaitingQuestionState extends State<WaitingQuestion> {
-  /// Picks up an answer that was left half way.
-  late final _answer = TextEditingController(
-    text: context.read<LearningStore>().answerDrafts[widget.doubt.id],
-  );
+  final _answer = TextEditingController();
   final _focus = FocusNode();
-  late bool _writing = widget.writing || _answer.text.trim().isNotEmpty;
+  late bool _writing;
   String? _problem;
   int _refusals = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Picks up an answer that was left half way.
+    _answer.text =
+        context.read<LearningStore>().answerDrafts[widget.doubt.id] ?? '';
+    _writing = widget.writing || _answer.text.trim().isNotEmpty;
+  }
 
   @override
   void dispose() {

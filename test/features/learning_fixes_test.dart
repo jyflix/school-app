@@ -226,6 +226,24 @@ void main() {
     expect(s.learning.answerDrafts, isEmpty);
   });
 
+  testWidgets('an answered question can be opened and left', (tester) async {
+    useScreen(tester, Screens.phone);
+    final s = demoSchool();
+    final answered = s.learning
+        .doubts(teacherId: Cast.okafor)
+        .firstWhere((d) => d.isAnswered);
+    await pumpPage(
+      tester,
+      s,
+      learningPages[Feature.questions]!(answered.id),
+      role: Role.teacher,
+    );
+    await settle(tester);
+    expect(find.text(answered.answer!), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('pictures ${brightness.name}', (tester) async {
       useScreen(tester, Screens.phone);
