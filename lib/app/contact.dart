@@ -22,7 +22,9 @@ Future<void> sendEmail(
     path: address,
     query: subject == null ? null : 'subject=${Uri.encodeComponent(subject)}',
   ),
-  'No mail app is set up. The address is $address.',
+  // A long address may go on in the next line, after the @.
+  'No mail app is set up. The address is '
+  '${address.replaceAll('@', '@\u200b')}.',
 );
 
 Future<void> _launch(BuildContext context, Uri uri, String sorry) async {

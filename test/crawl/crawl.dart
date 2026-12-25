@@ -55,6 +55,56 @@ List<Feature> featuresFor(Role role) => {
 /// The page on top of everything else.
 Finder get topPage => find.byType(Scaffold).last;
 
+/// Goes to [feature] straight from the first page, whatever was open. Signs
+/// [role] in again if the last thing pressed was to leave.
+Future<void> openFresh(
+  WidgetTester tester,
+  School school,
+  Role role,
+  Feature feature,
+) async {
+  if (!school.session.isSignedIn) {
+    school.session.signInAs(Cast.demoFor[role]!);
+    await settle(tester, 1200);
+  }
+  NavigatorState navigator() => tester.state(find.byType(Navigator).last);
+  navigator().popUntil((r) => r.isFirst);
+  await settle(tester, 500);
+  navigator().context.open(feature);
+  await settle(tester, 1200);
+}
+
+/// What a button or a row says, if it does anything. Going back does not count.
+String? pressLabel(Widget w) => switch (w) {
+  AppButton(:final label, onPressed: != null) => label,
+  RoundButton(:final label, onTap: != null) when label != 'Back' => label,
+  FloatingAction(:final label) => label,
+  RowTile(:final title, onTap: != null) => title,
+  _ => null,
+};
+
+/// What there is to press on the top page, each once: so many [buttons], and so
+/// many [rows].
+List<String> thingsToPress({required int buttons, int rows = 0}) {
+  Iterable<String> on(bool Function(Widget w) test) => {
+    for (final e
+        in find
+            .descendant(of: topPage, matching: find.byWidgetPredicate(test))
+            .evaluate())
+      ?pressLabel(e.widget),
+  };
+  return [
+    ...on((w) => w is! RowTile).take(buttons),
+    ...on((w) => w is RowTile).take(rows),
+  ];
+}
+
+/// The button or row on the top page that says [label].
+Finder pressable(String label) => find.descendant(
+  of: topPage,
+  matching: find.byWidgetPredicate((w) => pressLabel(w) == label),
+);
+
 /// Words on the screen that run on in the middle on the next line.
 Set<String> splitWords(WidgetTester tester) {
   final view = tester.view;

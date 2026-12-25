@@ -176,7 +176,7 @@ class _Actions extends StatelessWidget {
       ),
     ];
     // Two and two once the words need the room.
-    final across = MediaQuery.textScalerOf(context).scale(1) > 1.25 ? 2 : 4;
+    final across = context.largeText || context.cramped ? 2 : 4;
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Column(

@@ -186,6 +186,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'from one day, the page only turns to changing once one is made',
+    (tester) async {
+      // On a small phone Flutter used to fail to update what a screen reader
+      // reads here, when the page changed while one sheet made way for another.
+      useScreen(tester, Screens.small);
+      final s = demoSchool();
+      await pumpPage(
+        tester,
+        s,
+        appPages.build(Feature.timetable, '5A'),
+        role: Role.admin,
+        textScale: 1.2,
+      );
+      await settle(tester);
+      await tester.tap(find.bySemanticsLabel('Thursday 19 March'));
+      await settle(tester, 1200);
+      Future<void> change() async {
+        await press(tester, find.text('Maths').last);
+        await press(tester, button('Change this lesson'), 1000);
+        expect(find.text('Thursday, lesson 1'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      await change();
+      await tester.binding.handlePopRoute();
+      await settle(tester, 900);
+      expect(find.text('Timetable'), findsWidgets);
+      expect(find.text('Room 101, Ms Alvarez'), findsWidgets);
+
+      await change();
+      await press(tester, button('Swap with another lesson'), 1200);
+      expect(find.text('Change lessons'), findsWidgets);
+      expect(
+        find.textContaining('Tap the lesson to swap with'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('moving a lesson with cover asks for cover at its new time', (
     tester,
   ) async {

@@ -158,15 +158,15 @@ class _TimetablePageState extends State<TimetablePage> {
     if (_editing) return _edit(lesson);
     final date = schoolWeek(context.read<SchoolClock>().today)[lesson.column];
     final change = await showLessonSheet(context, lesson.day, date);
-    if (!change || !mounted) return;
-    _startEditing();
-    await _edit(lesson);
+    if (change && mounted) await _edit(lesson);
   }
 
   Future<void> _edit(ChartLesson lesson) async {
     final open = _uncovered;
     final result = await showLessonEditor(context, lesson.lesson);
-    if (!mounted) return;
+    if (result == null || !mounted) return;
+    // Not before, so that the page is as it was if nothing changes after all.
+    if (!_editing) _startEditing();
     switch (result) {
       case LessonSaved(lesson: final l):
         _say(
@@ -187,8 +187,6 @@ class _TimetablePageState extends State<TimetablePage> {
             'ones would clash.',
           );
         });
-      case null:
-        break;
     }
   }
 

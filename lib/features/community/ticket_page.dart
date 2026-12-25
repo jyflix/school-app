@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -42,95 +41,92 @@ class TicketPage extends StatelessWidget {
       s == TicketStatus.solved ? Haptic.success(context) : Haptic.tap(context);
     }
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: overlayFor(p.brightness),
-      child: Column(
-        children: [
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: PageFrame(
-                title: ticket.title,
-                subtitle:
-                    '${ticket.area.label}, from '
-                    '${ticket.raisedBy == me.id ? 'you' : directory.nameOf(ticket.raisedBy)}, '
-                    '${fmt.dayInline(ticket.raisedAt)}',
-                children: [
-                  const SizedBox(height: 6),
-                  _Path(ticket.status),
-                  const SizedBox(height: 22),
-                  if (office)
-                    OneStep(
-                      value: ticket.status,
-                      child: Row(
-                        spacing: 10,
-                        children: [
-                          if (ticket.status == TicketStatus.open)
+    return Scaffold(
+      backgroundColor: p.canvas,
+      body: Builder(
+        builder: (context) => Column(
+          children: [
+            Expanded(
+              // The box to reply in is what stands clear of the edge of the phone.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: PageFrame(
+                  title: ticket.title,
+                  subtitle:
+                      '${ticket.area.label}, from '
+                      '${ticket.raisedBy == me.id ? 'you' : directory.nameOf(ticket.raisedBy)}, '
+                      '${fmt.dayInline(ticket.raisedAt)}',
+                  children: [
+                    const SizedBox(height: 6),
+                    _Path(ticket.status),
+                    const SizedBox(height: 22),
+                    if (office)
+                      OneStep(
+                        value: ticket.status,
+                        child: Row(
+                          spacing: 10,
+                          children: [
+                            if (ticket.status == TicketStatus.open)
+                              Expanded(
+                                child: AppButton(
+                                  'Take it on',
+                                  wide: true,
+                                  kind: ButtonKind.soft,
+                                  onPressed: () =>
+                                      setStatus(TicketStatus.working),
+                                ),
+                              ),
                             Expanded(
                               child: AppButton(
-                                'Take it on',
+                                solved ? 'Open it again' : 'It is solved',
                                 wide: true,
-                                kind: ButtonKind.soft,
-                                onPressed: () =>
-                                    setStatus(TicketStatus.working),
+                                kind: solved
+                                    ? ButtonKind.soft
+                                    : ButtonKind.primary,
+                                onPressed: () => setStatus(
+                                  solved
+                                      ? TicketStatus.open
+                                      : TicketStatus.solved,
+                                ),
                               ),
                             ),
-                          Expanded(
-                            child: AppButton(
-                              solved ? 'Open it again' : 'It is solved',
-                              wide: true,
-                              kind: solved
-                                  ? ButtonKind.soft
-                                  : ButtonKind.primary,
-                              onPressed: () => setStatus(
-                                solved
-                                    ? TicketStatus.open
-                                    : TicketStatus.solved,
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      )
+                    else if (solved)
+                      AppButton(
+                        'It is still not right',
+                        wide: true,
+                        kind: ButtonKind.soft,
+                        onPressed: () => setStatus(TicketStatus.open),
                       ),
-                    )
-                  else if (solved)
-                    AppButton(
-                      'It is still not right',
-                      wide: true,
-                      kind: ButtonKind.soft,
-                      onPressed: () => setStatus(TicketStatus.open),
-                    ),
-                  if (ticket.details.isNotEmpty) ...[
-                    const SizedBox(height: 24),
-                    Text(ticket.details, style: type.body),
+                    if (ticket.details.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      Text(ticket.details, style: type.body),
+                    ],
+                    if (ticket.replies.isNotEmpty) ...[
+                      const SizedBox(height: 26),
+                      for (final (i, r) in ticket.replies.indexed)
+                        Reveal(
+                          key: ValueKey(r.at),
+                          order: i,
+                          child: _Reply(r, mine: r.authorId == me.id),
+                        ),
+                    ],
                   ],
-                  if (ticket.replies.isNotEmpty) ...[
-                    const SizedBox(height: 26),
-                    for (final (i, r) in ticket.replies.indexed)
-                      Reveal(
-                        key: ValueKey(r.at),
-                        order: i,
-                        child: _Reply(r, mine: r.authorId == me.id),
-                      ),
-                  ],
-                ],
+                ),
               ),
             ),
-          ),
-          Material(
-            type: MaterialType.transparency,
-            child: Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
-              ),
+            ToastFloor(
               child: Composer(
                 about: ticket.id,
                 hint: 'Write a reply',
                 onSend: (text) => desk.replyTo(ticket.id, me.id, text),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

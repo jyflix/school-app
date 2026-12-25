@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:school_app/app/nav.dart';
-import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 
 import '../support/harness.dart';
@@ -13,7 +11,15 @@ import 'crawl.dart';
 /// Presses the buttons on every page and looks at each frame that follows. What
 /// changes may glide, fold or fade, but it starts from where it was: nothing
 /// jumps to another place, and no list is gone from one frame to the next.
+///
+/// It presses the first few on each page. For more of them:
+///
+/// ```bash
+/// EACH=40 flutter test test/crawl/steady_test.dart
+/// ```
 void main() {
+  final buttons = int.parse(Platform.environment['EACH'] ?? '6');
+
   setUpAll(loadAppFonts);
 
   for (final role in Role.values) {
@@ -25,28 +31,14 @@ void main() {
       );
       final trouble = <String>[];
       for (final feature in featuresFor(role)) {
-        Future<void> open() async {
-          // The last thing to press may have been to leave.
-          if (!school.session.isSignedIn) {
-            school.session.signInAs(Cast.demoFor[role]!);
-            await settle(tester, 1200);
-          }
-          NavigatorState navigator() =>
-              tester.state(find.byType(Navigator).last);
-          navigator().popUntil((r) => r.isFirst);
-          await settle(tester, 500);
-          navigator().context.open(feature);
-          await settle(tester, 1200);
-        }
-
-        await open();
-        for (final label in _labels()) {
-          await open();
-          final button = _named(label);
-          if (button.evaluate().isEmpty) continue;
-          await tester.ensureVisible(button.first);
+        await openFresh(tester, school, role, feature);
+        for (final label in thingsToPress(buttons: buttons)) {
+          await openFresh(tester, school, role, feature);
+          final it = pressable(label);
+          if (it.evaluate().isEmpty) continue;
+          await tester.ensureVisible(it.first);
           await settle(tester, 300);
-          final found = await _watch(tester, button);
+          final found = await _watch(tester, it);
           if (found != null && !_onPurpose.contains(label)) {
             trouble.add('${feature.name}, "$label": $found');
           }
@@ -59,39 +51,6 @@ void main() {
 
 /// The keypad comes at once, because the row being marked scrolls above it.
 const _onPurpose = {'Enter the last 10'};
-
-/// The first few things to press on this page. For more of them:
-///
-/// ```bash
-/// EACH=40 flutter test test/crawl/steady_test.dart
-/// ```
-List<String> _labels() {
-  final on = find.descendant(
-    of: topPage,
-    matching: find.byWidgetPredicate(
-      (w) =>
-          w is AppButton && w.onPressed != null ||
-          w is RoundButton && w.onTap != null && w.label != 'Back',
-    ),
-  );
-  return {
-    for (final e in on.evaluate())
-      switch (e.widget) {
-        AppButton(:final label) => label,
-        RoundButton(:final label) => label,
-        _ => '',
-      },
-  }.take(int.parse(Platform.environment['EACH'] ?? '6')).toList();
-}
-
-Finder _named(String label) => find.descendant(
-  of: topPage,
-  matching: find.byWidgetPredicate(
-    (w) =>
-        w is AppButton && w.label == label ||
-        w is RoundButton && w.label == label,
-  ),
-);
 
 /// Presses [button] and says what is wrong with the frames that follow, if
 /// anything. Another page or a sheet that opens is a different matter.
