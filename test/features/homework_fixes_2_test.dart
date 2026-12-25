@@ -1,0 +1,182 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:school_app/app/nav.dart';
+import 'package:school_app/core/core.dart';
+import 'package:school_app/data/data.dart';
+import 'package:school_app/features/homework/marking_sheet.dart';
+import 'package:school_app/features/homework/marking_tools.dart';
+import 'package:school_app/features/homework/score_ruler.dart';
+
+import '../crawl/crawl.dart';
+import '../support/harness.dart';
+
+const _reader = Reader('a phone', Screens.phone);
+const _small = Reader('a small phone', Screens.small, top: 20, bottom: 0);
+const _calm = Reader('motion off', Screens.phone, calm: true);
+
+Future<void> _open(WidgetTester tester, String link) async {
+  final context = tester
+      .state<NavigatorState>(find.byType(Navigator).last)
+      .context;
+  context.openLink(link);
+  await settle(tester, 1200);
+}
+
+Future<void> _show(WidgetTester tester, Finder what, [double at = .5]) async {
+  await Scrollable.ensureVisible(tester.element(what), alignment: at);
+  await tester.pump();
+}
+
+/// Homework for 8B with work from the first [count] of its students.
+(Homework, List<Student>) _handedIn(School school, int count) {
+  final homework = school.homework.assign(
+    classId: '8B',
+    subjectId: 'science',
+    teacherId: Cast.okafor,
+    title: 'Why the sky is blue',
+    brief: 'Explain it to someone in Grade 5.',
+    dueOn: school.clock.now.add(const Duration(days: 2)),
+  );
+  final students = school.directory.studentsIn('8B').take(count).toList();
+  for (final s in students) {
+    school.homework.submit(homework.id, s.id, text: 'Blue light scatters.');
+  }
+  return (homework, students);
+}
+
+double? _score(WidgetTester tester) =>
+    tester.widget<ScoreRuler>(find.byType(ScoreRuler)).value;
+
+int _strokes(WidgetTester tester) =>
+    tester.widget<MarkingSheet>(find.byType(MarkingSheet)).strokes.length;
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets('scrolling past the ruler leaves the score alone', (
+    tester,
+  ) async {
+    final school = await openApp(tester, Role.teacher, _small);
+    final (homework, _) = _handedIn(school, 1);
+    await _open(tester, 'marking:${homework.id}');
+    await _show(tester, find.byType(ScoreRuler));
+    await tester.tap(find.byType(ScoreRuler));
+    await settle(tester, 500);
+    expect(_score(tester), 10);
+
+    final page = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    final before = page.pixels;
+    final ruler = tester.getRect(find.byType(ScoreRuler));
+    final finger = await tester.startGesture(
+      Offset(ruler.right - 40, ruler.center.dy),
+    );
+    // A finger rests a moment before it moves.
+    await tester.pump(const Duration(milliseconds: 160));
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await finger.up();
+    await settle(tester, 700);
+    expect(page.pixels, isNot(before));
+    expect(_score(tester), 10);
+
+    // Sliding along it still works.
+    await _show(tester, find.byType(ScoreRuler));
+    await tester.dragFrom(
+      tester.getCenter(find.byType(ScoreRuler)),
+      const Offset(60, 0),
+    );
+    await settle(tester, 500);
+    expect(_score(tester), greaterThan(12));
+  });
+
+  for (final tool in MarkTool.values) {
+    testWidgets('a tap that puts the keyboard away leaves no mark: '
+        '${tool.label}', (tester) async {
+      final school = await openApp(tester, Role.teacher, _reader);
+      final (homework, _) = _handedIn(school, 1);
+      await _open(tester, 'marking:${homework.id}');
+      await tester.tap(
+        find.byWidgetPredicate((w) => w is Pressable && w.label == tool.label),
+      );
+      await settle(tester, 400);
+      final comment = find.byType(EditableText);
+      await _show(tester, comment, .8);
+      await tester.tap(comment);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await settle(tester, 900);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      final page = tester.getRect(find.byType(PenPad));
+      await tester.tapAt(Offset(page.center.dx, page.bottom - 12));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await settle(tester, 900);
+      expect(_strokes(tester), 0);
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      // With the keyboard gone the same tap is meant for the page.
+      await _show(tester, find.byType(PenPad), .2);
+      await tester.tapAt(tester.getRect(find.byType(PenPad)).center);
+      await settle(tester, 700);
+      expect(_strokes(tester), 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final reader in [_reader, _calm]) {
+    testWidgets('a double tap on Return is only about one page: '
+        '${reader.name}', (tester) async {
+      final school = await openApp(tester, Role.teacher, reader);
+      final (homework, students) = _handedIn(school, 3);
+      await _open(tester, 'marking:${homework.id}');
+      await tester.tap(find.byType(ScoreRuler));
+      await settle(tester, 700);
+      final back = find.textContaining('Return to ');
+      await tester.tap(back);
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tap(back);
+      await settle(tester, 300);
+      expect(find.textContaining('to give a score'), findsNothing);
+
+      // Meant this time, and there is no score on this page yet.
+      await settle(tester, 1500);
+      expect(find.text('Return to ${students[1].firstName}'), findsOneWidget);
+      await tester.tap(back);
+      await settle(tester, 700);
+      expect(find.textContaining('to give a score'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a double tap on the last page does not leave the desk', (
+    tester,
+  ) async {
+    final school = await openApp(
+      tester,
+      Role.teacher,
+      const Reader('small', Screens.small, calm: true, top: 20, bottom: 0),
+    );
+    final (homework, _) = _handedIn(school, 1);
+    await _open(tester, 'marking:${homework.id}');
+    await _show(tester, find.byType(ScoreRuler));
+    await tester.tap(find.byType(ScoreRuler));
+    await settle(tester, 500);
+    final back = tester.getCenter(find.textContaining('Return to '));
+    await tester.tapAt(back);
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('One page marked'), findsOneWidget);
+    // Wherever it falls, on a small screen that can be another button.
+    for (final button in find.byType(AppButton).evaluate()) {
+      await tester.tapAt(
+        (button.renderObject! as RenderBox).localToGlobal(
+          const Offset(150, 20),
+        ),
+      );
+    }
+    await settle(tester, 700);
+    expect(find.text('One page marked'), findsOneWidget);
+  });
+}

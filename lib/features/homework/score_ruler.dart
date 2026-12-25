@@ -109,7 +109,9 @@ class ScoreRuler extends StatelessWidget {
               max;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => set(at(d.localPosition.dx)),
+            // Not before the finger is up: where the ruler lies on the page, a
+            // finger that comes down on it may only want to scroll.
+            onTapUp: (d) => set(at(d.localPosition.dx)),
             onHorizontalDragStart: (d) => set(at(d.localPosition.dx)),
             onHorizontalDragUpdate: (d) => set(at(d.localPosition.dx)),
             child: TweenAnimationBuilder<double>(

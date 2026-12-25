@@ -35,7 +35,10 @@ class MarkingSheet extends StatefulWidget {
   final int points;
   final List<PenStroke> strokes;
   final ValueChanged<List<PenStroke>> onStrokes;
-  final MarkTool tool;
+
+  /// Null while the keyboard is up and the tools are out of reach. A tap on the
+  /// page then only puts the keyboard away.
+  final MarkTool? tool;
 
   /// Null until one is given.
   final double? score;
@@ -88,9 +91,11 @@ class _MarkingSheetState extends State<MarkingSheet> {
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
-                onTapUp: widget.tool == MarkTool.tick
-                    ? (d) => _stamp(d.localPosition, width)
-                    : null,
+                onTapUp: switch (widget.tool) {
+                  MarkTool.tick => (d) => _stamp(d.localPosition, width),
+                  MarkTool.pen => null,
+                  null => (_) => widget.commentFocus.unfocus(),
+                },
                 child: PenPad(
                   strokes: drawing
                       ? widget.strokes.sublist(0, widget.strokes.length - 1)
