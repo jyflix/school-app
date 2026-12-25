@@ -205,14 +205,18 @@ class _StudentWorkState extends State<StudentWork>
   static bool _isOpen(HomeworkStatus status) =>
       status == HomeworkStatus.todo || status == HomeworkStatus.overdue;
 
-  /// Remembers that they have opened this page the way it is now. A store
-  /// cannot change while a page is being built, so it does that right after.
+  /// Remembers that they have opened this page the way it is now, and so read
+  /// the news about it. A parent may have turned to it from another child's. A
+  /// store cannot change while a page is being built, so it does that right
+  /// after.
   void _remember(String personId) {
     final store = context.read<HomeworkStore>();
+    final inbox = context.read<InboxStore>();
     final student = widget.student.id;
-    if (store.hasSeen(_homeworkId, student, personId)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) store.markSeen(_homeworkId, student, personId);
+      if (!mounted) return;
+      store.markSeen(_homeworkId, student, personId);
+      inbox.markAbout(personId, 'homework:$_homeworkId/$student');
     });
   }
 
@@ -249,7 +253,7 @@ class _StudentWorkState extends State<StudentWork>
           ],
           controller: _scroll,
           bottom: open && own ? _handInBar() : null,
-          children: [
+          children: slideToChild(student, [
             ChildSwitch(among: widget.copies),
             ...switch (status) {
               _ when open && own => [
@@ -328,7 +332,7 @@ class _StudentWorkState extends State<StudentWork>
                 const SizedBox.shrink(),
               ],
             },
-          ],
+          ]),
         ),
         if (_sent case final sent?)
           Positioned.fill(

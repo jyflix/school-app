@@ -142,9 +142,10 @@ class SheetWriting extends StatelessWidget {
           ),
         ),
       if (onViewPhoto case final view?)
+        // Across from the other, as a low photo has no room for two on one side.
         Positioned(
           bottom: PhotoButton.inset,
-          right: PhotoButton.inset,
+          left: PhotoButton.inset,
           child: PhotoButton(
             icon: Symbols.zoom_in_rounded,
             label: 'Look closer at the photo',

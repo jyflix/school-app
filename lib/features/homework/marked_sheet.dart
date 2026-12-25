@@ -73,9 +73,17 @@ class _MarkedSheetState extends State<MarkedSheet>
       ..forward(from: 0);
   }
 
+  /// Its button and the one that plays the marks again take each other's place,
+  /// so each lets the second half of a double tap go by.
   void _skip() {
+    TapGuard.of(context)?.hold();
     _controller.value = 1;
     _bringIntoView();
+  }
+
+  void _playAgain() {
+    TapGuard.of(context)?.hold();
+    _start();
   }
 
   void _follow() {
@@ -218,7 +226,7 @@ class _MarkedSheetState extends State<MarkedSheet>
                     small: true,
                     kind: ButtonKind.plain,
                     icon: Symbols.replay_rounded,
-                    onPressed: _start,
+                    onPressed: _playAgain,
                   ),
           ),
       ],
