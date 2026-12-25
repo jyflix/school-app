@@ -72,14 +72,12 @@ class _NoticesPageState extends State<NoticesPage> {
             moment: 1.25,
           )
         else
-          AnimatedSwitcher(
-            duration: context.motion(Motion.base),
-            transitionBuilder: crossFade,
-            layoutBuilder: (current, previous) => Stack(
-              alignment: Alignment.topCenter,
-              children: [...previous, ?current],
+          FeltBoard(
+            padding: EdgeInsets.zero,
+            child: SwapBlock(
+              value: topic,
+              child: Padding(padding: FeltBoard.margin, child: _Papers(shown)),
             ),
-            child: _Board(shown, key: ValueKey(topic)),
           ),
         // Room for the button that floats over the board.
         if (canPost(me.role)) const SizedBox(height: 64),
@@ -88,82 +86,81 @@ class _NoticesPageState extends State<NoticesPage> {
   }
 }
 
-class _Board extends StatelessWidget {
-  const _Board(this.notices, {super.key});
+/// The notices as they hang on the board.
+class _Papers extends StatelessWidget {
+  const _Papers(this.notices);
 
   final List<Notice> notices;
 
   @override
   Widget build(BuildContext context) {
     final roomy = MediaQuery.textScalerOf(context).scale(10) <= 13;
-    return FeltBoard(
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final columns = !roomy
-              ? 1
-              : box.maxWidth > 520
-              ? 3
-              : 2;
-          final wide = [
-            for (final n in notices)
-              if (n.pinned || columns == 1) n,
-          ];
-          final rest = [
-            for (final n in notices)
-              if (!n.pinned && columns > 1) n,
-          ];
-          // Each paper goes under the shortest column, so the board stays even
-          // and still reads newest first.
-          final stacks = List.generate(columns, (_) => <(int, Notice)>[]);
-          final heights = List.filled(columns, 0.0);
-          for (final (i, n) in rest.indexed) {
-            var c = 0;
-            for (var k = 1; k < columns; k++) {
-              if (heights[k] < heights[c] - 1) c = k;
-            }
-            stacks[c].add((i + wide.length, n));
-            heights[c] +=
-                74 +
-                (n.title.length / 15).ceil() * 20 +
-                (n.body.length / 19).ceil().clamp(0, 4) * 19;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = !roomy
+            ? 1
+            : box.maxWidth > 520
+            ? 3
+            : 2;
+        final wide = [
+          for (final n in notices)
+            if (n.pinned || columns == 1) n,
+        ];
+        final rest = [
+          for (final n in notices)
+            if (!n.pinned && columns > 1) n,
+        ];
+        // Each paper goes under the shortest column, so the board stays even
+        // and still reads newest first.
+        final stacks = List.generate(columns, (_) => <(int, Notice)>[]);
+        final heights = List.filled(columns, 0.0);
+        for (final (i, n) in rest.indexed) {
+          var c = 0;
+          for (var k = 1; k < columns; k++) {
+            if (heights[k] < heights[c] - 1) c = k;
           }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
-            children: [
-              for (final (i, n) in wide.indexed)
-                Reveal(
-                  key: ValueKey(n.id),
-                  order: i,
-                  from: const Offset(0, -26),
-                  child: _Paper(n, wide: true, tilt: roomy),
-                ),
-              if (rest.isNotEmpty)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 12,
-                  children: [
-                    for (final stack in stacks)
-                      Expanded(
-                        child: Column(
-                          spacing: 14,
-                          children: [
-                            for (final (i, n) in stack)
-                              Reveal(
-                                key: ValueKey(n.id),
-                                order: i,
-                                from: const Offset(0, -26),
-                                child: _Paper(n),
-                              ),
-                          ],
-                        ),
+          stacks[c].add((i + wide.length, n));
+          heights[c] +=
+              74 +
+              (n.title.length / 15).ceil() * 20 +
+              (n.body.length / 19).ceil().clamp(0, 4) * 19;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            for (final (i, n) in wide.indexed)
+              Reveal(
+                key: ValueKey(n.id),
+                order: i,
+                from: const Offset(0, -26),
+                child: _Paper(n, wide: true, tilt: roomy),
+              ),
+            if (rest.isNotEmpty)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  for (final stack in stacks)
+                    Expanded(
+                      child: Column(
+                        spacing: 14,
+                        children: [
+                          for (final (i, n) in stack)
+                            Reveal(
+                              key: ValueKey(n.id),
+                              order: i,
+                              from: const Offset(0, -26),
+                              child: _Paper(n),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
-            ],
-          );
-        },
-      ),
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
     );
   }
 }

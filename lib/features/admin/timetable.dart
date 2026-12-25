@@ -303,8 +303,9 @@ class _TimetablePageState extends State<TimetablePage> {
           onMove: _editing ? _move : null,
           onHover: _hover,
         ),
-        if (!_editing)
-          Padding(
+        Unfold(
+          open: !_editing,
+          child: Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Swap(
               value: _view,
@@ -316,6 +317,7 @@ class _TimetablePageState extends State<TimetablePage> {
               ),
             ),
           ),
+        ),
       ]),
     );
   }

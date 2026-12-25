@@ -117,14 +117,18 @@ class PersonPage extends StatelessWidget {
       selectedId: s.classId,
     );
     if (to == null || to.id == s.classId || !context.mounted) return;
-    final directory = context.read<DirectoryStore>()
-      ..moveToClass(s.id, to.id, by: context.read<SessionStore>().me.id);
+    final directory = context.read<DirectoryStore>();
+    final news = directory.moveToClass(
+      s.id,
+      to.id,
+      by: context.read<SessionStore>().me.id,
+    );
     Haptic.success(context);
     Toast.show(
       context,
       '${s.firstName} is in ${to.id} now',
       action: 'Undo',
-      onAction: () => directory.undoMove(s),
+      onAction: () => directory.undoMove(s, news),
     );
   }
 

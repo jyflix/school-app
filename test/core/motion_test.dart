@@ -4,33 +4,9 @@ import 'package:school_app/core/core.dart';
 import 'package:school_app/features/account/inbox.dart';
 
 import '../support/harness.dart';
+import '../support/page_steps.dart';
 
 void main() {
-  /// Shows [build] with a value the test can change.
-  Future<void Function(T)> pumpWith<T>(
-    WidgetTester tester,
-    T first,
-    Widget Function(BuildContext context, T value) build, {
-    bool calm = false,
-  }) async {
-    useScreen(tester, Screens.phone);
-    final value = ValueNotifier(first);
-    addTearDown(value.dispose);
-    await pumpPage(
-      tester,
-      demoSchool(),
-      Scaffold(
-        body: ValueListenableBuilder(
-          valueListenable: value,
-          builder: (context, v, _) => build(context, v),
-        ),
-      ),
-      calm: calm,
-    );
-    await settle(tester, 600);
-    return (v) => value.value = v;
-  }
-
   group('a folding column', () {
     Widget column(BuildContext context, List<int> rows) => ListView(
       padding: EdgeInsets.zero,

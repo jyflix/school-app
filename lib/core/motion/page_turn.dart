@@ -37,6 +37,7 @@ class PageTurn extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    final leaving = animation.status == AnimationStatus.reverse;
     final swiped = route.popGestureInProgress;
     final still = context.calm && !swiped;
     final arriving =
@@ -47,8 +48,15 @@ class PageTurn extends PageTransitionsBuilder {
     return IgnorePointer(
       ignoring: !swiped && (arriving || uncovered),
       child: FadeTransition(
+        // Either way it is done halfway, and going back starts at once.
         opacity: still
-            ? animation.drive(CurveTween(curve: const Interval(0, .5)))
+            ? animation.drive(
+                CurveTween(
+                  curve: leaving
+                      ? const Interval(.5, 1)
+                      : const Interval(0, .5),
+                ),
+              )
             : kAlwaysCompleteAnimation,
         child: _usual.buildTransitions(
           route,

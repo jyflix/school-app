@@ -50,13 +50,14 @@ class _StillMarkingState extends State<StillMarking> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Rows(
+        Rows.folding(
           indent: 58,
           children: [
             for (final MapEntry(key: id, value: papers)
                 in _all ? teachers : teachers.take(_few))
               if (directory.find(id) case final gone? when !gone.active)
                 RowTile(
+                  key: ValueKey(id),
                   leading: Avatar(gone),
                   title: '${gone.displayName} has left',
                   subtitle:
@@ -66,6 +67,7 @@ class _StillMarkingState extends State<StillMarking> {
                 )
               else
                 AskRow(
+                  key: ValueKey(id ?? 'nobody'),
                   person: directory.find(id),
                   title: directory.find(id)?.displayName ?? 'No teacher',
                   subtitle: _bySubject(papers),

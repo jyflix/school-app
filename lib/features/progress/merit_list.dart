@@ -77,11 +77,12 @@ class _MeritListState extends State<MeritList> {
               ),
             )
           else
-            Rows(
+            Rows.folding(
               indent: 58,
               children: [
                 for (final m in _all ? merits : merits.take(_few))
                   RowTile(
+                    key: ValueKey(m.id),
                     leading: _Points(m.points),
                     title: m.reason,
                     subtitle:

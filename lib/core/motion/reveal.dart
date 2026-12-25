@@ -143,8 +143,9 @@ class Swap extends StatelessWidget {
   );
 }
 
-/// Fades a list in as one piece, from a little lower, whenever [value] changes:
-/// a different filter, and so different rows.
+/// Trades one list for another whenever [value] changes: a different filter, and
+/// so different rows. The old rows fade out as one piece, and the new ones fade
+/// in from a little lower.
 class FreshSliver extends StatefulWidget {
   const FreshSliver({super.key, required this.value, required this.sliver});
 
@@ -157,16 +158,34 @@ class FreshSliver extends StatefulWidget {
 
 class _FreshSliverState extends State<FreshSliver>
     with SingleTickerProviderStateMixin {
+  /// How much of the time the old rows get.
+  static const _turn = .3;
+
   late final _t = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 200),
+    duration: Motion.base,
     value: 1,
   );
+
+  /// The old rows, for as long as they are on their way out.
+  Widget? _old;
+
+  @override
+  void initState() {
+    super.initState();
+    _t.addListener(() {
+      if (_old != null && _t.value >= _turn) setState(() => _old = null);
+    });
+  }
 
   @override
   void didUpdateWidget(FreshSliver old) {
     super.didUpdateWidget(old);
-    if (old.value != widget.value && !context.calm) _t.forward(from: 0);
+    if (old.value == widget.value || context.calm) return;
+    // Changed again before the first rows were gone: they just go on.
+    if (_old != null) return;
+    _old = old.sliver;
+    _t.forward(from: _turn * (1 - (_t.value - _turn) / (1 - _turn)));
   }
 
   @override
@@ -176,19 +195,32 @@ class _FreshSliverState extends State<FreshSliver>
   }
 
   @override
-  Widget build(BuildContext context) => SliverFadeTransition(
-    opacity: _t,
-    sliver: AnimatedBuilder(
-      animation: _t,
-      builder: (context, sliver) => SliverPadding(
-        padding: EdgeInsets.only(
-          top: 8 * (1 - Motion.enter.transform(_t.value)),
-        ),
-        sliver: sliver,
+  Widget build(BuildContext context) {
+    final old = _old;
+    return SliverFadeTransition(
+      opacity: _t.drive(
+        old == null
+            ? CurveTween(curve: const Interval(_turn, 1))
+            : Tween<double>(
+                begin: 1,
+                end: 0,
+              ).chain(CurveTween(curve: const Interval(0, _turn))),
       ),
-      child: widget.sliver,
-    ),
-  );
+      sliver: SliverIgnorePointer(
+        ignoring: old != null,
+        sliver: AnimatedBuilder(
+          animation: _t,
+          builder: (context, sliver) => SliverPadding(
+            padding: EdgeInsets.only(
+              top: old == null ? 8 * (1 - Motion.enter.transform(_t.value)) : 0,
+            ),
+            sliver: sliver,
+          ),
+          child: old ?? widget.sliver,
+        ),
+      ),
+    );
+  }
 }
 
 /// Clips top and bottom only, so glyphs may overhang the sides.
@@ -203,11 +235,17 @@ class _LooseSides extends CustomClipper<Rect> {
   bool shouldReclip(_LooseSides oldClipper) => false;
 }
 
-/// The plain fade of an [AnimatedSwitcher] whose children have keys. The one it
-/// has by itself takes the key of the child along, so going there and back
-/// before the first fade is over would leave it with two of the same.
+/// The plain fade of an [AnimatedSwitcher] whose children have keys, for two
+/// that look much the same. The one it has by itself takes the key of the child
+/// along, so going there and back before the first fade is over would leave it
+/// with two of the same.
 Widget crossFade(Widget child, Animation<double> animation) =>
     FadeTransition(opacity: animation, child: child);
+
+/// A [crossFade] for two that say different things. One has all but gone before
+/// the other can be read, so words are never printed over each other.
+Widget fadeThrough(Widget child, Animation<double> animation) =>
+    crossFade(child, animation.drive(CurveTween(curve: const Interval(.4, 1))));
 
 /// Opens and closes a section with a height and fade change.
 class Unfold extends StatefulWidget {

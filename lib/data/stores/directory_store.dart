@@ -234,14 +234,16 @@ class DirectoryStore extends SchoolStore {
   }
 
   /// Moves a student to another class, where they get the next roll number, and
-  /// tells them, their family and whoever looks after the class.
-  void moveToClass(String studentId, String classId, {String? by}) {
+  /// tells them, their family and whoever looks after the class. That takes the
+  /// place of the news of their last move, which is returned for [undoMove].
+  List<AppAlert> moveToClass(String studentId, String classId, {String? by}) {
     final s = student(studentId);
-    if (s.classId == classId) return;
+    if (s.classId == classId) return const [];
     updatePerson(
       s.copyWith(classId: classId, roll: _nextRoll(classId), movedOn: now),
     );
     final lead = leadOf(classId);
+    final earlier = inbox.about(_move(studentId));
     inbox
       ..withdraw(_move(studentId))
       ..notify(
@@ -261,6 +263,7 @@ class DirectoryStore extends SchoolStore {
         about: _move(studentId),
       );
     _tellLead(studentId, 'They come from ${s.classId}.', by: by);
+    return earlier;
   }
 
   /// The number after the highest in a class. Those who have left the school
@@ -286,10 +289,12 @@ class DirectoryStore extends SchoolStore {
   }
 
   /// Puts a student back as they were [before] a move, as if it had not
-  /// happened.
-  void undoMove(Student before) {
+  /// happened. [news] is what the move took the place of.
+  void undoMove(Student before, [List<AppAlert> news = const []]) {
     updatePerson(before);
-    inbox.withdraw(_move(before.id));
+    inbox
+      ..withdraw(_move(before.id))
+      ..putBack(news);
   }
 
   static String _move(String studentId) => 'move/$studentId';

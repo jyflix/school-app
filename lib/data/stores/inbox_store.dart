@@ -33,6 +33,10 @@ class InboxStore extends SchoolStore {
   Iterable<AppAlert> toldAbout(String personId, String about) =>
       _alerts.where((a) => a.personId == personId && a.about == about);
 
+  /// All that anyone was told about a record.
+  List<AppAlert> about(String record) =>
+      _alerts.where((a) => a.about == record).toList();
+
   /// Who has news about a record that they have not read yet.
   Set<String> unreadBy(String about) => {
     for (final a in _alerts)
@@ -91,6 +95,12 @@ class InboxStore extends SchoolStore {
       for (final a in sent)
         if (a.read) a.personId,
     };
+  }
+
+  /// Brings back news that was taken back, for when what replaced it is undone.
+  void putBack(List<AppAlert> news) {
+    if (news.isEmpty) return;
+    commit(() => _alerts = _trim([...news, ..._alerts]));
   }
 
   /// Puts other words into what was sent, where [change] has any. That is not

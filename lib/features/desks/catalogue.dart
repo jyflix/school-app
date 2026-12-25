@@ -53,32 +53,35 @@ List<Widget> catalogue(
         onChanged: onPick,
       ),
     ),
-    if (asList)
-      FreshSliver(
-        value: pick,
-        sliver: PageFrame.gutter(
-          context,
-          sliver: SliverList.separated(
-            itemCount: books.length,
-            separatorBuilder: (_, _) =>
-                Divider(indent: 56, height: 1, color: context.colors.line),
-            itemBuilder: (context, i) =>
-                _ListedBook(books[i], place: place, times: times[books[i].id]),
-          ),
-        ),
-      )
-    else
-      SliverToBoxAdapter(
-        child: Bookcase(
-          books: books,
-          place: place,
-          margin: side,
-          newcomer: newcomer,
-          tab: pick.popular
-              ? (book, _) => '${times[book.id]}\u00d7'
-              : Bookcase.shelfMark,
-        ),
-      ),
+    FreshSliver(
+      // On the shelves the books make way for each other themselves.
+      value: asList ? pick : null,
+      sliver: asList
+          ? PageFrame.gutter(
+              context,
+              sliver: SliverList.separated(
+                itemCount: books.length,
+                separatorBuilder: (_, _) =>
+                    Divider(indent: 56, height: 1, color: context.colors.line),
+                itemBuilder: (context, i) => _ListedBook(
+                  books[i],
+                  place: place,
+                  times: times[books[i].id],
+                ),
+              ),
+            )
+          : SliverToBoxAdapter(
+              child: Bookcase(
+                books: books,
+                place: place,
+                margin: side,
+                newcomer: newcomer,
+                tab: pick.popular
+                    ? (book, _) => '${times[book.id]}\u00d7'
+                    : Bookcase.shelfMark,
+              ),
+            ),
+    ),
     if (books.isEmpty)
       const SliverToBoxAdapter(
         child: EmptyState(

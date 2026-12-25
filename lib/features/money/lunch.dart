@@ -288,20 +288,12 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
               ordered: order != null,
               open: can,
             ),
-            AnimatedSwitcher(
+            SwapBlock(
               // The page slides over to another child, and their menu with it.
-              // Only the menus of two days fade into each other.
+              // Only the menus of two days are swapped here.
               key: ValueKey(student.id),
-              duration: context.motion(Motion.base),
-              switchInCurve: Motion.enter,
-              switchOutCurve: Motion.exit,
-              transitionBuilder: crossFade,
-              layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.topCenter,
-                children: [...previous, ?current],
-              ),
+              value: (day, _turns),
               child: LunchMenu(
-                key: ValueKey((student.id, day, _turns)),
                 student: student,
                 day: day,
                 placeOf: _menuKeys(day),

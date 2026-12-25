@@ -84,14 +84,13 @@ class _WaitingQuestionState extends State<WaitingQuestion> {
         : null;
     final first = person?.firstName ?? 'this student';
     final below = context.largeText;
-    final answer = doubt.isAnswered || _writing
-        ? null
-        : AppButton(
-            'Answer',
-            small: true,
-            kind: ButtonKind.soft,
-            onPressed: _write,
-          );
+    final open = !doubt.isAnswered && !_writing;
+    final answer = AppButton(
+      'Answer',
+      small: true,
+      kind: ButtonKind.soft,
+      onPressed: _write,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -120,88 +119,106 @@ class _WaitingQuestionState extends State<WaitingQuestion> {
                         : '$room, ${context.fmt.dayTimeInline(doubt.askedAt)}',
                     style: type.small,
                   ),
-                  if (below && answer != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: answer,
+                  if (below)
+                    Unfold(
+                      open: open,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: answer,
+                      ),
                     ),
                 ],
               ),
             ),
-            if (!below && answer != null) ...[
+            if (!below) ...[
               const SizedBox(width: 10),
-              answer,
+              Swap(
+                value: open,
+                // Keeps its room, so that the name beside it stays as it is.
+                child: Visibility(
+                  visible: open,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: answer,
+                ),
+              ),
             ],
           ],
         ),
-        if (doubt.isAnswered)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 24, top: 14),
-            child: SpeakUp(
-              mine: true,
-              child: Bubble(
-                mine: true,
-                child: Text(
-                  doubt.answer!,
-                  style: type.body.copyWith(color: p.onAccent),
-                ),
-              ),
-            ),
-          )
-        else
-          Unfold(
-            open: _writing,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Shake(
-                    trigger: _refusals,
-                    child: AppField(
-                      controller: _answer,
-                      focusNode: _focus,
-                      hint: 'Your answer to $first',
-                      lines: 3,
-                      error: _problem,
-                      onChanged: (text) {
-                        context
-                                .read<LearningStore>()
-                                .answerDrafts[widget.doubt.id] =
-                            text;
-                        if (_problem != null) setState(() => _problem = null);
-                      },
+        Unfold(
+          open: !open,
+          child: SwapBlock(
+            value: doubt.isAnswered,
+            child: doubt.isAnswered
+                ? Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 24,
+                      top: 14,
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    spacing: 8,
-                    children: [
-                      Expanded(
-                        child: AppButton(
-                          'Send to $first',
-                          small: true,
-                          wide: true,
-                          onPressed: _send,
+                    child: SpeakUp(
+                      mine: true,
+                      child: Bubble(
+                        mine: true,
+                        child: Text(
+                          doubt.answer!,
+                          style: type.body.copyWith(color: p.onAccent),
                         ),
                       ),
-                      if (!widget.writing)
-                        AppButton(
-                          'Not now',
-                          small: true,
-                          kind: ButtonKind.plain,
-                          onPressed: () {
-                            _focus.unfocus();
-                            setState(() => _writing = false);
-                          },
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+                    ),
+                  )
+                : _box(first),
           ),
+        ),
       ],
     );
   }
+
+  Widget _box(String first) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Shake(
+          trigger: _refusals,
+          child: AppField(
+            controller: _answer,
+            focusNode: _focus,
+            hint: 'Your answer to $first',
+            lines: 3,
+            error: _problem,
+            onChanged: (text) {
+              context.read<LearningStore>().answerDrafts[widget.doubt.id] =
+                  text;
+              if (_problem != null) setState(() => _problem = null);
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: AppButton(
+                'Send to $first',
+                small: true,
+                wide: true,
+                onPressed: _send,
+              ),
+            ),
+            if (!widget.writing)
+              AppButton(
+                'Not now',
+                small: true,
+                kind: ButtonKind.plain,
+                onPressed: () {
+                  _focus.unfocus();
+                  setState(() => _writing = false);
+                },
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 }

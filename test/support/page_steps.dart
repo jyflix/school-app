@@ -46,3 +46,28 @@ Future<void> press(WidgetTester tester, Finder what, [int ms = 1200]) async {
   await tester.tap(what);
   await settle(tester, ms);
 }
+
+/// Shows [build] with a value the test can change.
+Future<void Function(T)> pumpWith<T>(
+  WidgetTester tester,
+  T first,
+  Widget Function(BuildContext context, T value) build, {
+  bool calm = false,
+}) async {
+  useScreen(tester, Screens.phone);
+  final value = ValueNotifier(first);
+  addTearDown(value.dispose);
+  await pumpPage(
+    tester,
+    demoSchool(),
+    Scaffold(
+      body: ValueListenableBuilder(
+        valueListenable: value,
+        builder: (context, v, _) => build(context, v),
+      ),
+    ),
+    calm: calm,
+  );
+  await settle(tester, 600);
+  return (v) => value.value = v;
+}

@@ -38,11 +38,7 @@ class LearnPage extends StatelessWidget {
     return PageFrame(
       title: Feature.learn.title,
       children: [
-        AnimatedSwitcher(
-          duration: context.motion(Motion.slow),
-          transitionBuilder: crossFade,
-          child: DoNow(suggestion, key: ValueKey(suggestion?.id)),
-        ),
+        DoNow(suggestion),
         _Shelf(me),
         if (subjects.isNotEmpty)
           Section(
@@ -107,40 +103,45 @@ class DoNow extends StatelessWidget {
       borderRadius: BorderRadius.circular(Corners.panel),
       child: ColoredBox(
         color: p.hill,
-        child: Stack(
-          children: [
-            Positioned.fill(child: CustomPaint(painter: _DeskPainter(p))),
-            if (s != null && !large)
-              Positioned(
-                right: -20,
-                bottom: -26,
-                child: _Laid(
-                  child: StudyMark(
-                    s.kind,
-                    s.subjectId,
-                    size: 158,
-                    onHill: true,
+        child: CustomPaint(
+          painter: _DeskPainter(p),
+          child: SwapBlock(
+            value: s?.id,
+            child: Stack(
+              children: [
+                if (s != null && !large)
+                  Positioned(
+                    right: -20,
+                    bottom: -26,
+                    child: _Laid(
+                      child: StudyMark(
+                        s.kind,
+                        s.subjectId,
+                        size: 158,
+                        onHill: true,
+                      ),
+                    ),
+                  ),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ...heading,
+                      // Only this part has the drawing beside it.
+                      Padding(
+                        padding: EdgeInsets.only(
+                          right: s != null && !large ? 112 : 0,
+                        ),
+                        child: rest,
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ...heading,
-                  // Only this part has the drawing beside it.
-                  Padding(
-                    padding: EdgeInsets.only(
-                      right: s != null && !large ? 112 : 0,
-                    ),
-                    child: rest,
-                  ),
-                ],
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -207,13 +207,15 @@ class _CheckState extends State<_Check> {
           if (showResult)
             CheckResult(today, onAgain: () => _startAgain(today))
           else ...[
-            if (asList)
-              Shake(
-                trigger: _nudge,
-                child: WalkList(marks: _marks, onMark: _mark),
-              )
-            else
-              WalkRound(marks: _marks, onMark: _mark, nudge: _nudge),
+            SwapBlock(
+              value: asList,
+              child: asList
+                  ? Shake(
+                      trigger: _nudge,
+                      child: WalkList(marks: _marks, onMark: _mark),
+                    )
+                  : WalkRound(marks: _marks, onMark: _mark, nudge: _nudge),
+            ),
             if (_tried && _marks.containsValue(null))
               Padding(
                 padding: const EdgeInsets.only(top: 12),

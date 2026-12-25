@@ -171,8 +171,9 @@ class _AddBookPageState extends State<AddBookPage> {
     return KeepWriting(
       fields: [_title, _author, _year, _pages, _shelf, _blurb],
       begun: () => !listEquals(_said, _first),
-      loss: 'What you changed will be lost.',
-      stay: 'Stay here',
+      loss:
+          'What you ${widget.book == null ? 'wrote' : 'changed'} will be lost.',
+      stay: widget.book == null ? 'Keep writing' : 'Stay here',
       child: PageFrame(
         title: widget.book == null ? 'Add a book' : 'Change this book',
         bottom: AppButton(

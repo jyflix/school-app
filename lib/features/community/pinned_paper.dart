@@ -103,11 +103,9 @@ class Pin extends StatelessWidget {
 
 /// The felt behind the notices.
 class FeltBoard extends StatelessWidget {
-  const FeltBoard({
-    super.key,
-    required this.child,
-    this.padding = const EdgeInsets.fromLTRB(12, 12, 12, 16),
-  });
+  const FeltBoard({super.key, required this.child, this.padding = margin});
+
+  static const margin = EdgeInsets.fromLTRB(12, 12, 12, 16);
 
   final Widget child;
   final EdgeInsets padding;

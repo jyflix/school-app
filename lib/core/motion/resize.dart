@@ -8,6 +8,7 @@ class Resize extends StatelessWidget {
     super.key,
     required this.child,
     this.duration = Motion.base,
+    this.curve = Motion.enter,
     this.alignment = Alignment.topCenter,
     this.clip = Clip.hardEdge,
     this.onEnd,
@@ -15,6 +16,7 @@ class Resize extends StatelessWidget {
 
   final Widget child;
   final Duration duration;
+  final Curve curve;
   final AlignmentGeometry alignment;
   final Clip clip;
   final VoidCallback? onEnd;
@@ -27,7 +29,7 @@ class Resize extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSize(
     duration: context.calm ? _atOnce : duration,
-    curve: Motion.enter,
+    curve: curve,
     alignment: alignment,
     clipBehavior: clip,
     onEnd: onEnd,

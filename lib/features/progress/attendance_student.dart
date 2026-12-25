@@ -302,11 +302,15 @@ class _DaysState extends State<_Days> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Rows(
+                Rows.folding(
                   indent: 38,
                   children: [
                     for (final spell in _all ? spells : spells.take(_few))
-                      _SpellRow(spell, onTap: () => _show(spell)),
+                      _SpellRow(
+                        spell,
+                        key: ValueKey(spell.from),
+                        onTap: () => _show(spell),
+                      ),
                   ],
                 ),
                 if (spells.length > _few)
@@ -334,7 +338,7 @@ class _DaysState extends State<_Days> {
 }
 
 class _SpellRow extends StatelessWidget {
-  const _SpellRow(this.spell, {required this.onTap});
+  const _SpellRow(this.spell, {super.key, required this.onTap});
 
   final Spell spell;
   final VoidCallback onTap;

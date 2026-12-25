@@ -101,6 +101,18 @@ void main() {
       expect(news(Cast.anita), heard);
     });
 
+    test('undone after an earlier one leaves the news of that one', () {
+      s.directory.moveToClass(Cast.maya, '8A');
+      final before = s.directory.student(Cast.maya);
+      final heard = news(Cast.maya), unread = s.inbox.unread(Cast.maya);
+      final earlier = s.directory.moveToClass(Cast.maya, '7B');
+      expect(news(Cast.maya), isNot(contains('You are in 8A now')));
+      s.directory.undoMove(before, earlier);
+      expect(s.directory.student(Cast.maya).classId, '8A');
+      expect(news(Cast.maya), heard);
+      expect(s.inbox.unread(Cast.maya), unread);
+    });
+
     test('gives nobody the number of someone who has left the class', () {
       final last = s.directory.studentsIn('8A').last;
       s.directory

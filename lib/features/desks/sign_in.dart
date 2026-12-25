@@ -124,26 +124,29 @@ class _SignInPageState extends State<SignInPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: context.motion(Motion.base),
-    transitionBuilder: crossFade,
-    child: switch (_printing) {
-      final visitor? => Scaffold(
-        key: const ValueKey('badge'),
-        backgroundColor: context.colors.canvas,
-        body: BadgePrinting(
-          visitor,
-          place: widget.place,
-          onDone: () {
-            // Someone may have gone back already.
-            if (ModalRoute.of(context)?.isCurrent ?? false) {
-              Navigator.pop(context);
-            }
-          },
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.colors.canvas,
+    child: AnimatedSwitcher(
+      duration: context.motion(Motion.base),
+      transitionBuilder: fadeThrough,
+      child: switch (_printing) {
+        final visitor? => Scaffold(
+          key: const ValueKey('badge'),
+          backgroundColor: context.colors.canvas,
+          body: BadgePrinting(
+            visitor,
+            place: widget.place,
+            onDone: () {
+              // Someone may have gone back already.
+              if (ModalRoute.of(context)?.isCurrent ?? false) {
+                Navigator.pop(context);
+              }
+            },
+          ),
         ),
-      ),
-      null => _form(),
-    },
+        null => _form(),
+      },
+    ),
   );
 
   Widget _form() {

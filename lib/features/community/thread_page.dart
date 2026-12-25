@@ -150,17 +150,18 @@ class _ThreadPageState extends State<ThreadPage> {
                       },
                     ),
             ),
-            if (over)
-              _Over(thread.isGroup ? 'Everyone else' : title)
-            else
-              Composer(
-                about: thread.id,
-                hint: 'Message $title',
-                quick: last == null || last.senderId == me
-                    ? const []
-                    : const ['Thank you', 'Got it', 'Can we talk later?'],
-                onSend: _send,
-              ),
+            ToastFloor(
+              child: over
+                  ? _Over(thread.isGroup ? 'Everyone else' : title)
+                  : Composer(
+                      about: thread.id,
+                      hint: 'Message $title',
+                      quick: last == null || last.senderId == me
+                          ? const []
+                          : const ['Thank you', 'Got it', 'Can we talk later?'],
+                      onSend: _send,
+                    ),
+            ),
           ],
         ),
       ),

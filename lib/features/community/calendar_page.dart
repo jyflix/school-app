@@ -155,31 +155,26 @@ class _CalendarPageState extends State<CalendarPage> {
               ? fmt.weekday(day)
               : fmt.day(day),
           top: 18,
-          child: AnimatedSwitcher(
-            duration: context.motion(Motion.base),
-            switchInCurve: Motion.enter,
-            layoutBuilder: (current, previous) =>
-                Stack(alignment: Alignment.topCenter, children: [?current]),
-            child: KeyedSubtree(
-              key: ValueKey(day),
-              child: onDay.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        day.weekday > DateTime.friday
-                            ? 'No school. Nothing planned.'
-                            : 'Nothing planned.',
-                        style: context.type.body.copyWith(color: p.inkSoft),
-                      ),
-                    )
-                  : Rows(
-                      indent: 26,
-                      children: [
-                        for (final (i, e) in onDay.indexed)
-                          Reveal(order: i, child: _DayEntry(e)),
-                      ],
+          child: SwapBlock(
+            value: day,
+            duration: Motion.base,
+            child: onDay.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      day.weekday > DateTime.friday
+                          ? 'No school. Nothing planned.'
+                          : 'Nothing planned.',
+                      style: context.type.body.copyWith(color: p.inkSoft),
                     ),
-            ),
+                  )
+                : Rows(
+                    indent: 26,
+                    children: [
+                      for (final (i, e) in onDay.indexed)
+                        Reveal(order: i, child: _DayEntry(e)),
+                    ],
+                  ),
           ),
         ),
         if (ahead.isNotEmpty)

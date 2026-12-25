@@ -172,7 +172,7 @@ class _DeckPageState extends State<DeckPage> {
                   Expanded(
                     child: AnimatedSwitcher(
                       duration: context.motion(Motion.slow),
-                      transitionBuilder: crossFade,
+                      transitionBuilder: fadeThrough,
                       // Only the round being played flies back to its deck,
                       // not one that is still on its way out.
                       layoutBuilder: (now, before) => Stack(

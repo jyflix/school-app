@@ -205,8 +205,8 @@ class _TripPageState extends State<TripPage> {
                               children: [
                                 const Simulated(),
                                 const SizedBox(height: 12),
-                                _Phase(
-                                  id: '${trip.id}/${trip.state.name}',
+                                SwapBlock(
+                                  value: (trip.id, trip.state),
                                   child: switch (trip.state) {
                                     TripState.waiting => BeforeRun(trip: trip),
                                     TripState.finished => AfterRun(trip: trip),
@@ -227,22 +227,29 @@ class _TripPageState extends State<TripPage> {
                       ],
                     ),
                   ),
-                  if (action != null)
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: p.canvas,
-                        border: Border(top: BorderSide(color: p.line)),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          side,
-                          12,
-                          side,
-                          12 + inset.bottom,
-                        ),
-                        child: SizedBox(width: double.infinity, child: action),
-                      ),
+                  ToastFloor(
+                    child: FoldingColumn(
+                      children: [
+                        if (action != null)
+                          DecoratedBox(
+                            key: const ValueKey('action'),
+                            decoration: BoxDecoration(
+                              color: p.canvas,
+                              border: Border(top: BorderSide(color: p.line)),
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                side,
+                                12,
+                                side,
+                                12 + inset.bottom,
+                              ),
+                              child: action,
+                            ),
+                          ),
+                      ],
                     ),
+                  ),
                 ],
               );
             },
@@ -251,27 +258,6 @@ class _TripPageState extends State<TripPage> {
       ),
     );
   }
-}
-
-/// Fades from one part of the run to the next.
-class _Phase extends StatelessWidget {
-  const _Phase({required this.id, required this.child});
-
-  final String id;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: context.motion(Motion.slow),
-    transitionBuilder: crossFade,
-    switchInCurve: const Interval(.4, 1, curve: Motion.enter),
-    switchOutCurve: const Interval(.6, 1),
-    layoutBuilder: (current, previous) => Stack(
-      alignment: Alignment.topCenter,
-      children: [...previous, ?current],
-    ),
-    child: KeyedSubtree(key: ValueKey(id), child: child),
-  );
 }
 
 /// The map. It folds up at a stop and as the page scrolls. The picture behind

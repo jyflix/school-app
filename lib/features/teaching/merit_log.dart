@@ -31,11 +31,13 @@ class MeritLog extends StatelessWidget {
               message: 'What you give is listed here, newest first.',
               compact: true,
             )
-          : Rows(
+          : Rows.folding(
               indent: 58,
               children: [
-                for (final batch in together.values.take(_show))
+                for (final MapEntry(key: once, value: batch)
+                    in together.entries.take(_show))
                   _LogRow(
+                    key: ValueKey(once),
                     batch.first,
                     students: [
                       for (final m in batch.reversed)
@@ -49,7 +51,7 @@ class MeritLog extends StatelessWidget {
 }
 
 class _LogRow extends StatelessWidget {
-  const _LogRow(this.merit, {required this.students});
+  const _LogRow(this.merit, {super.key, required this.students});
 
   final Merit merit;
   final List<Student> students;

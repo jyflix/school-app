@@ -180,7 +180,7 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
             IgnorePointer(ignoring: _pause.isAnimating, child: child),
         child: AnimatedSwitcher(
           duration: context.motion(Motion.base),
-          transitionBuilder: crossFade,
+          transitionBuilder: fadeThrough,
           child: done == null
               ? KeyedSubtree(key: ValueKey(_round), child: _run(context))
               : QuizResult(
@@ -288,15 +288,10 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
             ),
           ),
           const SizedBox(height: 18),
-          AnimatedSwitcher(
-            duration: context.motion(Motion.quick),
-            transitionBuilder: crossFade,
-            layoutBuilder: (current, old) => Stack(
-              alignment: Alignment.topCenter,
-              children: [...old, ?current],
-            ),
+          SwapBlock(
+            value: _index,
+            duration: Motion.base,
             child: _QuestionView(
-              key: ValueKey(_index),
               question: _question,
               choice: _choice,
               rightKey: _rightOptions[_index],
@@ -312,7 +307,6 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
 /// The words of a question and the answers to choose from.
 class _QuestionView extends StatelessWidget {
   const _QuestionView({
-    super.key,
     required this.question,
     required this.choice,
     required this.rightKey,

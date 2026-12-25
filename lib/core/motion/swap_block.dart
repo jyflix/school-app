@@ -20,33 +20,34 @@ class SwapBlock extends StatelessWidget {
   final Duration duration;
 
   @override
-  Widget build(BuildContext context) => Resize(
-    duration: duration,
-    child: AnimatedSwitcher(
-      duration: context.motion(duration),
-      switchInCurve: const Interval(.35, 1),
-      switchOutCurve: const Interval(.65, 1),
-      transitionBuilder: crossFade,
-      layoutBuilder: (current, previous) => Stack(
-        clipBehavior: Clip.none,
-        children: [
-          for (final block in [...previous, ?current])
-            // Only the new one counts for the height.
-            Positioned(
-              key: block.key,
-              top: block == current ? null : 0,
-              left: block == current ? null : 0,
-              right: block == current ? null : 0,
-              child: IgnorePointer(ignoring: block != current, child: block),
-            ),
-        ],
-      ),
-      // As wide as there is room, so that nothing starts off in a corner.
-      child: SizedBox(
-        key: ValueKey(value),
-        width: double.infinity,
-        child: child,
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: context.motion(duration),
+    transitionBuilder: fadeThrough,
+    layoutBuilder: (current, previous) => ClipRect(
+      // What was taller does not hang over the page below while it goes.
+      clipBehavior: previous.isEmpty ? Clip.none : Clip.hardEdge,
+      child: Resize(
+        duration: duration,
+        // Slow to start, so that what is below does not leap off with a block
+        // that is a lot taller.
+        curve: Motion.move,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (final block in [...previous, ?current])
+              // Only the new one counts for the height.
+              Positioned(
+                key: block.key,
+                top: block == current ? null : 0,
+                left: block == current ? null : 0,
+                right: block == current ? null : 0,
+                child: IgnorePointer(ignoring: block != current, child: block),
+              ),
+          ],
+        ),
       ),
     ),
+    // As wide as there is room, so that nothing starts off in a corner.
+    child: SizedBox(key: ValueKey(value), width: double.infinity, child: child),
   );
 }

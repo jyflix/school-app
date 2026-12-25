@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/app.dart';
@@ -300,5 +301,32 @@ void main() {
       expect(find.textContaining('is your class teacher'), findsNothing);
       expect(button('Write to Dr Cho'), findsOneWidget);
     });
+  });
+
+  testWidgets('a copied message says so above the box to reply in', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final thread = s.chat
+        .threadsFor(Cast.maya)
+        .firstWhere((t) => t.messages.last.senderId != Cast.maya);
+    await openPage(
+      tester,
+      s,
+      Feature.chat,
+      as: Cast.maya,
+      arg: thread.id,
+      size: Screens.phone,
+    );
+    await tester.longPress(find.text(thread.messages.last.text));
+    await settle(tester, 700);
+    expect(
+      tester.getRect(find.text('Message copied')).bottom,
+      lessThan(tester.getRect(find.text('Thank you')).top),
+    );
   });
 }

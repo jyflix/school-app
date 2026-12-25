@@ -166,10 +166,7 @@ class _TheRest extends StatelessWidget {
     constraints: const BoxConstraints(minHeight: 44),
     child: AnimatedSwitcher(
       duration: context.motion(Motion.base),
-      // One leaves before the other arrives, so their words never overlap.
-      switchInCurve: const Interval(.5, 1),
-      switchOutCurve: const Interval(.5, 1),
-      transitionBuilder: crossFade,
+      transitionBuilder: fadeThrough,
       child: waiting
           ? AppButton(
               exceptions ? 'Everyone else is here' : 'Everyone is here',

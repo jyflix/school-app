@@ -162,7 +162,11 @@ class PageFrame extends StatelessWidget {
                             ),
                           ...slivers,
                           SliverToBoxAdapter(
-                            child: SizedBox(
+                            // In step with what slides up at the bottom, or the
+                            // end of the page would jump first.
+                            child: AnimatedContainer(
+                              duration: context.motion(Motion.base),
+                              curve: Motion.move,
                               height:
                                   (bottom != null ? 24 : inset.bottom + 32) +
                                   (floating != null ? 76 : 0),

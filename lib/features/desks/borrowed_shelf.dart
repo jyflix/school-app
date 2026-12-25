@@ -182,25 +182,24 @@ class _Renew extends StatelessWidget {
       );
     }
     final block = library.renewBlock(loan.id);
-    return AnimatedSwitcher(
-      duration: context.motion(Motion.base),
-      transitionBuilder: crossFade,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topLeft,
-        children: [...previous, ?current],
+    return SwapBlock(
+      value: block == null,
+      duration: Motion.base,
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        heightFactor: 1,
+        child: block != null
+            ? Text(block, style: small)
+            : AppButton(
+                'Renew',
+                small: true,
+                kind: ButtonKind.soft,
+                onPressed: () {
+                  context.read<LibraryStore>().renew(loan.id);
+                  Haptic.success(context);
+                },
+              ),
       ),
-      child: block != null
-          ? Text(block, key: const ValueKey('no'), style: small)
-          : AppButton(
-              'Renew',
-              key: const ValueKey('yes'),
-              small: true,
-              kind: ButtonKind.soft,
-              onPressed: () {
-                context.read<LibraryStore>().renew(loan.id);
-                Haptic.success(context);
-              },
-            ),
     );
   }
 }
