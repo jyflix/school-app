@@ -1,8 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'roomy.dart';
 
 /// How wide [text] is on one line, at the phone's text size unless [scaler] says
 /// otherwise.
@@ -71,49 +70,148 @@ class FitText extends StatelessWidget {
   );
 }
 
-/// Text that wraps as usual. With large text it gets a little smaller when its
-/// longest word would otherwise be broken in two.
+/// Text that wraps as usual, and gets a little smaller where its longest word
+/// would otherwise be broken in two.
 class WholeWords extends StatelessWidget {
   const WholeWords(
     this.text, {
     super.key,
     this.style,
     this.textAlign,
+    this.textScaler,
     this.maxLines,
     this.overflow,
+    this.textWidthBasis,
   });
 
   final String text;
   final TextStyle? style;
   final TextAlign? textAlign;
+
+  /// Replaces the phone's own text size.
+  final TextScaler? textScaler;
   final int? maxLines;
   final TextOverflow? overflow;
+  final TextWidthBasis? textWidthBasis;
 
   @override
-  Widget build(BuildContext context) {
-    Text words(TextStyle? style) => Text(
+  Widget build(BuildContext context) => _RoomForWords(
+    child: Text(
       text,
       style: style,
       textAlign: textAlign,
+      textScaler: textScaler,
       maxLines: maxLines,
       overflow: overflow,
-    );
-    if (!context.largeText) return words(style);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final full = DefaultTextStyle.of(context).style.merge(style);
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: full),
-          textScaler: MediaQuery.textScalerOf(context),
-          textDirection: Directionality.of(context),
-        )..layout();
-        final longest = painter.minIntrinsicWidth + 1;
-        painter.dispose();
-        if (longest <= box.maxWidth) return words(full);
-        return words(
-          full.copyWith(fontSize: full.fontSize! * box.maxWidth / longest),
+      textWidthBasis: textWidthBasis,
+    ),
+  );
+}
+
+/// Gives text at least the width of its longest word, and draws it smaller when
+/// there is less than that. Works out the size itself instead of with a
+/// [LayoutBuilder], which cannot stand inside a row of equal heights.
+class _RoomForWords extends SingleChildRenderObjectWidget {
+  const _RoomForWords({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderRoomForWords();
+}
+
+class _RenderRoomForWords extends RenderProxyBox {
+  double _scale = 1;
+
+  /// How much smaller the text is drawn when it gets [width].
+  double _scaleFor(double width) {
+    final word = child!.getMinIntrinsicWidth(double.infinity);
+    return word > width && width > 0 ? width / word : 1;
+  }
+
+  static BoxConstraints _inside(BoxConstraints box, double scale) => scale == 1
+      ? box
+      : BoxConstraints(
+          minWidth: box.minWidth / scale,
+          // A hair more, so that rounding does not break the word after all.
+          maxWidth: box.maxWidth / scale + .01,
+          maxHeight: box.maxHeight / scale,
         );
-      },
+
+  @override
+  void performLayout() {
+    _scale = _scaleFor(constraints.maxWidth);
+    child!.layout(_inside(constraints, _scale), parentUsesSize: true);
+    size = constraints.constrain(child!.size * _scale);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final scale = _scaleFor(constraints.maxWidth);
+    return constraints.constrain(
+      child!.getDryLayout(_inside(constraints, scale)) * scale,
+    );
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) {
+    final scale = _scaleFor(width);
+    return child!.getMinIntrinsicHeight(width / scale) * scale;
+  }
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    final scale = _scaleFor(width);
+    return child!.getMaxIntrinsicHeight(width / scale) * scale;
+  }
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      switch (super.computeDistanceToActualBaseline(baseline)) {
+        final distance? => distance * _scale,
+        _ => null,
+      };
+
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) {
+    final scale = _scaleFor(constraints.maxWidth);
+    final distance = child!.getDryBaseline(
+      _inside(constraints, scale),
+      baseline,
+    );
+    return distance == null ? null : distance * scale;
+  }
+
+  Matrix4 get _shrink => Matrix4.diagonal3Values(_scale, _scale, 1);
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    if (_scale != 1) transform.multiply(_shrink);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintTransform(
+        transform: _shrink,
+        position: position,
+        hitTest: (result, position) =>
+            super.hitTestChildren(result, position: position),
+      );
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_scale == 1) {
+      layer = null;
+      return super.paint(context, offset);
+    }
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      _shrink,
+      super.paint,
+      oldLayer: layer as TransformLayer?,
     );
   }
 }

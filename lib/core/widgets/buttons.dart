@@ -7,6 +7,7 @@ import '../motion/effects.dart';
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
 import '../theme/theme.dart';
+import 'fit_text.dart';
 import 'roomy.dart';
 
 enum ButtonKind {
@@ -123,7 +124,7 @@ class _AppButtonState extends State<AppButton>
           SizedBox(width: widget.small ? 7 : 9),
         ],
         Flexible(
-          child: Text(
+          child: WholeWords(
             widget.label,
             style: style,
             maxLines: 2,

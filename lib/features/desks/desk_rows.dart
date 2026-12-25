@@ -68,7 +68,7 @@ class RoomyRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (subtitle case final text?)
-            Text(text, style: context.type.small, maxLines: 3),
+            WholeWords(text, style: context.type.small, maxLines: 3),
           if (below case final below?)
             Padding(padding: const EdgeInsets.only(top: 3), child: below),
           if (large && end != null)

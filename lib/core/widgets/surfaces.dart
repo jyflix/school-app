@@ -8,6 +8,7 @@ import '../motion/motion.dart';
 import '../motion/pressable.dart';
 import '../theme/theme.dart';
 import 'buttons.dart';
+import 'fit_text.dart';
 import 'roomy.dart';
 
 /// A tinted area that groups related content. Use it when a group needs to
@@ -191,7 +192,7 @@ class RowTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  WholeWords(
                     title,
                     style: titleStyle ?? type.row,
                     maxLines: 2,
@@ -202,7 +203,7 @@ class RowTile extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 1),
                       child:
                           subtitleWidget ??
-                          Text(
+                          WholeWords(
                             subtitle!,
                             style: type.small,
                             maxLines: maxSubtitleLines,

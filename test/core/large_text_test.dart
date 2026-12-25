@@ -55,6 +55,77 @@ void main() {
     );
   });
 
+  testWidgets('a word is drawn smaller rather than broken in two', (
+    tester,
+  ) async {
+    // How many lines a word takes up, and how large it is drawn.
+    (int, double) look(String word) {
+      final text = tester.renderObject<RenderParagraph>(find.text(word));
+      final lines = text
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: word.length),
+          )
+          .map((box) => box.top)
+          .toSet();
+      return (lines.length, text.getTransformTo(null).entry(0, 0));
+    }
+
+    for (final width in [200.0, 60.0]) {
+      // Also in a row of equal heights, which asks for sizes in advance.
+      await show(
+        tester,
+        SizedBox(
+          width: width,
+          child: const IntrinsicHeight(
+            child: Row(
+              children: [
+                Expanded(child: WholeWords('Photosynthesis')),
+                VerticalDivider(width: 1),
+              ],
+            ),
+          ),
+        ),
+        1,
+      );
+      final (lines, scale) = look('Photosynthesis');
+      expect(lines, 1);
+      expect(scale, width > 100 ? 1 : lessThan(.9));
+      final drawn = tester.getRect(find.text('Photosynthesis'));
+      expect(drawn.width, lessThanOrEqualTo(width + .1));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('two buttons side by side on a small phone keep their words', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      Padding(
+        padding: const EdgeInsets.all(40),
+        child: Row(
+          children: [
+            for (final (word, icon) in [
+              ('Decline', Icons.close),
+              ('Approve', Icons.check),
+            ])
+              Expanded(
+                child: AppButton(word, icon: icon, onPressed: () {}),
+              ),
+          ],
+        ),
+      ),
+      1.2,
+    );
+    for (final word in ['Decline', 'Approve']) {
+      final text = tester.renderObject<RenderParagraph>(find.text(word));
+      final boxes = text.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: word.length),
+      );
+      expect({for (final b in boxes) b.top}, hasLength(1), reason: word);
+    }
+  });
+
   testWidgets('one line of text shrinks to fit before it is cut', (
     tester,
   ) async {

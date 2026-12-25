@@ -91,7 +91,7 @@ class _BigActionState extends State<BigAction>
                 const SizedBox(width: 12),
               ],
               Flexible(
-                child: Text(
+                child: WholeWords(
                   label,
                   maxLines: 3,
                   textAlign: TextAlign.center,
