@@ -31,7 +31,7 @@ class _SetListState extends State<SetList> {
     final directory = context.watch<DirectoryStore>();
     context.watch<TimetableStore>();
     final me = context.watch<SessionStore>().me;
-    context.select((SchoolClock c) => c.today);
+    watchMinute(context);
     final set = store.forTeacher(me.id);
     final waiting = store.toMark(me.id);
     // Homework comes along with the lessons of someone who has left.

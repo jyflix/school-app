@@ -35,8 +35,7 @@ class _StudentListState extends State<StudentList> {
   Widget build(BuildContext context) {
     final store = context.watch<HomeworkStore>();
     final session = context.watch<SessionStore>();
-    // Work becomes overdue on its own.
-    context.select((SchoolClock c) => c.now.minute);
+    watchMinute(context);
     final own = session.role == Role.student;
     final student = session.focusStudent;
     final open = store.openFor(student.id);

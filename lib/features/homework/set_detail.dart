@@ -31,6 +31,7 @@ class SetDetail extends StatelessWidget {
     context
       ..watch<DirectoryStore>()
       ..watch<TimetableStore>();
+    watchMinute(context);
     final students = store.studentsFor(homework);
     final names = shortNames(students);
     final own =

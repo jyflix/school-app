@@ -309,7 +309,7 @@ class _Today extends StatelessWidget {
   }
 }
 
-/// Homework this teacher has set for the class and is not finished with.
+/// Homework for the class that this teacher is not finished with.
 class _HomeworkOut extends StatelessWidget {
   const _HomeworkOut(this.classId);
 
@@ -319,10 +319,10 @@ class _HomeworkOut extends StatelessWidget {
   Widget build(BuildContext context) {
     final me = context.watch<SessionStore>().me;
     final store = context.watch<HomeworkStore>();
-    final today = context.select((SchoolClock c) => c.today);
+    final today = context.watch<SchoolClock>().today;
     final out = [
       for (final h in store.forClass(classId))
-        if (h.teacherId == me.id)
+        if (store.teacherOf(h) == me.id)
           (
             homework: h,
             students: store.studentsFor(h).length,
@@ -349,7 +349,7 @@ class _HomeworkOut extends StatelessWidget {
                   Text(
                     [
                       '${e.handedIn} of ${e.students} handed in',
-                      if (e.toMark > 0) '${e.toMark} to mark',
+                      if (e.toMark > 0) '${e.toMark}\u00A0to\u00A0mark',
                     ].join(', '),
                     style: context.type.small,
                   ),
@@ -360,8 +360,11 @@ class _HomeworkOut extends StatelessWidget {
                   ),
                 ],
               ),
-              trailing: DueTag(e.homework.dueOn),
-              onTap: () => context.open(Feature.marking, arg: e.homework.id),
+              // Once all of it is in, nobody is late with it.
+              trailing: e.handedIn < e.students
+                  ? DueTag(e.homework.dueOn)
+                  : null,
+              onTap: () => context.open(Feature.homework, arg: e.homework.id),
             ),
         ],
       ),
