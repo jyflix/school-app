@@ -127,6 +127,36 @@ void main() {
       expect(leo(), isA<Collected>());
     });
 
+    test('is as it was once leave that was a mistake is taken back', () {
+      mark(AttendanceMark.absent);
+      at(10, 0);
+      s.leave.apply(
+        personId: Cast.leo,
+        requestedBy: Cast.anita,
+        kind: LeaveKind.sick,
+        from: s.clock.today,
+        to: s.clock.today,
+        reason: 'A cold.',
+      );
+      final request = s.leave.madeBy(Cast.anita).first;
+      at(10, 5);
+      s.leave.decide(request.id, approve: true);
+      expect(
+        leo(),
+        isA<Away>()
+            .having((w) => w.mark, 'mark', AttendanceMark.excused)
+            .having((w) => w.at, 'at', clock(10, 5)),
+      );
+      at(10, 6);
+      s.leave.reopen(request.id);
+      expect(
+        leo(),
+        isA<Away>()
+            .having((w) => w.mark, 'mark', AttendanceMark.absent)
+            .having((w) => w.at, 'at', clock(10, 6)),
+      );
+    });
+
     test('keeps when a mark was changed, also when the app is closed', () {
       at(10, 0);
       mark(AttendanceMark.absent);

@@ -82,6 +82,12 @@ flutter test
 
 The tests cover the rules in the stores, saving and loading, colour contrast, and the main actions in every area. `test/crawl/` opens every page as every role, on a phone, on a small phone with large text in the dark, on a tablet, and with motion turned off.
 
+`test/crawl/wander_test.dart` taps, scrolls and types at random as every role and fails on any error. It takes 40 steps each. To walk further, or another way, give it other numbers:
+
+```bash
+STEPS=400 SEED=7 flutter test test/crawl/wander_test.dart
+```
+
 To save pictures of the pages while testing, name a folder:
 
 ```bash

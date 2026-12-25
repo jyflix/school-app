@@ -490,8 +490,6 @@ class AttendanceStore extends SchoolStore {
     if (before != null && markFor(studentId, date) == AttendanceMark.excused) {
       _setMark(studentId, date, before);
     }
-    // They have had that mark since the register was taken.
-    commit(() => _changed = {..._changed}..remove(_changeKey(studentId, date)));
   }
 
   @override
