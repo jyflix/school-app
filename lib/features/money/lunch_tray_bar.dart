@@ -38,6 +38,7 @@ class LunchTrayBar extends StatelessWidget {
     required this.order,
     required this.canChange,
     required this.closed,
+    required this.tooLate,
     required this.dishes,
     required this.others,
     required this.tray,
@@ -51,8 +52,12 @@ class LunchTrayBar extends StatelessWidget {
   final MealOrder? order;
   final bool canChange;
 
-  /// Whether today's lunch has been served.
+  /// Whether [day] is today, and orders for it have closed.
   final bool closed;
+
+  /// What became of trays for today that were not ordered in time, if any. It
+  /// is said whichever day and child they are looking at.
+  final String? tooLate;
 
   /// What is on the tray now.
   final List<Dish> dishes;
@@ -101,6 +106,17 @@ class LunchTrayBar extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 12),
+      if (tooLate case final line?) ...[
+        Semantics(
+          liveRegion: true,
+          child: StatusLine(
+            line,
+            icon: Symbols.warning_rounded,
+            tone: Tone.warn,
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
       _next(context),
     ],
   );
@@ -122,10 +138,12 @@ class LunchTrayBar extends StatelessWidget {
       );
     }
     if (!canChange) {
+      // The line above has said that orders for today have closed.
+      if (closed && tooLate != null) return const SizedBox.shrink();
       return _Quiet(
         order == null
             ? closed
-                  ? 'Lunch has been served today. Choose another day.'
+                  ? 'Orders for today have closed. Choose another day.'
                   : 'No lunch was ordered.'
             : past
             ? 'This was lunch $on.'

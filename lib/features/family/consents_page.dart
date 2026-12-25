@@ -44,11 +44,14 @@ class ConsentsPage extends StatelessWidget {
         if (form != null && form.classIds.contains(c.classId)) c,
     ];
     if (asked.isEmpty) return _gone;
-    // Whoever still needs an answer comes first, then the child in focus.
+    // The child in focus, unless only another one still needs an answer.
+    final inOrder = [
+      ...asked.where((c) => c.id == session.focusStudent.id),
+      ...asked,
+    ];
     final child =
-        asked.where((c) => form!.answerFor(c.id) == null).firstOrNull ??
-        asked.where((c) => c.id == session.focusStudent.id).firstOrNull ??
-        asked.first;
+        inOrder.where((c) => form!.answerFor(c.id) == null).firstOrNull ??
+        inOrder.first;
     return SlipPage(formId: id!, studentId: child.id);
   }
 }
