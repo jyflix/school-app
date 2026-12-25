@@ -290,10 +290,13 @@ class _TimesState extends State<_Times> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppField(
-                  controller: _topic,
-                  label: 'What would you like to talk about?',
-                  hint: 'You can leave this empty',
+                KeepWriting(
+                  fields: [_topic],
+                  child: AppField(
+                    controller: _topic,
+                    label: 'What would you like to talk about?',
+                    hint: 'You can leave this empty',
+                  ),
                 ),
                 const SizedBox(height: 14),
                 AppButton(

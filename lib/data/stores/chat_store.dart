@@ -16,9 +16,20 @@ class ChatStore extends SchoolStore {
 
   List<ChatThread> _threads;
 
-  /// Most recently active first.
+  /// Messages that were begun and not sent, by conversation and writer. Kept
+  /// until the app closes.
+  final drafts = <String, String>{};
+
+  /// Most recently active first. A chat that nobody has written in yet is only
+  /// there for whoever opened it.
   List<ChatThread> threadsFor(String personId) =>
-      _threads.where((t) => t.memberIds.contains(personId)).toList()
+      _threads
+          .where(
+            (t) => t.isGroup || t.messages.isNotEmpty
+                ? t.memberIds.contains(personId)
+                : t.memberIds.first == personId,
+          )
+          .toList()
         ..sort((a, b) {
           final at = a.last?.sentAt ?? DateTime(2000);
           final bt = b.last?.sentAt ?? DateTime(2000);

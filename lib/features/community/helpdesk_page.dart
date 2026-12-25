@@ -142,41 +142,44 @@ class _AskFormState extends State<_AskForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 18,
-    children: [
-      AppField(
-        label: 'In a few words',
-        controller: _title,
-        hint: 'The projector in Room 201 is upside down',
-        maxLength: 70,
-        error: _tried && _title.text.trim().isEmpty
-            ? 'Write what is wrong.'
-            : null,
-        onChanged: (_) => setState(() {}),
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const FieldLabel('What is it about?'),
-          const SizedBox(height: 8),
-          Choices<TicketArea>(
-            wrap: true,
-            options: [for (final a in TicketArea.values) (a, a.label)],
-            icons: {for (final a in TicketArea.values) a: a.icon},
-            value: _area,
-            onChanged: (a) => setState(() => _area = a),
-          ),
-        ],
-      ),
-      AppField(
-        label: 'Anything else? (optional)',
-        controller: _details,
-        lines: 3,
-        maxLength: 600,
-      ),
-      AppButton('Send', wide: true, onPressed: _send),
-    ],
+  Widget build(BuildContext context) => KeepWriting(
+    fields: [_title, _details],
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 18,
+      children: [
+        AppField(
+          label: 'In a few words',
+          controller: _title,
+          hint: 'The projector in Room 201 is upside down',
+          maxLength: 70,
+          error: _tried && _title.text.trim().isEmpty
+              ? 'Write what is wrong.'
+              : null,
+          onChanged: (_) => setState(() {}),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const FieldLabel('What is it about?'),
+            const SizedBox(height: 8),
+            Choices<TicketArea>(
+              wrap: true,
+              options: [for (final a in TicketArea.values) (a, a.label)],
+              icons: {for (final a in TicketArea.values) a: a.icon},
+              value: _area,
+              onChanged: (a) => setState(() => _area = a),
+            ),
+          ],
+        ),
+        AppField(
+          label: 'Anything else? (optional)',
+          controller: _details,
+          lines: 3,
+          maxLength: 600,
+        ),
+        AppButton('Send', wide: true, onPressed: _send),
+      ],
+    ),
   );
 }

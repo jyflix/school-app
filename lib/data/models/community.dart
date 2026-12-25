@@ -277,6 +277,8 @@ final class ChatThread {
   });
 
   final String id;
+
+  /// Whoever started it comes first.
   final List<String> memberIds;
   final List<ChatMessage> messages;
 

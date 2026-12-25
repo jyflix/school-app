@@ -221,13 +221,16 @@ class _GroupNameState extends State<_GroupName> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppField(
-            controller: _name,
-            hint: 'Science fair crew',
-            autofocus: true,
-            maxLength: 30,
-            action: TextInputAction.done,
-            onSubmitted: (_) => done(),
+          KeepWriting(
+            fields: [_name],
+            child: AppField(
+              controller: _name,
+              hint: 'Science fair crew',
+              autofocus: true,
+              maxLength: 30,
+              action: TextInputAction.done,
+              onSubmitted: (_) => done(),
+            ),
           ),
           const SizedBox(height: 18),
           AppButton(

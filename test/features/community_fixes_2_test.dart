@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
+import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 
 import '../support/harness.dart';
@@ -213,6 +214,151 @@ void main() {
     await _open(tester, s, Feature.lostFound, as: Cast.anita);
     await _tap(tester, find.text('Blue water bottle'));
     expect(find.text('It is not mine after all'), findsNothing);
+  });
+
+  group('writing begun in a sheet is not lost', () {
+    // The page, what opens the sheet, and its title.
+    final sheets = <String, (Feature, String, String?, String, String)>{
+      'a request': (
+        Feature.helpdesk,
+        Cast.okafor,
+        null,
+        'Ask for help',
+        'What is wrong?',
+      ),
+      'a found thing': (
+        Feature.lostFound,
+        Cast.maya,
+        null,
+        'I found something',
+        'What did you find?',
+      ),
+      'news for the health card': (
+        Feature.health,
+        Cast.anita,
+        Cast.maya,
+        'Tell the front desk',
+        'What has changed?',
+      ),
+      'an allergy': (
+        Feature.health,
+        Cast.mbeki,
+        Cast.maya,
+        'Edit allergies',
+        'Allergies',
+      ),
+    };
+    for (final MapEntry(key: name, value: (feature, who, arg, opens, title))
+        in sheets.entries) {
+      testWidgets(name, (tester) async {
+        await _open(tester, s, feature, as: who, arg: arg);
+        await _tap(tester, find.text(opens));
+        final heading = find.text(title);
+        final field = find.byType(TextField);
+        // Nothing written, nothing to ask about.
+        await tester.tapAt(const Offset(200, 20));
+        await settle(tester, 900);
+        expect(field, findsNothing);
+
+        await _tap(tester, find.text(opens));
+        await tester.enterText(field.last, 'Half a sentence');
+        await settle(tester, 300);
+        final at = tester.getRect(field.last);
+        for (final (how, leave) in [
+          ('beside', () => tester.tapAt(const Offset(200, 20))),
+          ('back', () => tester.binding.handlePopRoute()),
+          (
+            'pulled down',
+            () => tester.fling(heading, const Offset(0, 420), 1600),
+          ),
+          (
+            'pulled down slowly',
+            () => tester.timedDrag(
+              heading,
+              const Offset(0, 520),
+              const Duration(milliseconds: 900),
+            ),
+          ),
+        ]) {
+          await leave();
+          await settle(tester, 1200);
+          expect(
+            find.text('Leave without finishing?'),
+            findsOneWidget,
+            reason: how,
+          );
+          await _tap(tester, find.text('Keep writing'));
+          expect(find.text('Half a sentence'), findsOneWidget, reason: how);
+          expect(tester.getRect(field.last), at, reason: how);
+        }
+        await tester.tapAt(const Offset(200, 20));
+        await settle(tester, 900);
+        await _tap(tester, find.text('Leave'));
+        expect(field, findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  testWidgets('a topic typed for a meeting is not lost by going back', (
+    tester,
+  ) async {
+    s.session
+      ..signInAs(Cast.anita)
+      ..pickChild(Cast.maya);
+    await _open(tester, s, Feature.meetings, as: Cast.anita);
+    await _tap(tester, find.text('Mr Okafor'));
+    final free = s.family
+        .slots(teacherId: Cast.okafor)
+        .firstWhere((x) => !x.isBooked);
+    final fmt = tester.element(find.text('Mr Okafor')).fmt;
+    await _tap(tester, find.text(fmt.time(free.startsAt)));
+    await tester.enterText(find.byType(TextField), 'Her science fair idea');
+    await settle(tester, 300);
+    await tester.binding.handlePopRoute();
+    await settle(tester, 900);
+    await _tap(tester, find.text('Keep writing'));
+    expect(find.text('Her science fair idea'), findsOneWidget);
+  });
+
+  testWidgets('a message begun waits in its own conversation', (tester) async {
+    final petrov = s.chat.openWith(Cast.okafor, Cast.petrov).id;
+    final anita = s.chat.openWith(Cast.okafor, Cast.anita).id;
+    final request = s.frontDesk
+        .raise(
+          title: 'Lights',
+          details: '',
+          area: TicketArea.building,
+          raisedBy: Cast.okafor,
+        )
+        .id;
+    String box() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    for (final (feature, id, text) in [
+      (Feature.chat, anita, 'Maya did very well in the lab today, and I'),
+      (Feature.helpdesk, request, 'It went off in lesson 2'),
+    ]) {
+      await _open(tester, s, feature, as: Cast.okafor, arg: id);
+      await tester.enterText(find.byType(TextField), text);
+      await settle(tester, 300);
+    }
+    await _open(tester, s, Feature.chat, as: Cast.okafor, arg: petrov);
+    expect(box(), isEmpty);
+    // Someone else on the same phone.
+    await _open(tester, s, Feature.chat, as: Cast.anita, arg: anita);
+    expect(box(), isEmpty);
+    await _open(tester, s, Feature.helpdesk, as: Cast.okafor, arg: request);
+    expect(box(), 'It went off in lesson 2');
+
+    await _open(tester, s, Feature.chat, as: Cast.okafor, arg: anita);
+    expect(box(), 'Maya did very well in the lab today, and I');
+    await _tap(
+      tester,
+      find.byWidgetPredicate((w) => w is Pressable && w.label == 'Send'),
+    );
+    expect(s.chat.thread(anita)!.last!.text, startsWith('Maya did very well'));
+    await _open(tester, s, Feature.chat, as: Cast.okafor, arg: anita);
+    expect(box(), isEmpty);
   });
 
   group('a double tap takes one step', () {

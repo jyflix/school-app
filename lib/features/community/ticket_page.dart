@@ -124,6 +124,7 @@ class TicketPage extends StatelessWidget {
                 bottom: MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: Composer(
+                about: ticket.id,
                 hint: 'Write a reply',
                 onSend: (text) => desk.replyTo(ticket.id, me.id, text),
               ),

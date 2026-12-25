@@ -147,6 +147,7 @@ class _ThreadPageState extends State<ThreadPage> {
                     ),
             ),
             Composer(
+              about: thread.id,
               hint: 'Message $title',
               quick: last == null || last.senderId == me
                   ? const []

@@ -140,8 +140,7 @@ class DirectoryStore extends SchoolStore {
   List<Person> search(String query) {
     final ranks = {
       for (final p in _people.values)
-        if (p.active)
-          if (match(p, query) case final rank?) p: rank,
+        if (p.active) p: ?match(p, query),
     };
     return ranks.keys.toList()..sort((a, b) {
       final byRank = ranks[a]!.compareTo(ranks[b]!);

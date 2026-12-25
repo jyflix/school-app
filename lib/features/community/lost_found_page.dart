@@ -446,37 +446,40 @@ class _FoundFormState extends State<_FoundForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 18,
-    children: [
-      AppField(
-        label: 'What is it?',
-        controller: _name,
-        hint: 'Red umbrella',
-        maxLength: 40,
-        error: _tried && _name.text.trim().isEmpty
-            ? 'Say what you found.'
-            : null,
-        onChanged: (_) => setState(() {}),
-      ),
-      AppField(
-        label: 'Where was it?',
-        controller: _place,
-        hint: 'By the bike racks',
-        maxLength: 40,
-        error: _tried && _place.text.trim().isEmpty
-            ? 'Say where you found it.'
-            : null,
-        onChanged: (_) => setState(() {}),
-      ),
-      AppField(
-        label: 'Anything that helps its owner know it? (optional)',
-        controller: _details,
-        lines: 2,
-        maxLength: 140,
-      ),
-      AppButton('Hang it up', wide: true, onPressed: _save),
-    ],
+  Widget build(BuildContext context) => KeepWriting(
+    fields: [_name, _place, _details],
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 18,
+      children: [
+        AppField(
+          label: 'What is it?',
+          controller: _name,
+          hint: 'Red umbrella',
+          maxLength: 40,
+          error: _tried && _name.text.trim().isEmpty
+              ? 'Say what you found.'
+              : null,
+          onChanged: (_) => setState(() {}),
+        ),
+        AppField(
+          label: 'Where was it?',
+          controller: _place,
+          hint: 'By the bike racks',
+          maxLength: 40,
+          error: _tried && _place.text.trim().isEmpty
+              ? 'Say where you found it.'
+              : null,
+          onChanged: (_) => setState(() {}),
+        ),
+        AppField(
+          label: 'Anything that helps its owner know it? (optional)',
+          controller: _details,
+          lines: 2,
+          maxLength: 140,
+        ),
+        AppButton('Hang it up', wide: true, onPressed: _save),
+      ],
+    ),
   );
 }

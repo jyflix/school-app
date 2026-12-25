@@ -1,18 +1,24 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/core.dart';
+import '../../data/data.dart';
 
 /// The box for writing a message, with a paper plane that takes off when it is
 /// sent.
 class Composer extends StatefulWidget {
   const Composer({
     super.key,
+    required this.about,
     required this.hint,
     required this.onSend,
     this.quick = const [],
   });
 
+  /// The conversation or request. What was typed and not sent is there again
+  /// the next time it is opened.
+  final String about;
   final String hint;
   final ValueChanged<String> onSend;
 
@@ -25,13 +31,22 @@ class Composer extends StatefulWidget {
 
 class _ComposerState extends State<Composer>
     with SingleTickerProviderStateMixin {
-  final _text = TextEditingController();
+  late final TextEditingController _text;
   final _focus = FocusNode();
   late final AnimationController _launch = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 520),
     value: 1,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    final drafts = context.read<ChatStore>().drafts;
+    final draft = '${widget.about}/${context.read<SessionStore>().me.id}';
+    _text = TextEditingController(text: drafts[draft]);
+    _text.addListener(() => drafts[draft] = _text.text);
+  }
 
   @override
   void dispose() {

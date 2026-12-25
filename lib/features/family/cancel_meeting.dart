@@ -115,16 +115,19 @@ class _MeetingSheetState extends State<_MeetingSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              IdeaField(
-                controller: _reason,
-                label: 'Tell them why, if you like',
-                hint: 'Sent to them as a message',
-                lines: 2,
-                ideas: const [
-                  'I am away that day.',
-                  'Could we find another time?',
-                ],
-                onChanged: () {},
+              KeepWriting(
+                fields: [_reason],
+                child: IdeaField(
+                  controller: _reason,
+                  label: 'Tell them why, if you like',
+                  hint: 'Sent to them as a message',
+                  lines: 2,
+                  ideas: const [
+                    'I am away that day.',
+                    'Could we find another time?',
+                  ],
+                  onChanged: () {},
+                ),
               ),
               const SizedBox(height: 18),
               AppButton(
