@@ -23,10 +23,14 @@ class LaterToday extends StatelessWidget {
     final lunch = TimetableStore.bells.firstWhere(
       (b) => b.kind == PeriodKind.lunch,
     );
+    // Whether someone is collecting them.
+    context.watch<FrontDeskStore>();
+    final transport = context.watch<TransportStore>();
+    bool stays(int minute) => transport.staysUntil(child.id, today, minute);
     final clubs = context
         .watch<CommunityStore>()
         .clubsOf(child.id)
-        .where((c) => c.weekday == today.weekday);
+        .where((c) => c.weekday == today.weekday && stays(c.time));
     void openLunch() => context.open(Feature.canteen, arg: child.id);
     return Section(
       title: 'Later today',
@@ -51,7 +55,7 @@ class LaterToday extends StatelessWidget {
                     : null,
                 onTap: openLunch,
               )
-            else if (minute < lunch.end)
+            else if (minute < lunch.end && stays(lunch.start))
               ActionRow(
                 leading: IconMark(Feature.canteen.icon, quiet: true),
                 title: 'No lunch ordered',

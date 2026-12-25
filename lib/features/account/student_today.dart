@@ -150,6 +150,7 @@ class _Weather extends StatelessWidget {
 }
 
 /// Lunch, clubs and the way home, for as long as they are still to come.
+/// Being collected early is said above, by [LeavingEarly].
 class _Later extends StatelessWidget {
   const _Later(this.me);
 
@@ -163,16 +164,11 @@ class _Later extends StatelessWidget {
     );
     final canteen = context.watch<CanteenStore>();
     final community = context.watch<CommunityStore>();
-    final pass = context
-        .watch<FrontDeskStore>()
-        .passes(studentId: me.id)
-        .where(
-          (p) => p.state != PassState.cancelled && sameDay(p.pickupAt, today),
-        )
-        .firstOrNull;
-    if (!isSchoolDay(today) || pass?.state == PassState.used) {
-      return const SizedBox.shrink();
-    }
+    // Whether someone is collecting them.
+    context.watch<FrontDeskStore>();
+    final transport = context.watch<TransportStore>();
+    if (!isSchoolDay(today)) return const SizedBox.shrink();
+    bool stays(int minute) => transport.staysUntil(me.id, today, minute);
     final lunch = TimetableStore.bells.firstWhere(
       (b) => b.kind == PeriodKind.lunch,
     );
@@ -180,9 +176,11 @@ class _Later extends StatelessWidget {
     final dishes = canteen.menuOn(today).length;
     final clubs = community
         .clubsOf(me.id)
-        .where((c) => c.weekday == today.weekday && minute < c.time);
+        .where(
+          (c) => c.weekday == today.weekday && minute < c.time && stays(c.time),
+        );
     final rows = [
-      if (order != null && minute < lunch.end)
+      if (order != null && minute < lunch.end && stays(lunch.start))
         RowTile(
           leading: IconMark(Feature.canteen.icon, quiet: true),
           title: Fmt.list([
@@ -198,7 +196,10 @@ class _Later extends StatelessWidget {
                 ),
           onTap: () => context.open(Feature.canteen),
         )
-      else if (order == null && minute < lunch.start && dishes > 0)
+      else if (order == null &&
+          minute < lunch.start &&
+          stays(lunch.start) &&
+          dishes > 0)
         RowTile(
           leading: IconMark(Feature.canteen.icon, quiet: true),
           title: 'Order lunch',
@@ -212,15 +213,7 @@ class _Later extends StatelessWidget {
           subtitle: '${fmt.minute(c.time)}, ${c.place}',
           onTap: () => context.open(Feature.clubs, arg: c.id),
         ),
-      if (pass != null && minute < TimetableStore.dayEnd)
-        RowTile(
-          leading: IconMark(Feature.gatePass.icon, quiet: true),
-          title: 'Leaving at ${fmt.time(pass.pickupAt)}',
-          subtitle: '${pass.pickupBy} is collecting you',
-          onTap: () => context.open(Feature.gatePass, arg: pass.id),
-        )
-      else
-        ?_busHome(context),
+      ?_busHome(context),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
     return Section(

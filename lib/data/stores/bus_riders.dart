@@ -56,6 +56,15 @@ extension BusRiders on TransportStore {
             .firstOrNull;
   }
 
+  /// Whether a child will still be at school at [minute] of a day. Being
+  /// collected early ends it for them.
+  bool staysUntil(String studentId, DateTime date, int minute) {
+    final pass = collection(studentId, date);
+    if (pass == null) return true;
+    final leaves = pass.usedAt ?? pass.pickupAt;
+    return minute < leaves.hour * 60 + leaves.minute;
+  }
+
   /// Everyone on a trip's route, and anyone else who got on.
   List<Student> ridersOf(Trip trip) {
     final riders = this.riders(trip.routeId);
