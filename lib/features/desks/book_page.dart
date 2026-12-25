@@ -98,7 +98,21 @@ class BookPage extends StatelessWidget {
 Future<void> _change(BuildContext context, Book book) async {
   final library = context.read<LibraryStore>();
   final changed = await context.push<Book>(AddBookPage(book: book));
-  if (changed != null) library.changeBook(changed);
+  if (changed == null) return;
+  final before = library.book(book.id);
+  final got = library.changeBook(changed);
+  if (!context.mounted) return;
+  // Another copy goes to whoever is first in line, so a slip is worth undoing.
+  final names = [
+    for (final r in library.queueFor(book.id))
+      if (got.contains(r.id)) library.directory.nameOf(r.personId),
+  ];
+  Toast.show(
+    context,
+    names.isEmpty ? 'Saved' : 'Saved. A copy is kept for ${Fmt.list(names)}',
+    action: 'Undo',
+    onAction: () => library.undoChange(before, got),
+  );
 }
 
 Future<void> _remove(BuildContext context, Book book) async {

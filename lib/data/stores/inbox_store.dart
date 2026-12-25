@@ -29,6 +29,10 @@ class InboxStore extends SchoolStore {
   int unread(String personId) =>
       _alerts.where((a) => _shows(a, personId) && !a.read).length;
 
+  /// All that someone was told about a record, also what they have cleared.
+  Iterable<AppAlert> toldAbout(String personId, String about) =>
+      _alerts.where((a) => a.personId == personId && a.about == about);
+
   /// Who has news about a record that they have not read yet.
   Set<String> unreadBy(String about) => {
     for (final a in _alerts)

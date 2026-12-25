@@ -67,6 +67,13 @@ void main() {
       away(s, Cast.maya, tomorrow, tomorrow);
       s.directory.setHomeroom('8B', Cast.moreno);
     },
+    'a club and a bus change hands': (s) {
+      s.community.giveClub('cl-robot', Cast.bell, by: Cast.cho);
+      final driver = s.directory.staffMembers.firstWhere(
+        (p) => p.role == Role.driver && p.id != Cast.nowak,
+      );
+      s.transport.giveRoute('north', driver.id, by: Cast.cho);
+    },
     'a club, a poll and homework are taken back': (s) {
       final club = s.community.clubsOf(Cast.maya).firstOrNull;
       if (club != null) s.community.closeClub(club.id, by: Cast.cho);

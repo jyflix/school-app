@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -42,10 +43,24 @@ class _AddBookPageState extends State<AddBookPage> {
   /// Set after the first try, so nothing is marked wrong before it is typed.
   bool _tried = false;
 
+  /// What the form said when it opened.
+  late final List<Object> _first;
+
+  List<Object> get _said => [
+    for (final f in [_title, _author, _year, _pages, _shelf, _blurb])
+      f.text.trim(),
+    _genre,
+    _copies,
+  ];
+
   @override
   void initState() {
     super.initState();
-    final book = widget.book;
+    _fillIn(widget.book);
+    _first = _said;
+  }
+
+  void _fillIn(Book? book) {
     if (book == null) {
       _shelf.text = _markFor(_genre);
       return;
@@ -155,6 +170,9 @@ class _AddBookPageState extends State<AddBookPage> {
     final digits = [FilteringTextInputFormatter.digitsOnly];
     return KeepWriting(
       fields: [_title, _author, _year, _pages, _shelf, _blurb],
+      begun: () => !listEquals(_said, _first),
+      loss: 'What you changed will be lost.',
+      stay: 'Stay here',
       child: PageFrame(
         title: widget.book == null ? 'Add a book' : 'Change this book',
         bottom: AppButton(

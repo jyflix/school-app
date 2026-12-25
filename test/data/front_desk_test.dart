@@ -178,6 +178,20 @@ void main() {
       });
     });
 
+    test('a teacher who has read that he is going, and cleared it, still hears '
+        'how it stands', () {
+      log();
+      s.frontDesk.updateOutcome(visit().id, CareOutcome.sentHome);
+      s.inbox
+        ..markAllRead(Cast.diallo)
+        ..clearRead(Cast.diallo);
+      final news = told(
+        Cast.diallo,
+        () => s.frontDesk.updateOutcome(visit().id, CareOutcome.backToClass),
+      );
+      expect(news.map((a) => a.title), ['Leo is back in class']);
+    });
+
     test('a family reads only how a visit stands now', () {
       final news = told(Cast.anita, () {
         log();

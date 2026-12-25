@@ -19,13 +19,17 @@ mixin RouteDrivers on SchoolStore {
   @protected
   void openRoutes(List<BusRoute> routes) => _routes = [...routes];
 
-  Json driversToJson() => {for (final r in _routes) r.id: r.driverId};
+  Json driversToJson() => {
+    'drivers': {for (final r in _routes) r.id: r.driverId},
+    'handovers': _drivers.toJson(),
+  };
 
   void restoreDrivers(Json json) {
     final saved = json.object('drivers');
     _routes = [
       for (final r in _routes) r.copyWith(driverId: saved.strOr(r.id)),
     ];
+    _drivers.restore(json.object('handovers'));
   }
 
   List<BusRoute> get routes => _routes;

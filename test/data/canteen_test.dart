@@ -78,6 +78,20 @@ void main() {
     expect(s.inbox.forPerson(Cast.mbeki).first.about, isNot(order.id));
   });
 
+  test('a warning about a lunch is given once, also when it was cleared', () {
+    final (s, pass) = tickingSchool();
+    final dish = orderFor(s, s.clock.today);
+    pass(const Duration(hours: 1, minutes: 20));
+    allergies(s, Cast.maya, [dish.contains.first]);
+    s.inbox
+      ..markAllRead(Cast.mbeki)
+      ..clearRead(Cast.mbeki)
+      ..markAllRead(Cast.anita);
+    allergies(s, Cast.maya, [dish.contains.first, 'Bee stings']);
+    expect(s.inbox.unread(Cast.mbeki), 0);
+    expect(s.inbox.unread(Cast.anita), 0);
+  });
+
   test('a student who left is not cooked for, but is again if they return', () {
     final (s, pass) = tickingSchool();
     final today = s.clock.today;

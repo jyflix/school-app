@@ -256,6 +256,29 @@ void main() {
       expect(titles(s, Cast.anita).first, 'The bus is back on time');
     });
 
+    test('that is taken back reaches whoever has read it and cleared it', () {
+      final (s, _) = tickingSchool(DateTime(2026, 3, 17, 14, 52));
+      final t = s.transport..start('north', TripRun.afternoon);
+      Trip now() => t.trip('north', TripRun.afternoon);
+      void clear() => s.inbox
+        ..markAllRead(Cast.anita)
+        ..clearRead(Cast.anita);
+      t.tickOn(now(), Cast.maya);
+      clear();
+      t.tickOn(now(), Cast.maya);
+      expect(titles(s, Cast.anita), ['Maya is not on the bus after all']);
+
+      t.tickOff(now(), Cast.maya);
+      clear();
+      t.tickOff(now(), Cast.maya);
+      expect(titles(s, Cast.anita), ['Maya is still on the bus']);
+
+      t.reportDelay(now(), 15, 'Traffic');
+      clear();
+      t.reportDelay(now(), 0, '');
+      expect(titles(s, Cast.anita), ['The bus is back on time']);
+    });
+
     test('that the bus left without a child goes when the child is on it', () {
       final (s, _) = tickingSchool(DateTime(2026, 3, 17, 14, 52));
       final t = s.transport..start('north', TripRun.afternoon);
@@ -397,6 +420,67 @@ void main() {
         ..tickOn(now(), Cast.maya);
       driveTo('n5');
       expect(titles(s, Cast.anita), isNot(contains('Bus is one stop away')));
+    });
+  });
+
+  group('a call for help is added to an open one', () {
+    late School s;
+    late void Function(Duration) advance;
+    List<List<String>> said() => [
+      for (final a in s.transport.openAlarms('north')) a.said,
+    ];
+    setUp(() {
+      (s, advance) = tickingSchool(DateTime(2026, 3, 17, 14, 55));
+      s.transport
+        ..sos('north', Cast.nowak, 'At school.')
+        ..sos('north', Cast.nowak, 'Someone is hurt.');
+    });
+
+    test('from the same driver', () {
+      expect(said(), [
+        ['At school.', 'Someone is hurt.'],
+      ]);
+    });
+
+    test('but not from the driver before', () {
+      final other = s.transport.route('east').driverId;
+      s.transport
+        ..giveRoute('north', other, by: Cast.cho)
+        ..sos('north', other, 'Near Cedar Park.')
+        ..sos('north', Cast.nowak, 'They called an ambulance.');
+      expect(said(), [
+        ['At school.', 'Someone is hurt.', 'They called an ambulance.'],
+        ['Near Cedar Park.'],
+      ]);
+      expect(
+        s.transport.lastAlarm('north', driverId: Cast.nowak)?.said.length,
+        3,
+      );
+      expect(s.transport.lastAlarm('north', driverId: other)?.said.length, 1);
+
+      // Each driver hears about their own.
+      for (final a in s.transport.openAlarms('north')) {
+        s.transport.dealWith(a.id, by: Cast.cho);
+      }
+      for (final (id, words) in [
+        (Cast.nowak, 'At school.'),
+        (other, 'Near Cedar Park.'),
+      ]) {
+        final news = s.inbox
+            .forPerson(id)
+            .where((a) => a.title == 'Dr Cho has your call for help');
+        expect(news.single.body, contains(words));
+      }
+    });
+
+    test('but not from the day before', () {
+      advance(const Duration(hours: 16));
+      s.transport.sos('north', Cast.nowak, 'At Mill Lane.');
+      expect(said(), [
+        ['At school.', 'Someone is hurt.'],
+        ['At Mill Lane.'],
+      ]);
+      expect(s.transport.lastAlarm('north')?.at, s.clock.now);
     });
   });
 

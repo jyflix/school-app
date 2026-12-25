@@ -283,8 +283,13 @@ class _Tally extends StatelessWidget {
     final expected = work.expected;
     final done = work.doneCount;
     final all = done >= expected.length;
+    final none = expected.isEmpty && done == 0;
     final words = work.boarding
-        ? (all ? 'Everyone is on' : '$done of ${expected.length} on the bus')
+        ? (none
+              ? 'Nobody gets on here today'
+              : all
+              ? 'Everyone is on'
+              : '$done of ${expected.length} on the bus')
         : (all ? 'Everyone is off' : '$done of ${expected.length} got off');
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
@@ -297,7 +302,7 @@ class _Tally extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (all) ...[
+              if (all && !none) ...[
                 DrawnTick(color: p.goodText, size: 24),
                 const SizedBox(width: 8),
               ],

@@ -509,7 +509,7 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
   }
 
   bool _hasRead(String personId, String about) =>
-      inbox.forPerson(personId).any((a) => a.about == about && a.read);
+      inbox.toldAbout(personId, about).any((a) => a.read);
 
   /// Takes back what turned out not to be so. Only those who have read it need
   /// to hear that.
@@ -583,7 +583,7 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
     'trips': [for (final t in _trips.values) t.toJson()],
     'checks': [for (final c in _checks) c.toJson()],
     'alarms': alarmsToJson(),
-    'drivers': driversToJson(),
+    ...driversToJson(),
     'ticks': {
       for (final e in _ticks.entries) e.key: e.value.at.toIso8601String(),
     },

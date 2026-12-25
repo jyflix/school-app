@@ -22,9 +22,14 @@ mixin AlarmRecords on SchoolStore {
       if (a.routeId == routeId && a.isOpen) a,
   ];
 
-  /// The last call for help from a route today.
-  BusAlarm? lastAlarm(String routeId) => _alarms
-      .where((a) => a.routeId == routeId && sameDay(a.at, now))
+  /// The last call for help from a route today, or from one driver on it.
+  BusAlarm? lastAlarm(String routeId, {String? driverId}) => _alarms
+      .where(
+        (a) =>
+            a.routeId == routeId &&
+            (driverId == null || a.driverId == driverId) &&
+            sameDay(a.at, now),
+      )
       .lastOrNull;
 
   Set<String> get _office => {
@@ -33,9 +38,11 @@ mixin AlarmRecords on SchoolStore {
   };
 
   /// Raises an alarm with the school office straight away. Until somebody there
-  /// has dealt with it, more words are added to the same alarm.
+  /// has dealt with it, more words from the driver that day are added to it.
   void sos(String routeId, String driverId, String message) {
-    final open = openAlarms(routeId).lastOrNull;
+    final open = openAlarms(routeId)
+        .where((a) => a.driverId == driverId && sameDay(a.at, now))
+        .lastOrNull;
     final alarm =
         open?.add(message) ??
         BusAlarm(
