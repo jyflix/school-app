@@ -167,7 +167,11 @@ class _SearchFieldState extends State<SearchField> {
         textInputAction: TextInputAction.search,
         style: context.type.body.copyWith(height: 1.3),
         decoration: InputDecoration(
-          hintText: widget.hint,
+          hint: FitText(
+            widget.hint,
+            style: context.type.body.copyWith(height: 1.3, color: p.inkFaint),
+            smallest: .5,
+          ),
           contentPadding: const EdgeInsets.symmetric(vertical: 13),
           enabledBorder: border(Colors.transparent, 1),
           focusedBorder: border(p.accent, 2),

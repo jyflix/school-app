@@ -108,7 +108,7 @@ class _RidersPageState extends State<RidersPage> {
           '${Fmt.count(riders.length, 'rider')}'
           '${away == 0 ? '' : ', $away not travelling'}',
       pinned: SearchField(
-        hint: 'Search by name, stop or parent',
+        hint: 'Name, stop or parent',
         onChanged: (q) => setState(() => _query = q),
       ),
       slivers: [
