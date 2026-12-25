@@ -19,49 +19,59 @@ DayMoment whereabouts(
   final transport = context.watch<TransportStore>();
   final clock = context.watch<SchoolClock>();
   final attendance = context.watch<AttendanceStore>();
-  final day = timetable.classDay(student.classId, clock.today);
-  final route = transport.routeOfStudent(student.id);
+  String when(DateTime? at) => at == null ? '' : ' at ${fmt.time(at)}';
 
-  if (flags.where((f) => f.away).firstOrNull case final away?) {
-    return DayMoment(
-      eyebrow: 'Now',
-      title: away.text,
-      detail: away.detail ?? '',
-      live: false,
-    );
-  }
-  if (attendance.standing(student.id, clock.today) case final mark?
-      when mark == AttendanceMark.absent || mark == AttendanceMark.excused) {
-    final register = attendance.registerWith(student.id, clock.today);
-    return DayMoment(
-      eyebrow: 'Today',
-      title: mark == AttendanceMark.absent ? 'Absent' : 'Away with permission',
-      detail: register == null
-          ? 'The register is not in yet'
-          : 'Register taken by ${directory.nameOf(register.takenBy)} '
-                'at ${fmt.time(register.takenAt)}',
-      live: false,
-    );
-  }
-  if (route != null) {
-    final trip = transport.liveTrip(route.id);
-    if (trip.state == TripState.running &&
-        trip.boarded.contains(student.id) &&
-        !trip.dropped.contains(student.id)) {
+  switch (transport.whereabouts(student.id)) {
+    case Collected() || SentHome() || InSickBay():
+      // Said in the first of the flags as well, with as much of the reason as
+      // this member of staff may see.
+      final flag = flags.firstWhere((f) => f.away);
       return DayMoment(
-        title: 'On the bus',
-        detail: '${route.name}, next stop ${transport.currentStop(trip).name}',
+        eyebrow: 'Now',
+        title: flag.text,
+        detail: flag.detail ?? '',
+        live: false,
       );
-    }
+    case Away(:final mark):
+      final register = attendance.registerWith(student.id, clock.today);
+      return DayMoment(
+        eyebrow: 'Today',
+        title: mark == AttendanceMark.absent
+            ? 'Absent'
+            : 'Away with permission',
+        detail: register == null
+            ? 'The register is not in yet'
+            : 'Register taken by ${directory.nameOf(register.takenBy)} '
+                  'at ${fmt.time(register.takenAt)}',
+        live: false,
+      );
+    case OnBus(:final trip):
+      return DayMoment(title: 'On the bus', detail: transport.position(trip));
+    case OffBus(:final stop, :final at):
+      return DayMoment(
+        eyebrow: 'Today',
+        title: 'Off the bus',
+        detail: 'Got off${stop == null ? '' : ' at ${stop.name}'}${when(at)}',
+        live: false,
+      );
+    case MissedBus(:final place, :final at):
+      return DayMoment(
+        eyebrow: 'Now',
+        title: 'The bus left without ${student.firstName}',
+        detail: 'Not at $place${when(at)}',
+        live: false,
+      );
+    case InSchool():
+      final next = nextSchoolDay(clock.today);
+      return lessonMoment(
+        context,
+        timetable.classDay(student.classId, clock.today),
+        clock.minuteOfDay,
+        after:
+            'Back ${fmt.dayInline(next)} at '
+            '${fmt.minute(TimetableStore.dayStart)}',
+      );
   }
-  final next = nextSchoolDay(clock.today);
-  return lessonMoment(
-    context,
-    day,
-    clock.minuteOfDay,
-    after:
-        'Back ${fmt.dayInline(next)} at ${fmt.minute(TimetableStore.dayStart)}',
-  );
 }
 
 /// A student against the sky as it is now, with where they are written on the

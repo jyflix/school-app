@@ -141,9 +141,7 @@ class LaterToday extends StatelessWidget {
     final fmt = context.fmt;
     final own = context.watch<SessionStore>().me.id == student.id;
     final (today, minute) = _now(context);
-    // Who takes the bus depends on the register too.
-    context.watch<AttendanceStore>();
-    final transport = _riders(context);
+    final transport = context.watch<TransportStore>();
     if (transport.collection(student.id, today) case final pass?) {
       // A student reads this at the top of the page.
       if (own) return null;
@@ -220,13 +218,8 @@ class LaterToday extends StatelessWidget {
   static (DateTime, int) _now(BuildContext context) =>
       context.select((SchoolClock c) => (c.today, c.minuteOfDay));
 
-  /// Who is on a bus changes with what the front desk knows as well.
-  static TransportStore _riders(BuildContext context) {
-    context.watch<FrontDeskStore>();
-    return context.watch<TransportStore>();
-  }
-
   /// Whether they are still at school then, and not collected before it.
-  bool _stays(BuildContext context, int minute) =>
-      _riders(context).staysUntil(student.id, _now(context).$1, minute);
+  bool _stays(BuildContext context, int minute) => context
+      .watch<TransportStore>()
+      .staysUntil(student.id, _now(context).$1, minute);
 }

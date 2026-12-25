@@ -124,10 +124,11 @@ class _LeaveFormState extends State<LeaveForm> {
             .watch<AttendanceStore>()
             .daysInSchool(who.id, today, today)
             .isNotEmpty &&
-        !context
-            .watch<FrontDeskStore>()
-            .passes(studentId: who.id)
-            .any((p) => p.state != .cancelled && sameDay(p.pickupAt, today));
+        context.watch<TransportStore>().staysUntil(
+          who.id,
+          today,
+          TimetableStore.dayEnd,
+        );
 
     return KeepWriting(
       fields: [_reason],

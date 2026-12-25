@@ -47,6 +47,7 @@ class _Lateness extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final attendance = context.watch<AttendanceStore>();
+    final desk = context.watch<FrontDeskStore>();
     final directory = context.watch<DirectoryStore>();
     final today = context.select((SchoolClock c) => c.today);
     final days = attendance.schoolDays(
@@ -55,7 +56,16 @@ class _Lateness extends StatelessWidget {
     );
     final marks = [for (final d in days) attendance.markFor(student.id, d)];
     final late = marks.where((m) => m == AttendanceMark.late).length;
-    final arrival = attendance.arrivalOf(student.id, today);
+    // The last thing logged here, unless they were seen elsewhere since.
+    final undo = switch (desk.lastSeen(student.id, today)) {
+      InSchool(from: Collected() || SentHome()) => () => desk.undoReturn(
+        desk.returnsOn(today).firstWhere((r) => r.studentId == student.id).id,
+      ),
+      _ => switch (attendance.arrivalOf(student.id, today)) {
+        final late? => () => desk.undoLate(late.id),
+        null => null,
+      },
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -87,13 +97,13 @@ class _Lateness extends StatelessWidget {
               _Reach(g, as: g.relation),
           ],
         ),
-        if (arrival != null) ...[
+        if (undo != null) ...[
           const SizedBox(height: 12),
           AppButton(
             'Logged by mistake',
             kind: ButtonKind.plain,
             onPressed: () {
-              context.read<FrontDeskStore>().undoLate(arrival.id);
+              undo();
               Haptic.success(context);
               Toast.show(context, "${student.firstName}'s entry is gone");
               Navigator.pop(context);

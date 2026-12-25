@@ -42,6 +42,12 @@ class StudentAttendance extends StatelessWidget {
           mark: attendance.standing(student.id, today),
           cameIn: attendance.arrivalOf(student.id, today)?.at,
           joinedAfter: attendance.register(student.classId, today) != null,
+          left: switch (context.watch<TransportStore>().whereabouts(
+            student.id,
+          )) {
+            Collected() || SentHome() || OnBus() || OffBus() => true,
+            _ => false,
+          },
           school: isSchoolDay(today),
         ),
         const SizedBox(height: 22),
@@ -132,6 +138,7 @@ class _TodayMark extends StatelessWidget {
     required this.mark,
     required this.cameIn,
     required this.joinedAfter,
+    required this.left,
     required this.school,
   });
 
@@ -145,6 +152,9 @@ class _TodayMark extends StatelessWidget {
   /// Without a mark, whether their class has a register from before they joined
   /// it.
   final bool joinedAfter;
+
+  /// Whether they have gone home since.
+  final bool left;
   final bool school;
 
   @override
@@ -156,7 +166,11 @@ class _TodayMark extends StatelessWidget {
       AttendanceMark.present => (
         AttendanceMark.present.icon,
         p.goodText,
-        name == null ? 'You are in school today' : '$name is in school today',
+        left
+            ? '$who in school today'
+            : name == null
+            ? 'You are in school today'
+            : '$name is in school today',
       ),
       AttendanceMark.late => (
         AttendanceMark.late.icon,

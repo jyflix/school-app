@@ -20,6 +20,27 @@ extension CareLook on CareOutcome {
   };
 }
 
+/// What became of a visit. A rest that nobody noted the end of is over once the
+/// student has left, or the day has.
+class OutcomeTag extends StatelessWidget {
+  const OutcomeTag(this.visit, {super.key});
+
+  final HealthVisit visit;
+
+  @override
+  Widget build(BuildContext context) {
+    final outcome = visit.outcome;
+    final over =
+        outcome == CareOutcome.resting &&
+        !context.watch<TransportStore>().restsNow(visit);
+    return Tag(
+      over ? 'Rested' : outcome.label,
+      icon: outcome.icon,
+      tone: over ? Tone.plain : outcome.tone,
+    );
+  }
+}
+
 /// A drop with a blood group in it.
 class BloodDrop extends StatelessWidget {
   const BloodDrop(this.group, {super.key});
@@ -119,8 +140,7 @@ class _Entry extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final fmt = context.fmt;
-    final today = context.select((SchoolClock c) => sameDay(visit.at, c.today));
-    final now = today && visit.outcome == CareOutcome.resting;
+    final now = context.watch<TransportStore>().restsNow(visit);
     final entry = IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -166,11 +186,7 @@ class _Entry extends StatelessWidget {
                   Text(visit.complaint, style: type.row),
                   Text(visit.care, style: type.small.copyWith(color: p.ink)),
                   const SizedBox(height: 8),
-                  Tag(
-                    visit.outcome.label,
-                    icon: visit.outcome.icon,
-                    tone: visit.outcome.tone,
-                  ),
+                  OutcomeTag(visit),
                 ],
               ),
             ),

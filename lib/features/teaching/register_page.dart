@@ -97,21 +97,20 @@ class _RegisterPageState extends State<RegisterPage>
     }
     final date = _date ?? lastDay;
     final key = (schoolClass.id, dayKey(date));
+    final students = directory.studentsIn(schoolClass.id);
     final asking = [
       for (final r in context.watch<LeaveStore>().pendingFor(me.id))
-        if (r.covers(date) &&
-            directory.studentsIn(schoolClass.id).any((s) => s.id == r.personId))
-          r,
+        if (r.covers(date) && students.any((s) => s.id == r.personId)) r,
     ];
     final sheet = RegisterSheet(
       schoolClass: schoolClass,
       date: date,
-      students: directory.studentsIn(schoolClass.id),
+      students: students,
       saved: attendance.register(schoolClass.id, date),
       suggested: attendance.suggested(schoolClass.id, date),
       draft: _drafts[key],
       arrivals: _arrivals(attendance, date),
-      notes: _notes(context.watch<FrontDeskStore>(), asking, date),
+      notes: _notes(context.watch<TransportStore>(), students, asking, date),
     );
     final canTake = !date.isAfter(today);
     final classes = {
@@ -248,40 +247,31 @@ class _RegisterPageState extends State<RegisterPage>
           ),
       };
 
-  /// What the front desk and the families have said about a day. Everyone who
-  /// takes this register may see where a student is.
+  /// Who has asked for the day off, and who is not in class any more. Everyone
+  /// who takes this register may see where a student is.
   Map<String, SeatNote> _notes(
-    FrontDeskStore desk,
+    TransportStore transport,
+    List<Student> students,
     List<LeaveRequest> asking,
     DateTime date,
   ) => {
     for (final r in asking)
       r.personId: (short: 'Asked off', full: 'time off asked for', gone: false),
-    // They come newest first, and the newest visit is the one that counts.
-    for (final v in {
-      for (final v in desk.healthVisits().reversed)
-        if (sameDay(v.at, date)) v.studentId: v,
-    }.values)
-      v.studentId: ?switch (v.outcome) {
-        CareOutcome.resting => (
-          short: 'Sick bay',
-          full: 'in the sick bay',
-          gone: true,
-        ),
-        CareOutcome.sentHome => (
+    for (final s in students)
+      s.id: ?switch (transport.whereabouts(s.id, on: date)) {
+        InSickBay() => (short: 'Sick bay', full: 'in the sick bay', gone: true),
+        SentHome(:final at) => (
           short: 'Sent home',
-          full: 'sent home',
+          full: 'sent home at ${context.fmt.time(at)}',
           gone: true,
         ),
-        CareOutcome.backToClass => null,
-      },
-    for (final x in desk.passes())
-      if (x.usedAt case final at? when sameDay(at, date))
-        x.studentId: (
+        Collected(:final at) => (
           short: 'Left ${_short(at)}',
           full: 'left at ${context.fmt.time(at)}',
           gone: true,
         ),
+        _ => null,
+      },
   };
 
   Widget _nothing(BuildContext context) => PageFrame(

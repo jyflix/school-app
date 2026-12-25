@@ -6,6 +6,7 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../shared/full_tag.dart';
 import '../shared/words.dart';
+import 'correction.dart';
 import 'stop_work.dart';
 
 /// Finds a rider's picture on the trip page, for [rectOf], so that it can be sent
@@ -145,17 +146,18 @@ class _RiderRow extends StatelessWidget {
     final name = rider.firstName;
     // Nothing to say about a child the school already knows is elsewhere.
     final canStay =
-        work.boarding &&
-        !done &&
-        (away == null || work.trip.skipped.contains(rider.id));
+        !done && (away == null || work.trip.skipped.contains(rider.id));
     final large = context.largeText;
+    final on = context.read<TransportStore>().gotOnStop(work.trip, rider.id);
     final state =
         away ??
         (!done
             ? describe(context, rider)
-            : work.boarding
+            : !work.boarding
+            ? 'Got off'
+            : on == null || on.id == work.stop.id
             ? 'On the bus'
-            : 'Got off');
+            : 'Got on at ${on.name}');
     return Row(
       children: [
         Expanded(
@@ -235,7 +237,8 @@ class _RiderRow extends StatelessWidget {
   }
 }
 
-/// Marks a rider as not travelling, or takes that back.
+/// Marks a rider as not travelling, or takes that back. On the way home, that
+/// they never got on.
 class _AwayButton extends StatelessWidget {
   const _AwayButton({required this.work, required this.rider});
 
@@ -245,19 +248,23 @@ class _AwayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    final skipped = work.trip.skipped.contains(rider.id);
+    final trip = work.trip;
+    final never = work.boarding ? null : Correction.never(rider);
+    final skipped = trip.skipped.contains(rider.id) && work.boarding;
     return RoundButton(
       icon: skipped ? Symbols.undo_rounded : Symbols.person_off_rounded,
-      label: skipped
-          ? '${rider.firstName} is travelling after all'
-          : '${rider.firstName} is not travelling',
+      label:
+          never?.words ??
+          '${rider.firstName} is '
+              '${skipped ? 'travelling after all' : 'not travelling'}',
       size: 52,
       color: skipped ? p.ink : p.inkSoft,
       background: p.surface,
       onTap: () {
+        if (never != null) return never.make(context, trip);
         final transport = context.read<TransportStore>();
         transport.setTravelling(
-          transport.trip(work.trip.routeId, work.trip.run),
+          transport.trip(trip.routeId, trip.run),
           rider.id,
           travelling: skipped,
           by: context.read<SessionStore>().me.id,

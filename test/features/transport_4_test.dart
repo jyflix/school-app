@@ -254,7 +254,7 @@ void main() {
       t.leaveWithout(now(), const []);
       expect(school.inbox.forPerson(Cast.anita), hasLength(before));
       t.leaveWithout(now(), [Cast.leo, Cast.maya]);
-      expect(now().skipped, {Cast.leo, Cast.maya});
+      expect(now().left, {Cast.leo, Cast.maya});
       expect(school.inbox.forPerson(Cast.anita), hasLength(before + 2));
       expect(
         school.inbox.forPerson(Cast.anita).first.link,

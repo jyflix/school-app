@@ -291,6 +291,7 @@ final class Trip {
     this.boarded = const {},
     this.dropped = const {},
     this.skipped = const {},
+    this.left = const {},
   });
 
   final String routeId;
@@ -315,6 +316,9 @@ final class Trip {
   /// Riders marked as not travelling today.
   final Set<String> skipped;
 
+  /// Riders the bus left without, unless they got on later.
+  final Set<String> left;
+
   String get id => '$routeId-${dayKey(date)}-${run.name}';
 
   Trip copyWith({
@@ -328,6 +332,7 @@ final class Trip {
     Set<String>? boarded,
     Set<String>? dropped,
     Set<String>? skipped,
+    Set<String>? left,
   }) => Trip(
     routeId: routeId,
     date: date,
@@ -342,6 +347,7 @@ final class Trip {
     boarded: boarded ?? this.boarded,
     dropped: dropped ?? this.dropped,
     skipped: skipped ?? this.skipped,
+    left: left ?? this.left,
   );
 
   Json toJson() => {
@@ -358,6 +364,7 @@ final class Trip {
     'boarded': boarded.toList(),
     'dropped': dropped.toList(),
     'skipped': skipped.toList(),
+    'left': left.toList(),
   };
 
   factory Trip.fromJson(Json j) => Trip(
@@ -374,6 +381,7 @@ final class Trip {
     boarded: j.strings('boarded').toSet(),
     dropped: j.strings('dropped').toSet(),
     skipped: j.strings('skipped').toSet(),
+    left: j.strings('left').toSet(),
   );
 }
 

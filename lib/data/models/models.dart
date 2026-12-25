@@ -6,3 +6,4 @@ export 'json.dart';
 export 'learning.dart';
 export 'operations.dart';
 export 'people.dart';
+export 'whereabouts.dart';

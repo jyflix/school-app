@@ -23,8 +23,9 @@ class StopWork {
       final last = transport.isLastStop(trip);
       return StopWork._(transport, trip, stop, [
         for (final s in everyone)
-          if (trip.boarded.contains(s.id) &&
-              (s.stopId == stop.id || (last && !trip.dropped.contains(s.id))))
+          if (trip.dropped.contains(s.id)
+              ? transport.gotOffStop(trip, s.id)?.id == stop.id
+              : trip.boarded.contains(s.id) && (last || s.stopId == stop.id))
             s,
       ], boarding: false);
     }
@@ -33,7 +34,10 @@ class StopWork {
     }
     return StopWork._(transport, trip, stop, [
       for (final s in everyone)
-        if (atSchool || s.stopId == stop.id) s,
+        if (atSchool ||
+            s.stopId == stop.id ||
+            transport.gotOnStop(trip, s.id)?.id == stop.id)
+          s,
     ], boarding: true);
   }
 
@@ -66,4 +70,22 @@ class StopWork {
     for (final s in expected)
       if (!done(s)) s,
   ];
+
+  /// Whoever else could get on or off here, although their stop is another one.
+  /// Those the bus left without come first.
+  List<Student> get others {
+    if (!boarding && trip.run == TripRun.morning) return const [];
+    final here = {for (final s in riders) s.id};
+    final all = boarding
+        ? [
+            for (final s in _transport.ridersOf(trip))
+              if (!trip.boarded.contains(s.id)) s,
+          ]
+        : _transport.onBoard(trip);
+    return [
+      for (final left in [true, false])
+        for (final s in all)
+          if (!here.contains(s.id) && trip.left.contains(s.id) == left) s,
+    ];
+  }
 }

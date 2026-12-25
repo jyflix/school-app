@@ -25,37 +25,62 @@ class RiderStatus {
     final fmt = context.fmt;
     final who = self ? 'You' : rider.firstName;
     final is_ = self ? 'You are' : '${rider.firstName} is';
-    final has = self ? 'you' : rider.firstName;
+    final them = self ? 'you' : rider.firstName;
     final morning = trip.run == TripRun.morning;
     final stop = transport.route(trip.routeId).stop(rider.stopId);
     final place = stop?.name ?? 'the stop';
 
     if (trip.dropped.contains(rider.id)) {
       final at = transport.gotOffAt(trip, rider.id);
-      return morning
-          ? RiderStatus(
-              '$who took the bus to school',
-              at == null ? 'It has arrived.' : 'It arrived at ${fmt.time(at)}.',
-              Symbols.school_rounded,
-              Tone.good,
-            )
-          : RiderStatus(
-              at == null
-                  ? '$who got off at $place'
-                  : '$who got off at ${fmt.time(at)}',
-              at == null ? 'The driver has marked it.' : 'At $place.',
-              Symbols.check_rounded,
-              Tone.good,
-            );
+      if (morning) {
+        return RiderStatus(
+          '$who took the bus to school',
+          at == null ? 'It has arrived.' : 'It arrived at ${fmt.time(at)}.',
+          Symbols.school_rounded,
+          Tone.good,
+        );
+      }
+      final off = transport.gotOffStop(trip, rider.id) ?? stop;
+      // Where they are is what matters when it is not where they always are.
+      if (off != null && off.id != stop?.id) {
+        return RiderStatus(
+          '$who got off at ${off.name}',
+          'At ${fmt.time(at!)}, not at $place.',
+          Symbols.priority_high_rounded,
+          Tone.warn,
+        );
+      }
+      return RiderStatus(
+        at == null
+            ? '$who got off at $place'
+            : '$who got off at ${fmt.time(at)}',
+        at == null ? 'The driver has marked it.' : 'At $place.',
+        Symbols.check_rounded,
+        Tone.good,
+      );
     }
     if (trip.boarded.contains(rider.id)) {
       final at = transport.gotOnAt(trip, rider.id);
-      final from = morning ? place : 'school';
+      final from = morning
+          ? transport.gotOnStop(trip, rider.id)?.name ?? place
+          : 'school';
       return RiderStatus(
         at == null ? '$is_ on the bus' : '$who got on at ${fmt.time(at)}',
         at == null ? 'Got on at $from.' : 'At $from. Now on the bus.',
         Symbols.check_rounded,
         Tone.good,
+      );
+    }
+    final boarding = transport.boardingStop(trip, rider);
+    if (trip.left.contains(rider.id) && boarding != null) {
+      final was = self ? 'You were' : '${rider.firstName} was';
+      final at = transport.leftAt(trip, boarding);
+      return RiderStatus(
+        'The bus left without $them',
+        '$was not at ${morning ? place : 'the bus'}'
+            '${at == null ? '' : ' at ${fmt.time(at)}'}.',
+        Symbols.priority_high_rounded,
+        Tone.warn,
       );
     }
     if (transport.whyAway(trip, rider) case final reason?) {
@@ -69,10 +94,11 @@ class RiderStatus {
     final gone =
         trip.state == TripState.finished ||
         (trip.state == TripState.running &&
-            _hasLeft(transport, trip, morning ? rider.stopId : null));
+            boarding != null &&
+            transport.hasLeft(trip, boarding));
     if (gone) {
       return RiderStatus(
-        'The driver has not marked $has as on the bus',
+        'The driver has not marked $them as on the bus',
         self
             ? 'Tell the driver if you are on the bus.'
             : 'Call the driver or the school if you are not sure.',
@@ -107,14 +133,6 @@ class RiderStatus {
       Symbols.directions_bus_rounded,
       Tone.plain,
     );
-  }
-
-  /// Whether the bus has gone from where this rider gets on.
-  static bool _hasLeft(TransportStore transport, Trip trip, String? stopId) {
-    final at = stopId == null
-        ? 0
-        : transport.stopsFor(trip).indexWhere((s) => s.id == stopId);
-    return trip.stopIndex > at;
   }
 }
 

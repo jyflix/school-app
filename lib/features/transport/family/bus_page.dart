@@ -185,38 +185,53 @@ class _Status extends StatelessWidget {
           status: RiderStatus.of(context, trip, rider, self: self),
           live: aboard,
         ),
-        if (trip.run == TripRun.afternoon &&
-            trip.state == TripState.waiting &&
-            earlier.dropped.contains(rider.id))
-          _Earlier(whereabouts(context, earlier)),
+        if (trip.run == TripRun.afternoon && trip.state == TripState.waiting)
+          if (earlier.dropped.contains(rider.id))
+            _Earlier(whereabouts(context, earlier))
+          else if (earlier.left.contains(rider.id))
+            _Earlier(
+              leftWithout(
+                context,
+                earlier,
+                ride.stop,
+                self ? 'you' : rider.firstName,
+              ),
+              missed: true,
+            ),
       ],
     );
   }
 }
 
-/// How the morning run ended, for a rider who was on it.
+/// How the morning run went, for a rider who was on it, or should have been.
 class _Earlier extends StatelessWidget {
-  const _Earlier(this.words);
+  const _Earlier(this.words, {this.missed = false});
 
   final String words;
+  final bool missed;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      SizedBox(
-        width: 74,
-        child: Center(
-          child: Icon(
-            Symbols.check_rounded,
-            size: 22,
-            weight: 700,
-            color: context.colors.goodText,
+  Widget build(BuildContext context) {
+    final p = context.colors;
+    return Row(
+      children: [
+        SizedBox(
+          width: 74,
+          child: Center(
+            child: Icon(
+              missed ? Symbols.priority_high_rounded : Symbols.check_rounded,
+              size: 22,
+              weight: 700,
+              color: missed ? p.warnText : p.goodText,
+            ),
           ),
         ),
-      ),
-      Expanded(child: Text('$words this morning.', style: context.type.small)),
-    ],
-  );
+        Expanded(
+          child: Text('$words this morning.', style: context.type.small),
+        ),
+      ],
+    );
+  }
 }
 
 /// Lets a parent say that their child is not taking this bus.

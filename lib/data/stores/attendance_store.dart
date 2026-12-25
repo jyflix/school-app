@@ -68,6 +68,10 @@ class AttendanceStore extends SchoolStore {
   /// took the place of, if there was one.
   Map<String, Map<String, AttendanceMark?>> _excused = {};
 
+  /// Day and student id to when their [standing] was last changed. Only what
+  /// changed today is worth keeping.
+  Map<String, DateTime> _changed = {};
+
   DateTime get termStart => _termStart;
 
   static Map<String, Map<String, Register>> _byDay(List<Register> all) {
@@ -151,6 +155,24 @@ class AttendanceStore extends SchoolStore {
           : isExcused(studentId, date)
           ? AttendanceMark.excused
           : null);
+
+  /// Since when they have had that [standing]: when it was last changed, or when
+  /// the register was taken. Null for leave that was approved before today.
+  DateTime? standingSince(String studentId, DateTime date) =>
+      _changed[_changeKey(studentId, date)] ??
+      registerWith(studentId, date)?.takenAt;
+
+  static String _changeKey(String studentId, DateTime date) =>
+      '${dayKey(date)}/$studentId';
+
+  /// Notes the time for everyone whose standing is about to become another.
+  void _noteChanges(DateTime date, Map<String, AttendanceMark> marks) =>
+      _changed = {
+        for (final e in _changed.entries)
+          if (sameDay(e.value, now)) e.key: e.value,
+        for (final MapEntry(key: id, value: mark) in marks.entries)
+          if (standing(id, date) != mark) _changeKey(id, date): now,
+      };
 
   bool isExcused(String studentId, DateTime date) =>
       _excused[studentId]?.containsKey(dayKey(date)) ?? false;
@@ -347,6 +369,7 @@ class AttendanceStore extends SchoolStore {
   /// Keeps a register. Marks of students who have left the class since it was
   /// taken stay on it, and nobody ends up with two marks for one day.
   void _save(Register register) => commit(() {
+    _noteChanges(register.date, register.marks);
     final day = _registers[dayKey(register.date)] ?? const {};
     _registers = {
       ..._registers,
@@ -433,8 +456,11 @@ class AttendanceStore extends SchoolStore {
       for (final d in schoolDays(from: from, to: to))
         if (arrivalOf(studentId, d) == null) d,
     ];
-    commit(
-      () => _excused = {
+    commit(() {
+      for (final d in marked) {
+        _noteChanges(d, {studentId: AttendanceMark.excused});
+      }
+      _excused = {
         ..._excused,
         studentId: {
           for (var d = dayOf(from); !d.isAfter(dayOf(to)); d = addDays(d, 1))
@@ -443,8 +469,8 @@ class AttendanceStore extends SchoolStore {
           // Permission given twice still knows the mark from before the first.
           ...?_excused[studentId],
         },
-      },
-    );
+      };
+    });
     for (final d in marked) {
       _setMark(studentId, d, AttendanceMark.excused);
     }
@@ -464,6 +490,8 @@ class AttendanceStore extends SchoolStore {
     if (before != null && markFor(studentId, date) == AttendanceMark.excused) {
       _setMark(studentId, date, before);
     }
+    // They have had that mark since the register was taken.
+    commit(() => _changed = {..._changed}..remove(_changeKey(studentId, date)));
   }
 
   @override
@@ -481,6 +509,9 @@ class AttendanceStore extends SchoolStore {
     'excused': {
       for (final e in _excused.entries)
         e.key: {for (final d in e.value.entries) d.key: d.value?.name},
+    },
+    'changed': {
+      for (final e in _changed.entries) e.key: e.value.toIso8601String(),
     },
   };
 
@@ -503,5 +534,7 @@ class AttendanceStore extends SchoolStore {
           final days => {for (final d in days! as List) d as String: null},
         },
     };
+    final changed = json.object('changed');
+    _changed = {for (final id in changed.keys) id: changed.date(id)};
   });
 }

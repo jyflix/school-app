@@ -5,6 +5,7 @@ import '../../../app/nav.dart';
 import '../../../app/people.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../shared/full_tag.dart';
 import '../shared/words.dart';
 
 /// Who uses a stop, and how each of them stands on this run.
@@ -51,7 +52,14 @@ class _StopRiders extends StatelessWidget {
   }
 
   Widget? _standing(TransportStore transport, Trip trip, Student rider) {
-    if (trip.dropped.contains(rider.id)) {
+    if (transport.gotOffStop(trip, rider.id) case final off?) {
+      if (trip.run == TripRun.afternoon && off.id != stop.id) {
+        return FullTag(
+          'Got off at ${off.name}',
+          icon: Symbols.priority_high_rounded,
+          tone: Tone.warn,
+        );
+      }
       return Tag(
         trip.run == TripRun.morning ? 'At school' : 'Got off',
         icon: Symbols.check_rounded,
@@ -62,6 +70,11 @@ class _StopRiders extends StatelessWidget {
       return const Tag('On the bus', tone: Tone.live);
     }
     return switch (transport.whyAway(trip, rider)) {
+      final why? when trip.left.contains(rider.id) => FullTag(
+        why,
+        icon: Symbols.person_off_rounded,
+        tone: Tone.warn,
+      ),
       final why? => Tag(why),
       null => null,
     };

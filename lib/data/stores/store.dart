@@ -45,6 +45,11 @@ abstract class SchoolStore extends ChangeNotifier {
 String tidyScore(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
+/// A time in a message, `11:30`. In school hours it is clear which half of the
+/// day that is.
+String clockTime(DateTime t) =>
+    '${(t.hour + 11) % 12 + 1}:${t.minute.toString().padLeft(2, '0')}';
+
 /// Replaces the first item matching [test], keeping order.
 List<T> replaceWhere<T>(
   List<T> items,

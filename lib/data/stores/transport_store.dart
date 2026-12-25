@@ -23,6 +23,9 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
   }) : _trips = {for (final t in trips) t.id: t},
        _checks = [...checks] {
     openRoutes(routes);
+    // Who is on a bus, and where a student is, follow from these two as well.
+    attendance.addListener(notifyListeners);
+    frontDesk.addListener(notifyListeners);
   }
 
   @override
@@ -54,9 +57,10 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
   Map<String, Trip> _trips;
   List<VehicleCheck> _checks;
 
-  /// When riders were ticked on and off, when the bus got to each stop, and when
-  /// somebody is known to have heard news. See [tickOn], [timeAt] and [_news].
-  Map<String, DateTime> _ticks = {};
+  /// When and where riders got on and off, when the bus got to each stop and
+  /// left it, and when somebody is known to have heard news. See [tickOn],
+  /// [timeAt] and [_news].
+  Map<String, ({DateTime at, String? stopId})> _ticks = {};
 
   BusRoute? routeOfStudent(String studentId) {
     final id = directory.student(studentId).routeId;
@@ -129,16 +133,22 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
   }
 
   /// When the bus really got to a stop, if that was today.
-  DateTime? reachedAt(Trip trip, BusStop stop) => _ticks[_stopKey(trip, stop)];
+  DateTime? reachedAt(Trip trip, BusStop stop) =>
+      _ticks[_stopKey(trip, stop, 'at')]?.at;
 
-  static String _stopKey(Trip t, BusStop stop) => '${t.id}/at/${stop.id}';
+  /// When it left again.
+  DateTime? leftAt(Trip trip, BusStop stop) =>
+      _ticks[_stopKey(trip, stop, 'from')]?.at;
+
+  static String _stopKey(Trip t, BusStop stop, String what) =>
+      '${t.id}/$what/${stop.id}';
 
   // Driving ------------------------------------------------------------------
 
   void start(String routeId, TripRun run) {
     final t = trip(routeId, run);
     if (t.state != TripState.waiting) return;
-    _noteTime(_stopKey(t, stopsFor(t).first));
+    _note(_stopKey(t, stopsFor(t).first, 'at'));
     _save(t.copyWith(state: TripState.running, stopIndex: 0, moving: false));
     _tellGuardians(
       expected(t),
@@ -153,6 +163,7 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
   /// Leaves the current stop for the next one.
   void depart(Trip t) {
     if (t.state != TripState.running || t.moving || isLastStop(t)) return;
+    _note(_stopKey(t, currentStop(t), 'from'));
     final next = t.copyWith(
       stopIndex: t.stopIndex + 1,
       moving: true,
@@ -160,10 +171,12 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
     );
     _save(next);
     final stop = currentStop(next);
+    final morning = t.run == TripRun.morning;
     _tellGuardians(
-      // On the way home only those on the bus are coming.
-      (t.run == TripRun.morning ? expected(t) : onBoard(t)).where(
-        (s) => s.stopId == stop.id,
+      // In the morning it matters to those still waiting for it, and on the way
+      // home to those who are on it.
+      (morning ? expected(t) : onBoard(t)).where(
+        (s) => s.stopId == stop.id && !(morning && t.boarded.contains(s.id)),
       ),
       title: 'Bus is one stop away',
       body: 'Heading to ${stop.name} now.',
@@ -173,47 +186,67 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
 
   void arrive(Trip t) {
     if (!t.moving) return;
-    _noteTime(_stopKey(t, currentStop(t)));
+    _note(_stopKey(t, currentStop(t), 'at'));
     _save(t.copyWith(moving: false));
   }
 
   /// Ticks a rider on, or takes the tick back. What the family said about them
   /// stays, in case it was the wrong name.
   void toggleBoarded(Trip t, String studentId) {
-    final next = {...t.boarded};
-    final boarding = !next.remove(studentId);
-    if (boarding) next.add(studentId);
-    _save(t.copyWith(boarded: next));
-    final s = directory.student(studentId);
-    final about = _tickKey(t, studentId, 'on');
-    if (!boarding) {
-      return _correct(
-        about,
-        s.guardianIds,
-        title: '${s.firstName} is not on the bus after all',
-        body: 'The driver has taken the mark back.',
-        link: 'bus:${t.routeId}/$studentId',
-      );
-    }
+    if (t.boarded.contains(studentId)) return _takeOff(t, studentId);
+    final next = t.copyWith(
+      boarded: {...t.boarded, studentId},
+      left: {...t.left}..remove(studentId),
+    );
+    _save(next);
     // The bus did not leave without them, then.
     inbox.withdraw(_tickKey(t, studentId, 'left'));
+    final s = directory.student(studentId);
+    final stop = gotOnStop(next, studentId) ?? tickStop(t, on: true);
     _news(
-      about,
+      _tickKey(t, studentId, 'on'),
       s.guardianIds,
       title: '${s.firstName} is on the bus',
       body: t.run == TripRun.morning
-          ? 'Picked up at ${currentStop(t).name}.'
+          ? 'Picked up at ${stop.name}.'
           : 'On the way home.',
+      link: 'bus:${t.routeId}/$studentId',
+    );
+  }
+
+  /// A rider was never on the bus, whatever had been ticked. If it has gone from
+  /// where they get on, it has gone without them.
+  void _takeOff(Trip t, String studentId) {
+    final next = t.copyWith(
+      boarded: {...t.boarded}..remove(studentId),
+      dropped: {...t.dropped}..remove(studentId),
+    );
+    _save(next);
+    final s = directory.student(studentId);
+    final about = _tickKey(t, studentId, 'on');
+    inbox.withdraw(_tickKey(t, studentId, 'off'));
+    // Nobody was waiting for one who is known to be somewhere else.
+    final stop = whyAway(next, s) == null ? boardingStop(t, s) : null;
+    if (stop != null && hasLeft(t, stop)) {
+      inbox.withdraw(about);
+      return leaveWithout(next, [studentId], ticked: true);
+    }
+    _correct(
+      about,
+      s.guardianIds,
+      title: '${s.firstName} is not on the bus after all',
+      body: 'The driver has taken the mark back.',
       link: 'bus:${t.routeId}/$studentId',
     );
   }
 
   /// The same for getting off on the way home.
   void toggleDropped(Trip t, String studentId) {
-    final next = {...t.dropped};
-    final dropping = !next.remove(studentId);
-    if (dropping) next.add(studentId);
-    _save(t.copyWith(dropped: next));
+    final dropped = {...t.dropped};
+    final dropping = !dropped.remove(studentId);
+    if (dropping) dropped.add(studentId);
+    final next = t.copyWith(dropped: dropped);
+    _save(next);
     final s = directory.student(studentId);
     final about = _tickKey(t, studentId, 'off');
     if (!dropping) {
@@ -225,30 +258,36 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
         link: 'bus:${t.routeId}/$studentId',
       );
     }
+    final stop = gotOffStop(next, studentId) ?? tickStop(t, on: false);
     _news(
       about,
       s.guardianIds,
       title: '${s.firstName} got off the bus',
-      body: 'Dropped at ${currentStop(t).name}.',
+      body: 'Dropped at ${stop.name}.',
       link: 'bus:${t.routeId}/$studentId',
     );
   }
 
-  /// [toggleBoarded], and remembers when.
-  void tickOn(Trip t, String studentId) {
-    _noteTime(_tickKey(t, studentId, 'on'));
+  /// [toggleBoarded], and remembers when and where: at the stop of [tickStop],
+  /// unless it was [at] an earlier one and is only ticked now.
+  void tickOn(Trip t, String studentId, {BusStop? at}) {
+    if (!t.boarded.contains(studentId)) {
+      _noteTick(t, studentId, 'on', at ?? tickStop(t, on: true));
+    }
     toggleBoarded(t, studentId);
   }
 
-  /// [toggleDropped], and remembers when.
-  void tickOff(Trip t, String studentId) {
-    _noteTime(_tickKey(t, studentId, 'off'));
+  /// [toggleDropped], and remembers the same.
+  void tickOff(Trip t, String studentId, {BusStop? at}) {
+    if (!t.dropped.contains(studentId)) {
+      _noteTick(t, studentId, 'off', at ?? tickStop(t, on: false));
+    }
     toggleDropped(t, studentId);
   }
 
   /// When a rider got on. Null when they have not, or nobody noted the time.
   DateTime? gotOnAt(Trip t, String studentId) => t.boarded.contains(studentId)
-      ? _ticks[_tickKey(t, studentId, 'on')]
+      ? _ticks[_tickKey(t, studentId, 'on')]?.at
       : null;
 
   /// When a rider got off. In the morning that is when the bus reached school.
@@ -256,30 +295,64 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
       ? null
       : t.run == TripRun.morning
       ? t.finishedAt
-      : _ticks[_tickKey(t, studentId, 'off')];
+      : _ticks[_tickKey(t, studentId, 'off')]?.at;
+
+  /// Where a rider got on: where they always do, unless something else was
+  /// noted. Null when they have not.
+  BusStop? gotOnStop(Trip t, String studentId) => t.boarded.contains(studentId)
+      ? _stopNoted(t, studentId, 'on') ??
+            boardingStop(t, directory.student(studentId))
+      : null;
+
+  /// The same for where they got off.
+  BusStop? gotOffStop(Trip t, String studentId) => t.dropped.contains(studentId)
+      ? _stopNoted(t, studentId, 'off') ??
+            leavingStop(t, directory.student(studentId))
+      : null;
+
+  BusStop? _stopNoted(Trip t, String studentId, String way) =>
+      route(t.routeId).stop(_ticks[_tickKey(t, studentId, way)]?.stopId);
 
   String _tickKey(Trip t, String studentId, String way) =>
       '${t.id}/$studentId/$way';
 
-  /// Only today's times are worth keeping.
-  void _noteTime(String key) => _ticks = {
+  /// They were on or off by the time the bus left the stop.
+  void _noteTick(Trip t, String studentId, String way, BusStop stop) => _note(
+    _tickKey(t, studentId, way),
+    at: leftAt(t, stop) ?? now,
+    stopId: stop.id,
+  );
+
+  /// Only today's notes are worth keeping.
+  void _note(String key, {DateTime? at, String? stopId}) => _ticks = {
     for (final e in _ticks.entries)
-      if (sameDay(e.value, now)) e.key: e.value,
-    key: now,
+      if (sameDay(e.value.at, now)) e.key: e.value,
+    key: (at: at ?? now, stopId: stopId),
   };
 
-  /// Marks riders who were not at the stop, and tells their families.
-  void leaveWithout(Trip t, Iterable<String> studentIds) {
+  /// Marks riders who were not where they get on, and tells their families.
+  /// [ticked] when the driver had marked them as on the bus until now.
+  void leaveWithout(
+    Trip t,
+    Iterable<String> studentIds, {
+    bool ticked = false,
+  }) {
     if (studentIds.isEmpty) return;
-    _save(t.copyWith(skipped: {...t.skipped, ...studentIds}));
+    _save(t.copyWith(left: {...t.left, ...studentIds}));
     for (final id in studentIds) {
       final s = directory.student(id);
+      final stop = boardingStop(t, s) ?? currentStop(t);
+      final morning = t.run == TripRun.morning;
+      final at = leftAt(t, stop);
       _news(
         _tickKey(t, id, 'left'),
         s.guardianIds,
         title: 'The bus left without ${s.firstName}',
-        body: t.run == TripRun.morning
-            ? '${s.firstName} was not at ${currentStop(t).name}.'
+        body: ticked && at != null
+            ? 'It left ${morning ? stop.name : 'school'} at ${clockTime(at)}. '
+                  'The driver had marked ${s.firstName} as on the bus by mistake.'
+            : morning
+            ? '${s.firstName} was not at ${stop.name}.'
             : '${s.firstName} was not at the bus when it left school.',
         link: 'bus:${t.routeId}/$id',
       );
@@ -304,9 +377,7 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
     );
     final about = _tickKey(t, studentId, 'travel');
     // Only how it stands now, not every change of mind.
-    inbox
-      ..withdraw(about)
-      ..withdraw(_tickKey(t, studentId, 'left'));
+    inbox.withdraw(about);
     final s = directory.student(studentId);
     final how = travelling ? 'taking the bus after all' : 'not taking the bus';
     void tell(Iterable<String> ids, String who, String link) => inbox.notify(
@@ -423,7 +494,7 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
   }) {
     // Who has read what is replaced here must also hear if it is taken back.
     for (final id in personIds) {
-      if (_hasRead(id, about)) _noteTime('$about/heard/$id');
+      if (_hasRead(id, about)) _note('$about/heard/$id');
     }
     inbox
       ..withdraw(about)
@@ -513,7 +584,10 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
     'checks': [for (final c in _checks) c.toJson()],
     'alarms': alarmsToJson(),
     'drivers': driversToJson(),
-    'ticks': {for (final e in _ticks.entries) e.key: e.value.toIso8601String()},
+    'ticks': {
+      for (final e in _ticks.entries) e.key: e.value.at.toIso8601String(),
+    },
+    'tickStops': {for (final e in _ticks.entries) e.key: ?e.value.stopId},
   };
 
   @override
@@ -523,6 +597,10 @@ class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
     restoreAlarms(json);
     restoreDrivers(json);
     final ticks = json.object('ticks');
-    _ticks = {for (final id in ticks.keys) id: ticks.date(id)};
+    final stops = json.object('tickStops');
+    _ticks = {
+      for (final id in ticks.keys)
+        id: (at: ticks.date(id), stopId: stops.strOr(id)),
+    };
   });
 }

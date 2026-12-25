@@ -18,9 +18,10 @@ class LateLogPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lates = context.watch<FrontDeskStore>().latesOn(
-      context.select((SchoolClock c) => c.today),
-    );
+    final desk = context.watch<FrontDeskStore>();
+    final today = context.select((SchoolClock c) => c.today);
+    final lates = desk.latesOn(today);
+    final returns = desk.returnsOn(today);
     final notYet = nobodyLateYet(context);
     return PageFrame(
       title: Feature.lateLog.title,
@@ -57,6 +58,16 @@ class LateLogPage extends StatelessWidget {
           indent: 58,
           children: [for (final l in lates) _Arrival(l, key: ValueKey(l.id))],
         ),
+        if (returns.isNotEmpty)
+          Section(
+            title: 'Back after leaving',
+            child: Rows(
+              indent: 58,
+              children: [
+                for (final r in returns) _Return(r, key: ValueKey(r.id)),
+              ],
+            ),
+          ),
         const SizedBox(height: 30),
         const _TwoWeeks(),
         const _LateOften(),
@@ -89,6 +100,25 @@ class _Arrival extends StatelessWidget {
           Text(minutesLate(late.at), style: context.type.caption),
         ],
       ),
+      onTap: () => showLateness(context, student),
+    );
+  }
+}
+
+/// Someone who had left today and came in again.
+class _Return extends StatelessWidget {
+  const _Return(this.back, {super.key});
+
+  final SchoolReturn back;
+
+  @override
+  Widget build(BuildContext context) {
+    final student = context.watch<DirectoryStore>().student(back.studentId);
+    return RoomyRow(
+      leading: Avatar(student),
+      title: student.name,
+      subtitle: describe(context, student),
+      end: Text(context.fmt.time(back.at), style: context.type.number),
       onTap: () => showLateness(context, student),
     );
   }

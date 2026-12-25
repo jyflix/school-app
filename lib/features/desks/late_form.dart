@@ -66,8 +66,10 @@ class _LateFormState extends State<_LateForm> {
     final p = context.colors;
     final student = widget.student;
     final minute = context.select((SchoolClock c) => c.minuteOfDay);
-    final already = context
-        .watch<FrontDeskStore>()
+    final desk = context.watch<FrontDeskStore>();
+    final last = desk.lastSeen(student.id, fmt.now);
+    if (last is Collected || last is SentHome) return _Back(student, last!);
+    final already = desk
         .latesOn(fmt.now)
         .where((l) => l.studentId == student.id)
         .firstOrNull;
@@ -154,6 +156,49 @@ class _LateFormState extends State<_LateForm> {
           'Log ${student.firstName} as late',
           wide: true,
           onPressed: _log,
+        ),
+      ],
+    );
+  }
+}
+
+/// For a student who had left today. They are not late, so nobody asks why.
+class _Back extends StatelessWidget {
+  const _Back(this.student, this.left);
+
+  final Student student;
+  final Whereabouts left;
+
+  void _log(BuildContext context) {
+    final desk = context.read<FrontDeskStore>()..logLate(student.id, '');
+    final back = desk.returnsOn(context.fmt.now).first;
+    Haptic.success(context);
+    Toast.show(
+      context,
+      '${student.firstName} is back in school',
+      action: 'Undo',
+      onAction: () => desk.undoReturn(back.id),
+    );
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = context.fmt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(fmt.time(fmt.now), style: context.type.figure),
+        Text(switch (left) {
+          Collected(:final pass, :final at) =>
+            'Left at ${fmt.time(at)} with ${pass.pickupBy}.',
+          _ => 'Sent home at ${fmt.time(left.at!)}.',
+        }, style: context.type.body),
+        const SizedBox(height: 20),
+        AppButton(
+          'Log ${student.firstName} as back',
+          wide: true,
+          onPressed: () => _log(context),
         ),
       ],
     );
