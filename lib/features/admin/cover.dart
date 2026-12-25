@@ -44,18 +44,24 @@ class _FindCoverState extends State<_FindCover> {
 
   void _fillAll(List<Cover> open) {
     final timetable = context.read<TimetableStore>();
-    var left = 0;
-    for (final c in open) {
-      final best = candidatesFor(timetable, c).firstOrNull;
-      best == null ? left++ : timetable.assignCover(c.id, best.teacher.id);
-    }
-    Haptic.success(context);
-    if (left > 0) {
-      Toast.problem(
-        context,
-        'Nobody is free for ${Fmt.count(left, 'lesson')}.',
-      );
-    }
+    final all = [for (final c in open) c.id];
+    timetable.assignCovers(
+      all,
+      (c) => candidatesFor(timetable, c).firstOrNull?.teacher.id,
+    );
+    final left = coversOpen(timetable).length;
+    left == 0 ? Haptic.success(context) : Haptic.warn(context);
+    Toast.show(
+      context,
+      left == 0
+          ? 'The teachers are told'
+          : 'Nobody is free for ${Fmt.count(left, 'lesson')}',
+      icon: left == 0
+          ? Symbols.check_circle_rounded
+          : Symbols.person_off_rounded,
+      action: 'Undo',
+      onAction: () => timetable.assignCovers(all, (_) => null),
+    );
   }
 
   @override

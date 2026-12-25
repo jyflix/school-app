@@ -325,14 +325,18 @@ class _Face extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
+    final (teacher: _, :teaches, :today, :covers, :free) = candidate;
     final reason = current && !gone
         ? 'Has it now'
-        : candidate.teaches
-        ? 'Teaches this'
-        : switch (candidate.covers) {
-            0 => 'No covers yet',
-            final n => Fmt.count(n, 'cover'),
-          };
+        : [
+            if (teaches) 'Teaches this',
+            if (free == 1)
+              'Last free lesson'
+            else if (today > 0)
+              '${Fmt.count(today, 'cover')} that\u00A0day'
+            else if (!teaches)
+              covers == 0 ? 'No covers yet' : Fmt.count(covers, 'cover'),
+          ].join('\n');
     return Pressable(
       onTap: onTap,
       selected: current,

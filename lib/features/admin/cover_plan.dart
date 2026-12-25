@@ -4,44 +4,63 @@ import '../../data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Someone who could take a lesson, and why they are a good or poor choice.
-typedef Candidate = ({Staff teacher, bool teaches, int covers});
+///
+/// Counted besides that lesson: how many they cover [today], meaning on the day
+/// it is on, and how many [covers] that week. [free] are the lessons they have
+/// off that day, with this one.
+typedef Candidate = ({
+  Staff teacher,
+  bool teaches,
+  int today,
+  int covers,
+  int free,
+});
 
 /// The lesson a cover is for, or null when the timetable no longer has it.
 Lesson? lessonOf(TimetableStore timetable, Cover cover) =>
     timetable.lesson(cover.classId, cover.date.weekday, cover.slot);
 
-/// How many lessons someone covers in the week of [date].
-int coversThatWeek(TimetableStore timetable, String teacherId, DateTime date) {
-  final week = schoolWeek(date);
-  return timetable.covers
-      .where(
-        (c) =>
-            c.coverTeacherId == teacherId &&
-            !c.date.isBefore(week.first) &&
-            !c.date.isAfter(week.last),
-      )
-      .length;
-}
-
-/// Everyone free to take a lesson. People who teach the subject come first,
-/// then whoever has covered least that week.
+/// Everyone free to take a lesson, the best choice first.
+///
+/// Nobody is asked for their last free lesson of a day while others have more,
+/// nor for a second one while others cover none. Only among equals does it count
+/// who teaches the subject, and then who has covered least that week.
 List<Candidate> candidatesFor(TimetableStore timetable, Cover cover) {
   final subject = lessonOf(timetable, cover)?.subjectId;
   final directory = timetable.directory;
+  final week = schoolWeek(cover.date);
+  final others = [
+    for (final c in timetable.covers)
+      if (c.id != cover.id &&
+          !c.date.isBefore(week.first) &&
+          !c.date.isAfter(week.last))
+        c,
+  ];
   return [
     for (final t in [
       ...timetable.freeTeachers(cover.date, cover.slot),
       // Whoever has it now counts as busy with it, but is still a choice.
       if (directory.find(cover.coverTeacherId) case final Staff s) s,
     ])
-      (
-        teacher: t,
-        teaches: t.subjectIds.contains(subject),
-        covers: coversThatWeek(timetable, t.id, cover.date),
-      ),
+      if (others.where((c) => c.coverTeacherId == t.id) case final theirs)
+        (
+          teacher: t,
+          teaches: t.subjectIds.contains(subject),
+          today: theirs.where((c) => sameDay(c.date, cover.date)).length,
+          covers: theirs.length,
+          free:
+              TimetableStore.slots -
+              timetable
+                  .teacherDay(t.id, cover.date)
+                  .where((l) => l.cover?.id != cover.id)
+                  .length,
+        ),
   ]..sort((a, b) {
+    if ((a.free > 1) != (b.free > 1)) return a.free > 1 ? -1 : 1;
+    if (a.today != b.today) return a.today - b.today;
     if (a.teaches != b.teaches) return a.teaches ? -1 : 1;
     if (a.covers != b.covers) return a.covers - b.covers;
+    if (a.free != b.free) return b.free - a.free;
     return a.teacher.lastName.compareTo(b.teacher.lastName);
   });
 }

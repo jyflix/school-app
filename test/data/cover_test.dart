@@ -41,6 +41,7 @@ void main() {
 
   test('a stand-in who goes on leave no longer has the lesson', () {
     final (first, standIn) = coveredLesson();
+    s.inbox.markAllRead(standIn.id);
     takeOff(standIn.id, wednesday);
     expect(cover(first.id).isAssigned, isFalse);
     expect(
@@ -116,6 +117,7 @@ void main() {
 
   test('a stand-in who is swapped for someone else is told', () {
     final (first, standIn) = coveredLesson();
+    s.inbox.markAllRead(standIn.id);
     final other = s.timetable.freeTeachers(first.date, first.slot).first;
     s.timetable.assignCover(first.id, other.id);
     expect(

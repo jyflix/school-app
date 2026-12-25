@@ -116,7 +116,7 @@ void main() {
       ]);
       expect(news(Cast.okafor, id), ['Leave approved']);
       for (final t in standing) {
-        expect(s.inbox.unread(t!), greaterThan(0), reason: t);
+        expect(s.inbox.unread(t!), 1, reason: t);
       }
     });
 

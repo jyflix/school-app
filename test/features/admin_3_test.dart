@@ -61,13 +61,16 @@ void main() {
       expect(find.text('The next is today, 1:55 pm.'), findsOneWidget);
       expect(find.text('8B Music'), findsOneWidget);
 
-      // Everyone offered is free, fewest covers first.
+      // Everyone offered is free, fewest covers first. Those with no other free
+      // lesson that day come last.
       final offered = candidatesFor(s.timetable, cover);
       final free = s.timetable.freeTeachers(cover.date, cover.slot);
       expect({for (final c in offered) c.teacher}, free.toSet());
-      expect([
-        for (final c in offered) c.covers,
-      ], [...offered.map((c) => c.covers)]..sort());
+      final covers = [
+        for (final c in offered)
+          if (c.free > 1) c.covers,
+      ];
+      expect(covers, [...covers]..sort());
 
       await tester.tap(find.text(offered.first.teacher.displayName));
       await settle(tester, 1200);

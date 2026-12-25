@@ -1,6 +1,5 @@
-import 'package:intl/intl.dart';
-
 import '../models/models.dart';
+import 'cover_news.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
@@ -27,7 +26,7 @@ typedef Absence = ({String teacherId, DateTime from, DateTime to, String note});
 typedef SwapClash = ({Lesson lesson, Lesson there, bool room, String classId});
 
 /// The bell schedule, the weekly timetable and stand-in teachers.
-class TimetableStore extends SchoolStore {
+class TimetableStore extends SchoolStore with CoverNews {
   TimetableStore(
     super.clock, {
     required this.directory,
@@ -37,7 +36,9 @@ class TimetableStore extends SchoolStore {
   }) : _lessons = {for (final l in lessons) l.key: l},
        _covers = [...covers];
 
+  @override
   final DirectoryStore directory;
+  @override
   final InboxStore inbox;
 
   /// Who has time off. [LeaveStore] knows, and says so here.
@@ -137,6 +138,7 @@ class TimetableStore extends SchoolStore {
   /// Every lesson with a stand-in or in need of one. Nobody has to open cover
   /// for a teacher who has left: until their lessons are given to someone else,
   /// those of this week, or of the next once this one is over, are here.
+  @override
   List<Cover> get covers {
     final today = clock.today;
     final last = schoolWeek(nextSchoolDay(today)).last;
@@ -176,6 +178,7 @@ class TimetableStore extends SchoolStore {
       );
 
   /// Whether a lesson has yet to end.
+  @override
   bool isAhead(DateTime date, int slot) =>
       dayOf(date).isAfter(clock.today) ||
       (sameDay(date, clock.today) &&
@@ -211,6 +214,7 @@ class TimetableStore extends SchoolStore {
           .toList()
         ..sort((a, b) => a.slot.compareTo(b.slot));
 
+  @override
   Cover? coverFor(DateTime date, String classId, int slot) {
     if (_stored(date, classId, slot) case final cover?) return cover;
     final l = lesson(classId, date.weekday, slot);
@@ -450,10 +454,12 @@ class TimetableStore extends SchoolStore {
     });
     inbox.withdraw(about);
     // Whoever lost a lesson to cover has it again.
-    for (final c in covers) {
-      if (!c.isAssigned || gone.any((g) => identical(g, c))) continue;
-      _tellStandIn(c, c.coverTeacherId!, taking: true);
-    }
+    tellStandIns(
+      given: [
+        for (final c in covers)
+          if (c.isAssigned && !gone.any((g) => identical(g, c))) c,
+      ],
+    );
   }
 
   /// Brings cover in line with who is away and what they teach. Called whenever
@@ -513,47 +519,39 @@ class TimetableStore extends SchoolStore {
         fresh.isNotEmpty) {
       commit(() => _covers = [...next, ...fresh]);
     }
-    for (final c in released) {
-      _tellStandIn(c, c.coverTeacherId!, taking: false);
-    }
+    tellStandIns(taken: released);
   }
 
   /// Gives a lesson to a stand-in, or to nobody. Both the new one and whoever
   /// had it before are told.
-  void assignCover(String coverId, String? teacherId) {
-    final cover = covers.where((c) => c.id == coverId).firstOrNull;
-    final before = cover?.coverTeacherId;
-    if (cover == null || before == teacherId) return;
-    final next = cover.assign(teacherId);
-    commit(
-      () => _covers = _covers.any((c) => c.id == coverId)
-          ? replaceWhere(_covers, (c) => c.id == coverId, (_) => next)
-          : [..._covers, next],
-    );
-    if (before != null) _tellStandIn(next, before, taking: false);
-    if (teacherId != null) _tellStandIn(next, teacherId, taking: true);
-  }
+  void assignCover(String coverId, String? teacherId) =>
+      assignCovers([coverId], (_) => teacherId);
 
-  /// Each stand-in keeps one message about a lesson: the latest.
-  void _tellStandIn(Cover c, String teacherId, {required bool taking}) {
-    final about = '${c.id}/$teacherId';
-    inbox.withdraw(about);
-    final when =
-        '${periodForSlot(c.slot).label} on '
-        '${DateFormat('EEEE d MMMM').format(c.date)}';
-    final other = c.coverTeacherId;
-    _tellTeacher(
-      teacherId,
-      taking
-          ? 'You are covering ${c.classId}'
-          : 'You are no longer covering ${c.classId}',
-      taking
-          ? '$when for ${directory.nameOf(c.absentTeacherId)}. Thank you.'
-          : other == null || other == teacherId
-          ? '$when is no longer yours to take.'
-          : '$when is with ${directory.nameOf(other)} now.',
-      about: about,
-    );
+  /// Gives several lessons away at once, so that everyone hears of theirs in one
+  /// message. [standIn] is asked for each lesson in turn, and finds the ones
+  /// before it given.
+  void assignCovers(
+    Iterable<String> coverIds,
+    String? Function(Cover cover) standIn,
+  ) {
+    final all = {for (final c in covers) c.id: c};
+    final batch = newId('batch');
+    final given = <Cover>[], taken = <Cover>[];
+    for (final id in coverIds) {
+      final cover = all[id];
+      if (cover == null) continue;
+      final teacher = standIn(cover);
+      if (teacher == cover.coverTeacherId) continue;
+      final next = cover.assign(teacher, batch: batch);
+      _covers = _covers.any((c) => c.id == id)
+          ? replaceWhere(_covers, (c) => c.id == id, (_) => next)
+          : [..._covers, next];
+      if (cover.isAssigned) taken.add(cover);
+      if (next.isAssigned) given.add(next);
+    }
+    if (given.isEmpty && taken.isEmpty) return;
+    commit();
+    tellStandIns(given: given, taken: taken);
   }
 
   void _tellTeacher(
