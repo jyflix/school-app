@@ -76,7 +76,14 @@ void main() {
       expect(find.text('Open'), findsOneWidget);
 
       await open();
-      final field = find.byType(TextField).first;
+      // Nobody can type in a box that is folded away.
+      final field = find
+          .byElementPredicate(
+            (e) =>
+                e.widget is TextField &&
+                (e.findAncestorWidgetOfExactType<Unfold>()?.open ?? true),
+          )
+          .first;
       await tester.ensureVisible(field);
       await tester.enterText(field, 'Something half written');
       await settle(tester, 400);
