@@ -383,18 +383,22 @@ final class AppAlert {
   /// Taken off the list by the person, who has therefore seen it.
   final bool cleared;
 
-  AppAlert markRead({bool cleared = false}) => AppAlert(
-    id: id,
-    personId: personId,
-    kind: kind,
-    title: title,
-    body: body,
-    at: at,
-    link: link,
-    about: about,
-    read: true,
-    cleared: cleared || this.cleared,
-  );
+  AppAlert copyWith({String? title, String? body, bool? read, bool? cleared}) =>
+      AppAlert(
+        id: id,
+        personId: personId,
+        kind: kind,
+        title: title ?? this.title,
+        body: body ?? this.body,
+        at: at,
+        link: link,
+        about: about,
+        read: read ?? this.read,
+        cleared: cleared ?? this.cleared,
+      );
+
+  AppAlert markRead({bool cleared = false}) =>
+      copyWith(read: true, cleared: cleared || this.cleared);
 
   Json toJson() => {
     'id': id,

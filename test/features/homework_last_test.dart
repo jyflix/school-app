@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/homework/bits.dart';
+import 'package:school_app/features/homework/set_form.dart';
 
 import '../crawl/crawl.dart';
 import '../support/harness.dart';
@@ -15,6 +16,13 @@ NavigatorState _navigator(WidgetTester tester) =>
 Future<void> _open(WidgetTester tester, String link) async {
   _navigator(tester).context.openLink(link);
   await settle(tester, 1200);
+}
+
+Future<void> _press(WidgetTester tester, Finder what) async {
+  await Scrollable.ensureVisible(tester.element(what), alignment: .5);
+  await tester.pump();
+  await tester.tap(what);
+  await settle(tester, 900);
 }
 
 Future<void> _signIn(WidgetTester tester, School school, String who) async {
@@ -78,5 +86,35 @@ void main() {
         findsWidgets,
       );
     });
+  });
+
+  testWidgets('a form for homework that is taken back meanwhile says so', (
+    tester,
+  ) async {
+    final school = await openApp(tester, Role.teacher, _phone);
+    final homework = _set(school);
+    await _open(tester, 'homework:${homework.id}');
+    await _press(tester, find.text('Change this homework'));
+    await tester.enterText(
+      find.widgetWithText(TextField, homework.title),
+      'Why the sky is dark at night',
+    );
+    await settle(tester, 300);
+    // The message that it was set still has its Undo.
+    school.homework.takeBack(homework.id);
+    await settle(tester, 700);
+    expect(
+      find.descendant(
+        of: topPage,
+        matching: find.text('That homework is gone'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Save changes'), findsNothing);
+    // There is nothing left to lose, so going back asks nothing.
+    await _navigator(tester).maybePop();
+    await settle(tester, 700);
+    expect(find.byType(SetForm), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

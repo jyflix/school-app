@@ -38,6 +38,10 @@ class HomeworkStore extends SchoolStore {
   /// Who has opened which page the way it is now, as `homework/student/person`.
   Set<String> _seen = const {};
 
+  /// The day someone still has in mind while news of another is unread, by the
+  /// same key.
+  Map<String, DateTime> _inMind = const {};
+
   Homework? find(String id) => _homework.where((h) => h.id == id).firstOrNull;
   Homework byId(String id) =>
       find(id) ?? (throw StateError('No homework with id $id'));
@@ -228,7 +232,8 @@ class HomeworkStore extends SchoolStore {
     required int points,
     required int minutes,
   }) {
-    final old = byId(homeworkId);
+    final old = find(homeworkId);
+    if (old == null) return;
     final begun = isBegun(homeworkId);
     final next = old.copyWith(
       title: title,
@@ -244,11 +249,27 @@ class HomeworkStore extends SchoolStore {
         (_) => next,
       ),
     );
-    final unread = _yetToRead(next);
-    if (next.title != old.title) _news.renamed(next, unread);
-    if (!sameDay(next.dueOn, old.dueOn)) {
-      _news.moved(next, _knowing(next, except: unread));
+    if (next.title != old.title) _news.renamed(next, old.title);
+    if (!sameDay(next.dueOn, old.dueOn)) _tellDay(next, was: old.dueOn);
+  }
+
+  /// Tells those who know a homework about its new day, unless it is the one
+  /// they have in mind. That is the day it [was] or, for someone who has not
+  /// read about the last move yet, the day before that.
+  void _tellDay(Homework homework, {required DateTime was}) {
+    final unaware = _news.withdrawDay(homework.id);
+    final knowing = _knowing(homework, except: _yetToRead(homework));
+    final inMind = {..._inMind};
+    final told = <(Student, String)>[];
+    for (final (student, person) in knowing) {
+      final key = '${homework.id}/${student.id}/$person';
+      final day = unaware.contains(person) ? inMind[key] ?? was : was;
+      if (sameDay(day, homework.dueOn)) continue;
+      inMind[key] = day;
+      told.add((student, person));
     }
+    commit(() => _inMind = inMind);
+    _news.moved(homework, told);
   }
 
   /// Takes homework back, for as long as nobody has handed it in. Whoever knew
@@ -267,6 +288,7 @@ class HomeworkStore extends SchoolStore {
       _homework = _homework.where((h) => h.id != homeworkId).toList();
       _submissions = {..._submissions}..removeWhere((id, _) => belongs(id));
       _seen = {..._seen}..removeWhere(belongs);
+      _inMind = {..._inMind}..removeWhere((key, _) => belongs(key));
       _nudged = {..._nudged}..remove(homeworkId);
       if (belongs(_photoFor ?? '')) _photoFor = null;
     });
@@ -414,22 +436,28 @@ class HomeworkStore extends SchoolStore {
   Json toJson() => {
     'homework': [for (final h in _homework) h.toJson()],
     'submissions': [for (final s in _submissions.values) s.toJson()],
-    'nudged': _nudged.map((id, at) => MapEntry(id, at.toIso8601String())),
+    'nudged': _dates(_nudged),
     'photoFor': _photoFor,
     'seen': [..._seen],
+    'inMind': _dates(_inMind),
   };
+
+  static Json _dates(Map<String, DateTime> dates) =>
+      dates.map((key, at) => MapEntry(key, at.toIso8601String()));
 
   @override
   void restore(Json json) => commit(() {
+    Map<String, DateTime> dates(String name) => {
+      for (final MapEntry(:key, :value) in json.object(name).entries)
+        key: DateTime.parse('$value'),
+    };
     _homework = json.list('homework', Homework.fromJson);
     _submissions = {
       for (final s in json.list('submissions', Submission.fromJson)) s.id: s,
     };
-    _nudged = {
-      for (final MapEntry(:key, :value) in json.object('nudged').entries)
-        key: DateTime.parse('$value'),
-    };
+    _nudged = dates('nudged');
     _photoFor = json.strOr('photoFor');
     _seen = {...json.strings('seen')};
+    _inMind = dates('inMind');
   });
 }

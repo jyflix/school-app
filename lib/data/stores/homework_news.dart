@@ -32,15 +32,31 @@ class HomeworkNews {
   bool isUnread(Homework homework, String studentId) =>
       _inbox.forPerson(studentId).any((a) => a.about == homework.id && !a.read);
 
-  /// Puts the new title into news that these students have not read yet.
-  void renamed(Homework homework, Set<String> students) {
-    _inbox.withdraw(homework.id, from: students);
-    assigned(homework, students);
+  /// Corrects the title in everything that was said about a homework.
+  void renamed(Homework homework, String old) {
+    String? fixed(String text) => text.startsWith(old)
+        ? text.replaceRange(0, old.length, homework.title)
+        : null;
+    _inbox.reword((a) {
+      final page = a.link?.split(':').last ?? '';
+      if (page.split('/').first != homework.id) return a;
+      // Marks have the title in their title, everything else in its body.
+      final body = fixed(a.body);
+      return a.copyWith(
+        body: body,
+        title: body == null ? fixed(a.title) : null,
+      );
+    });
+  }
+
+  /// Takes back what was said about a new day. Returns who had not read it.
+  Set<String> withdrawDay(String homeworkId) {
+    final unread = _inbox.unreadBy(_day(homeworkId));
+    return unread.difference(_inbox.withdraw(_day(homeworkId)));
   }
 
   /// Tells people about a new day, each with the student it is about.
   void moved(Homework homework, Iterable<(Student, String)> people) {
-    _inbox.withdraw(_day(homework.id));
     final day = DateFormat('EEEE d MMMM').format(homework.dueOn);
     for (final (student, person) in people) {
       final own = person == student.id;

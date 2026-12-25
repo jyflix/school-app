@@ -304,6 +304,99 @@ void main() {
       );
     });
 
+    test('a new day is only news to someone who has another in mind', () {
+      // Every way in which four moves and looks at the page can follow each
+      // other.
+      const looks = 0;
+      const steps = [looks, 19, 24, 25];
+      final orders = [
+        for (final a in steps)
+          for (final b in steps)
+            for (final c in steps)
+              for (final d in steps) [a, b, c, d],
+      ];
+      for (final order in orders) {
+        final h = set();
+        final pages = {
+          Cast.maya: 'homework:${h.id}',
+          Cast.anita: 'homework:${h.id}/${Cast.maya}',
+        };
+        homework.markSeen(h.id, Cast.maya, Cast.anita);
+        pages.forEach(s.inbox.markAbout);
+        var due = 19;
+        var inMind = due;
+        for (final step in order) {
+          if (step == looks) {
+            pages.forEach(s.inbox.markAbout);
+            inMind = due;
+          } else {
+            due = step;
+            change(h, due: DateTime(2026, 3, due, 9, 5));
+          }
+          for (final person in pages.keys) {
+            expect(
+              [
+                for (final a in s.inbox.forPerson(person))
+                  if (a.about == '${h.id}/due' && !a.read) a.body,
+              ],
+              [if (due != inMind) endsWith(' $due March.')],
+              reason: '$person, $order',
+            );
+          }
+        }
+      }
+    });
+
+    test('the day someone has in mind is remembered overnight', () {
+      final h = set();
+      s.inbox.markAbout(Cast.maya, 'homework:${h.id}');
+      change(h, due: DateTime(2026, 3, 24, 9, 5));
+      expect(told(Cast.maya, forHer), 1);
+      wait(const Duration(days: 1));
+      final next = reopened(s);
+      next.homework.change(
+        h.id,
+        title: h.title,
+        brief: h.brief,
+        dueOn: h.dueOn,
+        points: h.points,
+        minutes: h.minutes,
+      );
+      expect([
+        for (final a in next.inbox.forPerson(Cast.maya)) a.title,
+      ], isNot(contains(forHer)));
+    });
+
+    test('a corrected title is right wherever it was mentioned', () {
+      final h = set();
+      final mate = classmate();
+      s.inbox.markAbout(Cast.maya, 'homework:${h.id}');
+      change(h, due: DateTime(2026, 3, 24, 9, 5));
+      homework.nudge(h.id);
+      handIn(h, mate.id);
+      homework.returnWork(h.id, mate.id, score: 18);
+      List<Json> all() => (s.inbox.toJson()['alerts']! as List).cast<Json>();
+      List<Object> places() => [
+        for (final a in all()) (a['id'], a['at'], a['read']),
+      ];
+      final before = places();
+      expect('${all()}', contains('Label the leaf is now due'));
+      expect('${all()}', contains('Label the leaf is marked'));
+      wait(const Duration(minutes: 5));
+      change(homework.byId(h.id), title: 'Label the leaves');
+      expect('${all()}', isNot(contains('Label the leaf')));
+      expect('${all()}', contains('Label the leaves is now due'));
+      expect('${all()}', contains('Label the leaves is marked'));
+      expect(places(), before, reason: 'it is no news');
+
+      final maths = homework.byId('hw-8b-math');
+      change(maths, title: 'Ratio puzzles', points: maths.points);
+      final today = s.inbox
+          .forPerson(Cast.maya)
+          .singleWhere((a) => a.title == 'Due today');
+      expect(today.body, 'Ratio puzzles, by 5:00 pm.');
+    });
+
     test('a corrected word is no news', () {
       final h = set();
       final mate = classmate();
@@ -371,6 +464,22 @@ void main() {
       expect(homework.nudgedAt(h.id), isNull);
       expect(homework.hasSeen(h.id, Cast.maya, Cast.anita), isFalse);
       expect('${homework.toJson()}', isNot(contains(h.id)));
+    });
+
+    test('leaves nothing to change', () {
+      final h = set();
+      homework
+        ..takeBack(h.id)
+        ..change(
+          h.id,
+          title: 'Label the leaves',
+          brief: h.brief,
+          dueOn: addDays(h.dueOn, 4),
+          points: h.points,
+          minutes: h.minutes,
+        );
+      expect(homework.find(h.id), isNull);
+      expect('${s.inbox.toJson()}', isNot(contains(h.id)));
     });
 
     test('is too late once someone has handed it in', () {

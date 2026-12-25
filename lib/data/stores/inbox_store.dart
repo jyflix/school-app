@@ -89,6 +89,11 @@ class InboxStore extends SchoolStore {
     };
   }
 
+  /// Puts other words into what was sent, where [change] has any. That is not
+  /// news itself, so each piece stays where it is, read or not.
+  void reword(AppAlert Function(AppAlert news) change) =>
+      commit(() => _alerts = _alerts.map(change).toList());
+
   void markRead(String alertId) => commit(
     () => _alerts = replaceWhere(
       _alerts,
