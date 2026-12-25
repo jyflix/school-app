@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import '../../data/data.dart';
 import 'paper_look.dart';
 
 /// A page of homework, laid out once at [width] and then drawn at any size.
@@ -12,7 +13,7 @@ import 'paper_look.dart';
 /// student, the parent and the teacher, so the page is never laid out again to
 /// suit a screen.
 class SheetLayout {
-  SheetLayout(this.text, {this.photo = false, Color ink = Colors.black})
+  SheetLayout(this.text, {this.photo, Color ink = Colors.black})
     : words = TextPainter(
         text: TextSpan(text: text, style: writing(ink)),
         textDirection: TextDirection.ltr,
@@ -24,8 +25,8 @@ class SheetLayout {
 
   final String text;
 
-  /// Whether a photo is stuck on under the words.
-  final bool photo;
+  /// Stuck on under the words.
+  final WorkPhoto? photo;
   final TextPainter words;
 
   static const width = 360.0;
@@ -50,8 +51,27 @@ class SheetLayout {
   static const scoreLeft = 16.0;
   static const scoreGap = 16.0;
 
-  static const photoWidth = 292.0;
-  static const photoHeight = 252.0;
+  /// The white round a photo.
+  static const photoEdge = 5.0;
+
+  /// The room a photo takes up: the width of the writing, at its own height.
+  static Size photoSize(WorkPhoto photo) {
+    final shape = photo.shape;
+    // Photos used to share one size, and teachers have drawn on them there.
+    if (shape == null) return const Size(292, 252);
+    const wide = width - left - right;
+    const edges = photoEdge * 2;
+    return Size(wide, (wide - edges) / shape.clamp(.4, 3) + edges);
+  }
+
+  /// Where a picture of this [shape] is within its [room].
+  static Rect pictureIn(Rect room, double shape) {
+    final inside = room.deflate(photoEdge);
+    return Alignment.center.inscribe(
+      applyBoxFit(BoxFit.contain, Size(shape, 1), inside.size).destination,
+      inside,
+    );
+  }
 
   static TextStyle writing(Color ink, [double scale = 1]) => TextStyle(
     fontFamily: AppType.bodyFont,
@@ -75,12 +95,15 @@ class SheetLayout {
     return baseline + 4;
   }();
 
-  double get photoTop => text.trim().isEmpty ? top : top + words.height + 16;
+  /// Where the photo is on the page.
+  Rect get photoRoom =>
+      Offset(left, text.trim().isEmpty ? top : top + words.height + 16) &
+      photoSize(photo!);
 
   /// Everything below the head.
   double get height => math.max(
     least,
-    photo ? photoTop + photoHeight + 24 : top + words.height + 20,
+    photo == null ? top + words.height + 20 : photoRoom.bottom + 24,
   );
 
   void dispose() => words.dispose();
@@ -134,17 +157,11 @@ class SheetPainter extends CustomPainter {
       old.layout != layout || old.look != look || old.zoom != zoom;
 }
 
-/// Lays a page out when its words change, and clears the old layout away.
+/// Lays a page out when what is on it changes, and clears the old layout away.
 class SheetBuilder extends StatefulWidget {
-  const SheetBuilder({
-    super.key,
-    required this.text,
-    required this.photo,
-    required this.builder,
-  });
+  const SheetBuilder(this.work, {super.key, required this.builder});
 
-  final String text;
-  final bool photo;
+  final Submission work;
   final Widget Function(BuildContext context, SheetLayout layout) builder;
 
   @override
@@ -158,7 +175,8 @@ class _SheetBuilderState extends State<SheetBuilder> {
   @override
   void didUpdateWidget(SheetBuilder old) {
     super.didUpdateWidget(old);
-    if (old.text != widget.text || old.photo != widget.photo) _ink = null;
+    final was = old.work, now = widget.work;
+    if (was.text != now.text || was.photo != now.photo) _ink = null;
   }
 
   @override
@@ -173,7 +191,11 @@ class _SheetBuilderState extends State<SheetBuilder> {
     if (_ink != ink) {
       _ink = ink;
       _layout?.dispose();
-      _layout = SheetLayout(widget.text, photo: widget.photo, ink: ink);
+      _layout = SheetLayout(
+        widget.work.text,
+        photo: widget.work.photo,
+        ink: ink,
+      );
     }
     return widget.builder(context, _layout!);
   }

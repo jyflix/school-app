@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import 'paper_look.dart';
-import 'photo.dart';
+import 'photo_print.dart';
 import 'sheet_layout.dart';
 
 /// A sheet of school paper: a name and a date along the top, then the page.
@@ -111,12 +111,9 @@ class SheetHead extends StatelessWidget {
 
 /// Finished writing on ruled paper, with the photo that came with it.
 class SheetPage extends StatelessWidget {
-  const SheetPage(this.layout, {super.key, this.photo, this.who = ''});
+  const SheetPage(this.layout, {super.key, this.who = ''});
 
   final SheetLayout layout;
-
-  /// The photo as it is stored.
-  final String? photo;
 
   /// Whose words these are, for screen readers.
   final String who;
@@ -142,13 +139,12 @@ class SheetPage extends StatelessWidget {
                 ),
               ),
             ),
-            if (photo case final photo?)
-              Positioned(
-                left: SheetLayout.left * unit,
-                top: layout.photoTop * unit,
-                width: SheetLayout.photoWidth * unit,
-                height: SheetLayout.photoHeight * unit,
-                child: PhotoPrint(photo),
+            if (layout.photo case final photo?)
+              Positioned.fromRect(
+                rect:
+                    layout.photoRoom.topLeft * unit &
+                    layout.photoRoom.size * unit,
+                child: PhotoPrint(photo, edge: SheetLayout.photoEdge * unit),
               ),
           ],
         ),

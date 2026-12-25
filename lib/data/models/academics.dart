@@ -305,6 +305,18 @@ final class PenStroke {
   ]);
 }
 
+/// A photo of work done on paper.
+final class WorkPhoto {
+  const WorkPhoto(this.data, {this.shape});
+
+  /// The picture, as base64-encoded JPEG or PNG bytes.
+  final String data;
+
+  /// Width over height, which decides how large it lies on the page. Null for a
+  /// photo that was kept before this was.
+  final double? shape;
+}
+
 enum SubmissionState { draft, submitted, returned }
 
 final class Submission {
@@ -335,8 +347,7 @@ final class Submission {
   /// Red-pen marks drawn over the page, replayed for the student.
   final List<PenStroke> strokes;
 
-  /// Optional photo of the work, as base64-encoded JPEG or PNG bytes.
-  final String? photo;
+  final WorkPhoto? photo;
 
   String get id => '$homeworkId/$studentId';
 
@@ -348,7 +359,7 @@ final class Submission {
     double? score,
     String? comment,
     List<PenStroke>? strokes,
-    String? photo,
+    WorkPhoto? photo,
     bool clearPhoto = false,
   }) => Submission(
     homeworkId: homeworkId,
@@ -373,7 +384,8 @@ final class Submission {
     'score': score,
     'comment': comment,
     'strokes': [for (final s in strokes) s.toJson()],
-    'photo': photo,
+    'photo': photo?.data,
+    'photoShape': photo?.shape,
   };
 
   factory Submission.fromJson(Json j) => Submission(
@@ -386,7 +398,10 @@ final class Submission {
     score: j.realOr('score'),
     comment: j.str('comment'),
     strokes: j.list('strokes', PenStroke.fromJson),
-    photo: j.strOr('photo'),
+    photo: switch (j.strOr('photo')) {
+      final data? => WorkPhoto(data, shape: j.realOr('photoShape')),
+      _ => null,
+    },
   );
 }
 

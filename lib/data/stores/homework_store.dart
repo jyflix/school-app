@@ -175,7 +175,7 @@ class HomeworkStore extends SchoolStore {
     String homeworkId,
     String studentId, {
     String? text,
-    String? photo,
+    WorkPhoto? photo,
     bool clearPhoto = false,
   }) {
     final current = submission(homeworkId, studentId);
@@ -205,7 +205,7 @@ class HomeworkStore extends SchoolStore {
       _photoFor == '$homeworkId/$studentId';
 
   /// Puts the photo on the page it was for. Null when they changed their mind.
-  void photoCame(String? photo) {
+  void photoCame(WorkPhoto? photo) {
     final page = _photoFor?.split('/');
     if (page == null) return;
     commit(() => _photoFor = null);
@@ -217,7 +217,7 @@ class HomeworkStore extends SchoolStore {
     String homeworkId,
     String studentId, {
     required String text,
-    String? photo,
+    WorkPhoto? photo,
   }) {
     if (_sent(homeworkId, studentId)) return;
     final homework = byId(homeworkId);

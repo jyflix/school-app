@@ -161,10 +161,8 @@ class _Stack extends StatelessWidget {
                             alignment: Alignment.topCenter,
                             maxHeight: double.infinity,
                             child: SheetBuilder(
-                              text: top.text,
-                              photo: top.photo != null,
-                              builder: (context, layout) =>
-                                  SheetPage(layout, photo: top.photo),
+                              top,
+                              builder: (context, layout) => SheetPage(layout),
                             ),
                           ),
                         ),

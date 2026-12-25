@@ -5,13 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/nav.dart';
 import '../../core/core.dart';
-import 'paper_look.dart';
+import '../../data/data.dart';
 
 /// Photos are stored as text inside the homework. The last few are kept
 /// decoded, so that every rebuild gets the same picture and nothing flickers.
-Uint8List? photoBytes(String stored) {
+Uint8List? _bytes(String stored) {
   final known = _decoded.remove(stored);
   if (known != null) return _decoded[stored] = known;
   try {
@@ -28,7 +27,7 @@ final _decoded = <String, Uint8List>{};
 
 /// Asks for a photo of the work. Returns it ready to store, null when they
 /// changed their mind, or a problem in words that say what to do.
-Future<({String? photo, String? problem})> takePhoto(
+Future<({WorkPhoto? photo, String? problem})> takePhoto(
   BuildContext context,
 ) async {
   final source = await pickOne(
@@ -87,7 +86,7 @@ Future<({String? photo, String? problem})> takePhoto(
 
 /// The photo that was being taken when Android closed the app to make room for
 /// the camera, or null when there is none.
-Future<String?> photoLeftBehind() async {
+Future<WorkPhoto?> photoLeftBehind() async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
   try {
     final file = (await ImagePicker().retrieveLostData()).file;
@@ -98,16 +97,22 @@ Future<String?> photoLeftBehind() async {
   }
 }
 
-Future<({String? photo, String? problem})> _read(XFile file) async {
+Future<({WorkPhoto? photo, String? problem})> _read(XFile file) async {
   final bytes = await file.readAsBytes();
-  if (bytes.isEmpty) return (photo: null, problem: _unreadable);
   if (bytes.length > _most) {
     return (
       photo: null,
       problem: 'That photo is too big. Crop it or take a new one.',
     );
   }
-  return (photo: base64Encode(bytes), problem: null);
+  try {
+    final picture = await decodeImageFromList(bytes);
+    final shape = picture.width / picture.height;
+    picture.dispose();
+    return (photo: WorkPhoto(base64Encode(bytes), shape: shape), problem: null);
+  } on Object {
+    return (photo: null, problem: _unreadable);
+  }
 }
 
 const _most = 900 * 1024;
@@ -115,21 +120,24 @@ const _noCamera =
     'This device has no camera to use. Choose a photo you already have.';
 const _unreadable = 'That photo could not be opened. Try another one.';
 
-/// A photo stuck onto a page: as large as the space allows, with a white
-/// border and a strip of tape.
-class PhotoPrint extends StatefulWidget {
-  const PhotoPrint(this.stored, {super.key, this.onRemove});
+/// Reads a stored photo and builds with its shape, width over height. That is
+/// null for as long as nobody knows it.
+class PhotoReader extends StatefulWidget {
+  const PhotoReader(this.photo, {super.key, required this.builder});
 
-  final String stored;
-
-  /// Shows a button on the photo that takes it off.
-  final VoidCallback? onRemove;
+  final WorkPhoto photo;
+  final Widget Function(
+    BuildContext context,
+    ImageProvider image,
+    double? shape,
+  )
+  builder;
 
   @override
-  State<PhotoPrint> createState() => _PhotoPrintState();
+  State<PhotoReader> createState() => _PhotoReaderState();
 }
 
-class _PhotoPrintState extends State<PhotoPrint> {
+class _PhotoReaderState extends State<PhotoReader> {
   ImageStream? _stream;
   late final _listener = ImageStreamListener(
     (info, _) {
@@ -142,11 +150,10 @@ class _PhotoPrintState extends State<PhotoPrint> {
     },
   );
 
-  /// Width over height, once the photo has been read.
-  double? _shape;
+  late double? _shape = widget.photo.shape;
   bool _broken = false;
 
-  ImageProvider? get _image => switch (photoBytes(widget.stored)) {
+  ImageProvider? get _image => switch (_bytes(widget.photo.data)) {
     final bytes? => MemoryImage(bytes),
     _ => null,
   };
@@ -158,10 +165,10 @@ class _PhotoPrintState extends State<PhotoPrint> {
   }
 
   @override
-  void didUpdateWidget(PhotoPrint old) {
+  void didUpdateWidget(PhotoReader old) {
     super.didUpdateWidget(old);
-    if (old.stored == widget.stored) return;
-    _shape = null;
+    if (old.photo.data == widget.photo.data) return;
+    _shape = widget.photo.shape;
     _broken = false;
     _read();
   }
@@ -186,7 +193,6 @@ class _PhotoPrintState extends State<PhotoPrint> {
 
   @override
   Widget build(BuildContext context) {
-    final look = PaperLook.of(context);
     final image = _image;
     if (_broken || image == null) {
       return Center(
@@ -197,89 +203,6 @@ class _PhotoPrintState extends State<PhotoPrint> {
         ),
       );
     }
-    return Center(
-      child: AspectRatio(
-        aspectRatio: _shape ?? 4 / 3,
-        child: Stack(
-          clipBehavior: Clip.none,
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: look.edge),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: _shape == null
-                    ? null
-                    : Image(
-                        image: image,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        semanticLabel: 'Photo of the work',
-                      ),
-              ),
-            ),
-            Positioned(
-              top: -9,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Transform.rotate(
-                  angle: -.04,
-                  child: Container(
-                    width: 62,
-                    height: 18,
-                    color: look.deep.withValues(alpha: .78),
-                  ),
-                ),
-              ),
-            ),
-            if (widget.onRemove case final remove?)
-              PositionedDirectional(
-                top: 9,
-                end: 9,
-                child: RoundButton(
-                  icon: Symbols.close_rounded,
-                  label: 'Remove the photo',
-                  color: Colors.white,
-                  background: const Color(0xFF14171F),
-                  size: 44,
-                  iconSize: 22,
-                  onTap: remove,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    return widget.builder(context, image, _shape);
   }
-}
-
-/// Opens a photo on its own, to look at closely.
-void viewPhoto(BuildContext context, String stored, {required String title}) =>
-    context.push<void>(_PhotoPage(stored, title: title), name: 'photo');
-
-class _PhotoPage extends StatelessWidget {
-  const _PhotoPage(this.stored, {required this.title});
-
-  final String stored;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => PageFrame(
-    title: title,
-    subtitle: 'Pinch to look closer.',
-    children: [
-      if (photoBytes(stored) case final bytes?)
-        ClipRRect(
-          borderRadius: BorderRadius.circular(Corners.control),
-          child: InteractiveViewer(
-            maxScale: 5,
-            child: Image.memory(bytes, semanticLabel: 'Photo of the work'),
-          ),
-        ),
-    ],
-  );
 }

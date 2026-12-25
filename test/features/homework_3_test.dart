@@ -583,7 +583,7 @@ void main() {
       expect(store.isStarted(id, Cast.maya), isFalse);
       store.saveDraft(id, Cast.maya, text: 'Three to four');
       expect(store.isStarted(id, Cast.maya), isTrue);
-      store.saveDraft(id, Cast.maya, text: '', photo: 'abc');
+      store.saveDraft(id, Cast.maya, text: '', photo: const WorkPhoto('abc'));
       expect(store.isStarted(id, Cast.maya), isTrue);
     });
 

@@ -1,6 +1,3 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,12 +5,13 @@ import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/homework/marked_sheet.dart';
-import 'package:school_app/features/homework/photo.dart';
+import 'package:school_app/features/homework/photo_print.dart';
 import 'package:school_app/features/homework/plane_flight.dart';
 import 'package:school_app/features/homework/sheet.dart';
 
 import '../crawl/crawl.dart';
 import '../support/harness.dart';
+import '../support/photos.dart';
 
 const _maths = 'hw-8b-math';
 const _reader = Reader('a phone', Screens.phone);
@@ -27,56 +25,6 @@ Iterable<AppAlert> _news(School school, String teacher, String id) => school
     .inbox
     .forPerson(teacher)
     .where((a) => a.link?.startsWith('marking:$id/') ?? false);
-
-/// A phone's camera and photo library, answering with [answer].
-void _pictures(Object? Function(MethodCall call) answer) {
-  const channel = MethodChannel('plugins.flutter.io/image_picker');
-  final messenger =
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(channel, (call) async => answer(call));
-  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-}
-
-/// A photo of a page from an exercise book, as a file.
-Future<File> _photo(WidgetTester tester) async {
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder)
-    ..drawColor(const Color(0xFF8A6B4A), BlendMode.src);
-  canvas
-    ..translate(60, 30)
-    ..rotate(-.05)
-    ..drawRect(
-      const Rect.fromLTWH(0, 40, 700, 620),
-      Paint()..color = const Color(0xFFF4F1E8),
-    );
-  for (final (i, line) in const [
-    '24 ÷ 3 = 8',
-    '8 × 4 = 32',
-    '24 + 32 = 56 students',
-  ].indexed) {
-    TextPainter(
-        text: TextSpan(
-          text: line,
-          style: const TextStyle(
-            fontFamily: 'RedPen',
-            fontSize: 62,
-            color: Color(0xFF2C3E70),
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )
-      ..layout()
-      ..paint(canvas, Offset(50, 110 + i * 130));
-  }
-  return (await tester.runAsync(() async {
-    final image = await recorder.endRecording().toImage(800, 700);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    final folder = Directory.systemTemp.createTempSync('homework');
-    addTearDown(() => folder.deleteSync(recursive: true));
-    return File('${folder.path}/page.png')
-      ..writeAsBytesSync(bytes!.buffer.asUint8List());
-  }))!;
-}
 
 Future<void> _open(WidgetTester tester, String link) async {
   final context = tester
@@ -251,28 +199,12 @@ void main() {
   testWidgets('a photo is enough to hand in, and can be taken off again', (
     tester,
   ) async {
-    final file = await _photo(tester);
-    _pictures((_) => file.path);
+    final file = await photoOfWork(tester);
+    answerPictures((_) => file.path);
     final school = await openApp(tester, Role.student, _reader);
     await _open(tester, 'homework:$_maths');
 
-    Future<void> choose() async {
-      await tester.ensureVisible(find.text('Add a photo'));
-      await tester.pump();
-      await tester.tap(find.text('Add a photo'));
-      await settle(tester, 600);
-      await tester.tap(find.text('Choose from your photos'));
-      await settle(tester, 600);
-      // Reading the file takes real time, in several steps.
-      for (var i = 0; i < 12; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-    }
-
-    await choose();
+    await addPhoto(tester);
     expect(find.byType(PhotoPrint), findsOneWidget);
     await shot(tester, 'photo-on-page');
     expect(school.homework.submission(_maths, Cast.maya)!.photo, isNotNull);
@@ -282,7 +214,7 @@ void main() {
     expect(find.byType(PhotoPrint), findsNothing);
     expect(school.homework.submission(_maths, Cast.maya)!.photo, isNull);
 
-    await choose();
+    await addPhoto(tester);
     await tester.tap(find.text('Hand in'));
     await settle(tester, 3000);
     final work = school.homework.submission(_maths, Cast.maya)!;
@@ -295,22 +227,13 @@ void main() {
   testWidgets('a photo is not lost when the phone closes the app for it', (
     tester,
   ) async {
-    final file = await _photo(tester);
+    final file = await photoOfWork(tester);
     var asked = 0;
-    _pictures((call) {
+    answerPictures((call) {
       if (call.method != 'retrieve') return null;
       asked++;
       return {'type': 'image', 'path': file.path};
     });
-    Future<void> wait() async {
-      for (var i = 0; i < 12; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-    }
-
     // The app starts again. What it had saved is all it knows.
     final before = demoSchool()..homework.awaitPhoto(_maths, Cast.maya);
     final saved = before.homework.toJson();
@@ -319,13 +242,13 @@ void main() {
 
     // Another page does not take it.
     await _open(tester, 'homework:hw-8b-lab');
-    await wait();
+    await untilRead(tester);
     expect(asked, 0);
     await tester.tap(roundButton('Back'));
     await settle(tester, 700);
 
     await _open(tester, 'homework:$_maths');
-    await wait();
+    await untilRead(tester);
     expect(find.byType(PhotoPrint), findsOneWidget);
     expect(school.homework.submission(_maths, Cast.maya)!.photo, isNotNull);
     expect(school.homework.awaitsPhoto(_maths, Cast.maya), isFalse);
@@ -333,7 +256,9 @@ void main() {
   });
 
   testWidgets('a camera that is switched off says what to do', (tester) async {
-    _pictures((_) => throw PlatformException(code: 'camera_access_denied'));
+    answerPictures(
+      (_) => throw PlatformException(code: 'camera_access_denied'),
+    );
     await openApp(tester, Role.student, _reader);
     await _open(tester, 'homework:$_maths');
     await tester.ensureVisible(find.text('Add a photo'));

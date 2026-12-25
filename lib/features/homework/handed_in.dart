@@ -7,6 +7,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'paper_look.dart';
 import 'paper_plane.dart';
+import 'photo_print.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
 
@@ -185,12 +186,13 @@ class _SentCopyState extends State<SentCopy> {
                     name: widget.student.name,
                     date: context.fmt.shortDate(work.submittedAt!),
                     child: SheetBuilder(
-                      text: work.text,
-                      photo: work.photo != null,
-                      builder: (context, layout) => SheetPage(
-                        layout,
-                        photo: work.photo,
-                        who: widget.student.name,
+                      work,
+                      builder: (context, layout) => Stack(
+                        children: [
+                          SheetPage(layout, who: widget.student.name),
+                          if (work.photo != null)
+                            LookCloser(layout, name: widget.student.name),
+                        ],
                       ),
                     ),
                   ),

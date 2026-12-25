@@ -3,8 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import '../../data/data.dart';
 import 'paper_look.dart';
-import 'photo.dart';
+import 'photo_print.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
 
@@ -19,14 +20,18 @@ class SheetWriting extends StatelessWidget {
     required this.photo,
     required this.onAddPhoto,
     required this.onRemovePhoto,
+    required this.onViewPhoto,
   });
 
   final TextEditingController controller;
   final FocusNode focus;
   final ValueChanged<String> onChanged;
-  final String? photo;
+  final WorkPhoto? photo;
   final VoidCallback onAddPhoto;
-  final VoidCallback onRemovePhoto;
+
+  /// Null while the page is on its way. Then only what is on the paper shows.
+  final VoidCallback? onRemovePhoto;
+  final VoidCallback? onViewPhoto;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -109,11 +114,10 @@ class SheetWriting extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.only(top: 16 * unit),
                   child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SizedBox(
-                      width: SheetLayout.photoWidth * unit,
-                      height: SheetLayout.photoHeight * unit,
-                      child: PhotoPrint(photo, onRemove: onRemovePhoto),
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox.fromSize(
+                      size: SheetLayout.photoSize(photo) * unit,
+                      child: _photo(photo, SheetLayout.photoEdge * unit),
                     ),
                   ),
                 ),
@@ -122,5 +126,32 @@ class SheetWriting extends StatelessWidget {
         ),
       );
     },
+  );
+
+  Widget _photo(WorkPhoto photo, double edge) => Stack(
+    fit: StackFit.expand,
+    children: [
+      PhotoPrint(photo, edge: edge),
+      if (onRemovePhoto case final remove?)
+        Positioned(
+          top: PhotoButton.inset,
+          right: PhotoButton.inset,
+          child: PhotoButton(
+            icon: Symbols.close_rounded,
+            label: 'Remove the photo',
+            onTap: remove,
+          ),
+        ),
+      if (onViewPhoto case final view?)
+        Positioned(
+          bottom: PhotoButton.inset,
+          right: PhotoButton.inset,
+          child: PhotoButton(
+            icon: Symbols.zoom_in_rounded,
+            label: 'Look closer at the photo',
+            onTap: view,
+          ),
+        ),
+    ],
   );
 }

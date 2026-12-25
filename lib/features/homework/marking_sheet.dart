@@ -8,6 +8,7 @@ import 'marking_tools.dart';
 import 'paper_look.dart';
 import 'paper_pile.dart';
 import 'pen_moves.dart';
+import 'photo_print.dart';
 import 'ringed_score.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
@@ -86,42 +87,46 @@ class _MarkingSheetState extends State<MarkingSheet> {
         builder: (context, box) {
           final width = box.maxWidth;
           final ink = 3.2 * Sheet.unit(width);
-          return Stack(
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTapUp: switch (widget.tool) {
-                  MarkTool.tick => (d) => _stamp(d.localPosition, width),
-                  MarkTool.pen => null,
-                  null => (_) => widget.commentFocus.unfocus(),
-                },
-                child: PenPad(
-                  strokes: drawing
-                      ? widget.strokes.sublist(0, widget.strokes.length - 1)
-                      : widget.strokes,
-                  onChanged: widget.onStrokes,
-                  enabled: widget.tool == MarkTool.pen,
-                  width: ink,
-                  label: 'Red pen on the page',
-                  child: SheetBuilder(
-                    text: work.text,
-                    photo: work.photo != null,
-                    builder: (context, layout) =>
-                        SheetPage(layout, photo: work.photo, who: widget.name),
-                  ),
-                ),
-              ),
-              if (drawing)
-                Positioned.fill(
-                  child: FreshStroke(
-                    fresh,
-                    key: ObjectKey(fresh),
+          return SheetBuilder(
+            work,
+            builder: (context, layout) => Stack(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTapUp: switch (widget.tool) {
+                    MarkTool.tick => (d) => _stamp(d.localPosition, width),
+                    MarkTool.pen => null,
+                    null => (_) => widget.commentFocus.unfocus(),
+                  },
+                  child: PenPad(
+                    strokes: drawing
+                        ? widget.strokes.sublist(0, widget.strokes.length - 1)
+                        : widget.strokes,
+                    onChanged: widget.onStrokes,
+                    enabled: widget.tool == MarkTool.pen,
                     width: ink,
-                    onDone: () => setState(() => _fresh = null),
+                    label: 'Red pen on the page',
+                    child: SheetPage(layout, who: widget.name),
                   ),
                 ),
-            ],
+                if (drawing)
+                  Positioned.fill(
+                    child: FreshStroke(
+                      fresh,
+                      key: ObjectKey(fresh),
+                      width: ink,
+                      onDone: () => setState(() => _fresh = null),
+                    ),
+                  ),
+                if (work.photo != null && widget.hints)
+                  LookCloser(
+                    layout,
+                    name: widget.name,
+                    strokes: widget.strokes,
+                  ),
+              ],
+            ),
           );
         },
       ),

@@ -12,6 +12,7 @@ import 'bits.dart';
 import 'handed_in.dart';
 import 'marked_sheet.dart';
 import 'photo.dart';
+import 'photo_view.dart';
 import 'plane_flight.dart';
 import 'sheet.dart';
 import 'sheet_writing.dart';
@@ -248,14 +249,7 @@ class _StudentWorkState extends State<StudentWork>
                           child: Sheet(
                             name: student.name,
                             date: context.fmt.shortDate(context.fmt.now),
-                            child: SheetWriting(
-                              controller: _text,
-                              focus: _focus,
-                              onChanged: _save,
-                              photo: work?.photo,
-                              onAddPhoto: _addPhoto,
-                              onRemovePhoto: _removePhoto,
-                            ),
+                            child: _writing(work?.photo),
                           ),
                         ),
                       ),
@@ -270,7 +264,7 @@ class _StudentWorkState extends State<StudentWork>
                       small: true,
                       kind: ButtonKind.soft,
                       icon: Symbols.add_a_photo_rounded,
-                      onPressed: _addPhoto,
+                      onPressed: _sending ? null : _addPhoto,
                     ),
                   )
                 else
@@ -323,6 +317,23 @@ class _StudentWorkState extends State<StudentWork>
       ],
     );
   }
+
+  /// Once handed in, the page takes no more touches and shows nothing but what
+  /// is on the paper.
+  Widget _writing(WorkPhoto? photo) => IgnorePointer(
+    ignoring: _sending,
+    child: SheetWriting(
+      controller: _text,
+      focus: _focus,
+      onChanged: _save,
+      photo: photo,
+      onAddPhoto: _addPhoto,
+      onRemovePhoto: _sending ? null : _removePhoto,
+      onViewPhoto: _sending || photo == null
+          ? null
+          : () => viewPhoto(context, photo, name: widget.student.name),
+    ),
+  );
 
   Widget _handInBar() => Column(
     key: _button,
