@@ -171,6 +171,7 @@ class _Renew extends StatelessWidget {
     final block = library.renewBlock(loan.id);
     return AnimatedSwitcher(
       duration: context.motion(Motion.base),
+      transitionBuilder: crossFade,
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.topLeft,
         children: [...previous, ?current],

@@ -233,6 +233,7 @@ class _TimetableChartState extends State<TimetableChart>
 
   Widget _strip(BuildContext context, {required bool week}) => AnimatedSwitcher(
     duration: context.motion(Motion.slow),
+    transitionBuilder: crossFade,
     child: DayStrip(
       key: ValueKey(week),
       days: widget.days,

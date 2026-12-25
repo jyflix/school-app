@@ -40,6 +40,7 @@ class LearnPage extends StatelessWidget {
       children: [
         AnimatedSwitcher(
           duration: context.motion(Motion.slow),
+          transitionBuilder: crossFade,
           child: DoNow(suggestion, key: ValueKey(suggestion?.id)),
         ),
         _Shelf(me),

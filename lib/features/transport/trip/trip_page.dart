@@ -263,6 +263,7 @@ class _Phase extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: context.motion(Motion.slow),
+    transitionBuilder: crossFade,
     switchInCurve: const Interval(.4, 1, curve: Motion.enter),
     switchOutCurve: const Interval(.6, 1),
     layoutBuilder: (current, previous) => Stack(

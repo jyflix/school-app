@@ -18,7 +18,7 @@ List<Week> weeksInSchool(AttendanceStore attendance, {int take = 12}) {
   for (final day in attendance.schoolDays()) {
     final marks = attendance.onDate(day);
     if (marks.days == 0) continue;
-    final monday = schoolWeek(day).first;
+    final monday = mondayOf(day);
     final so = weeks[monday] ?? (came: 0, all: 0);
     weeks[monday] = (
       came: so.came + marks.present + marks.late,
@@ -37,7 +37,7 @@ Finding attendanceFinding(List<Week> weeks, DateTime today) {
   }
   final last = weeks.last;
   final now = (last.rate * 100).round();
-  final current = sameDay(last.monday, schoolWeek(today).first);
+  final current = sameDay(last.monday, mondayOf(today));
   final when = current ? 'have been in this week' : 'were in last week';
   final before = weeks.length > 1
       ? (weeks[weeks.length - 2].rate * 100).round()

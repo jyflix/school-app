@@ -24,6 +24,8 @@ Future<void> _open(WidgetTester tester, String link, [int ms = 700]) async {
 }
 
 Future<void> _back(WidgetTester tester) async {
+  // A page takes no taps while it is still on its way in.
+  await settle(tester, 400);
   await tester.tap(roundButton('Back'));
   await settle(tester, 700);
 }

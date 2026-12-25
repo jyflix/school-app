@@ -134,9 +134,11 @@ void main() {
       s.learning.finishQuiz(q.id, Cast.maya, const [1, 2, 0, 0, 0, 0]);
       await pumpPage(tester, s, QuizReport(q), role: Role.teacher);
       await settle(tester);
+      // Whole numbers are all a chart needs to count in whole steps.
       final chart = tester.widget<BarChart>(find.byType(BarChart));
-      final axis = niceAxis(0, chart.high!);
-      expect(axis.step, axis.step.roundToDouble());
+      final counts = [for (final row in chart.series) ...row.values.nonNulls];
+      expect(counts, everyElement(predicate<double>((v) => v % 1 == 0)));
+      expect(counts.reduce((a, b) => a + b), 1);
       await shot(tester, 'quiz-report');
     });
   });

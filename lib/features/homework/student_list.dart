@@ -67,7 +67,7 @@ class _StudentListState extends State<StudentList> {
           : own
           ? '${open.length} to do, about $time'
           : '${student.firstName} has ${open.length} to do, about $time',
-      children: [
+      children: slideToChild(student, [
         const ChildSwitch(),
         Segments(
           options: const [
@@ -79,7 +79,7 @@ class _StudentListState extends State<StudentList> {
           onChanged: _show,
         ),
         _Sideways(
-          value: (_pile, student.id),
+          value: _pile,
           forward: _forward,
           child: switch (_pile) {
             _Pile.todo => _ToDo(open, student: student, own: own),
@@ -87,7 +87,7 @@ class _StudentListState extends State<StudentList> {
             _Pile.marked => _Marked(marked, student: student, own: own),
           },
         ),
-      ],
+      ]),
     );
   }
 }

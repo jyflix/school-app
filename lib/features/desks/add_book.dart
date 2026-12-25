@@ -318,6 +318,7 @@ class _Preview extends StatelessWidget {
         children: [
           AnimatedSwitcher(
             duration: context.motion(Motion.base),
+            transitionBuilder: crossFade,
             child: BookCover(
               draft,
               key: ValueKey(genre),

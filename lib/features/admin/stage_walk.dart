@@ -50,7 +50,14 @@ class _StageWalkState extends State<StageWalk>
     super.didUpdateWidget(old);
     if (old.stage == widget.stage) return;
     _from = old.stage;
-    context.calm ? _controller.value = 1 : _controller.forward(from: 0);
+    if (!context.calm) {
+      _controller.forward(from: 0);
+      return;
+    }
+    // The page around this is being built just now, so it hears afterwards.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _arrive();
+    });
   }
 
   @override

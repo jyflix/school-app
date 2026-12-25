@@ -180,6 +180,7 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
             IgnorePointer(ignoring: _pause.isAnimating, child: child),
         child: AnimatedSwitcher(
           duration: context.motion(Motion.base),
+          transitionBuilder: crossFade,
           child: done == null
               ? KeyedSubtree(key: ValueKey(_round), child: _run(context))
               : QuizResult(
@@ -289,6 +290,7 @@ class _QuizRunState extends State<QuizRun> with TickerProviderStateMixin {
           const SizedBox(height: 18),
           AnimatedSwitcher(
             duration: context.motion(Motion.quick),
+            transitionBuilder: crossFade,
             layoutBuilder: (current, old) => Stack(
               alignment: Alignment.topCenter,
               children: [...old, ?current],

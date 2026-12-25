@@ -50,6 +50,10 @@ bool isSchoolDay(DateTime t) => t.weekday <= DateTime.friday;
 String weekdayName(int weekday) =>
     const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][weekday - 1];
 
+/// The Monday of the week [t] falls in. At a weekend, of the week that is
+/// ending.
+DateTime mondayOf(DateTime t) => addDays(dayOf(t), 1 - t.weekday);
+
 /// Monday to Friday of the week [t] falls in. At a weekend, of the week ahead.
 List<DateTime> schoolWeek(DateTime t) {
   final day = dayOf(t);

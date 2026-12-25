@@ -8,8 +8,8 @@ extension BusRiders on TransportStore {
   /// that depends on who is on a bus asks this: the driver's list, the family's
   /// pages and every notification.
   ///
-  /// It reads the attendance and front desk stores too, so watch those as well
-  /// in a `build` that calls it.
+  /// It reads the register and the front desk as well. The store says so when
+  /// either changes, so a `build` need only watch the store.
   String? whyAway(Trip trip, Student rider) {
     if (trip.boarded.contains(rider.id)) return null;
     final morning = trip.run == TripRun.morning;

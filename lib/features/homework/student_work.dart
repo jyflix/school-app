@@ -156,21 +156,23 @@ class _StudentWorkState extends State<StudentWork>
     final page = _sheet.currentContext?.findRenderObject();
     final from = rectOf(_sheet);
     if (page is! RenderRepaintBoundary || from == null) return _landed();
-    final media = MediaQuery.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final sharpness = MediaQuery.devicePixelRatioOf(context);
+    final top = MediaQuery.paddingOf(context).top;
     setState(() {
       _launched = false;
       _creases = 0;
       _sent = (
         page: page.toImageSync(
           // A very long page would not fit in one picture at full sharpness.
-          pixelRatio: math.min(media.devicePixelRatio, 4000 / from.longestSide),
+          pixelRatio: math.min(sharpness, 4000 / from.longestSide),
         ),
         from: from,
         window: Rect.fromLTRB(
           0,
-          media.padding.top + 56,
-          media.size.width,
-          (rectOf(_button)?.top ?? media.size.height) - 13,
+          top + 56,
+          size.width,
+          (rectOf(_button)?.top ?? size.height) - 13,
         ),
       );
     });

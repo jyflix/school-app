@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/close_page.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
@@ -116,12 +117,9 @@ Future<void> _remove(BuildContext context, Book book) async {
     danger: true,
   );
   if (!sure || !context.mounted) return;
-  final page = ModalRoute.of(context);
-  Navigator.pop(context);
   Toast.show(context, '${book.title} is off the shelves');
   // Once the shelf is showing again, so it can be seen to go.
-  await page?.completed;
-  library.removeBook(book.id);
+  await closeThen(context, () => library.removeBook(book.id));
 }
 
 class _Missing extends StatelessWidget {

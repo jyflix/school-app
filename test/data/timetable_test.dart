@@ -64,6 +64,7 @@ void main() {
     );
     final standIn = s.timetable.freeTeachers(open.date, open.slot).first;
     s.timetable.assignCover(open.id, standIn.id);
+    s.inbox.markAllRead(standIn.id);
     s.directory.setActive(Cast.costa, active: true);
     expect(s.timetable.coverFor(open.date, open.classId, open.slot), isNull);
     expect(

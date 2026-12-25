@@ -492,7 +492,7 @@ class _Money extends StatelessWidget {
     final fmt = context.fmt;
     final today = context.select((SchoolClock c) => c.today);
     final finance = context.watch<FinanceStore>();
-    final monday = schoolWeek(today).first;
+    final monday = mondayOf(today);
     int since(DateTime from) =>
         [for (var i = 0; i < 7; i++) finance.collectedOn(addDays(from, i))]
             .fold(0, (a, b) => a + b);

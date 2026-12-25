@@ -73,6 +73,7 @@ class _NoticesPageState extends State<NoticesPage> {
         else
           AnimatedSwitcher(
             duration: context.motion(Motion.base),
+            transitionBuilder: crossFade,
             layoutBuilder: (current, previous) => Stack(
               alignment: Alignment.topCenter,
               children: [...previous, ?current],

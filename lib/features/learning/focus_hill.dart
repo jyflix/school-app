@@ -102,6 +102,7 @@ class FocusHill extends StatelessWidget {
           ),
           child: AnimatedSwitcher(
             duration: context.motion(Motion.slow),
+            transitionBuilder: crossFade,
             layoutBuilder: _fromTheTop,
             child: switch (saved) {
               final saved? when stage == FocusStage.done => _Done(
@@ -142,6 +143,7 @@ class FocusHill extends StatelessWidget {
         const SizedBox(height: 22),
         AnimatedSwitcher(
           duration: context.motion(Motion.base),
+          transitionBuilder: crossFade,
           layoutBuilder: _fromTheTop,
           child: choosing ? _choices(context) : _controls(context),
         ),

@@ -26,7 +26,7 @@ class AttendanceChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final monday = schoolWeek(context.fmt.now).first;
+    final monday = mondayOf(context.fmt.now);
     final labels = [
       for (final w in weeks)
         sameDay(w.monday, monday)

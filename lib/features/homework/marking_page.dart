@@ -292,13 +292,12 @@ class _MarkingPageState extends State<MarkingPage>
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    final media = MediaQuery.of(context);
     final store = context.watch<HomeworkStore>();
     final directory = context.watch<DirectoryStore>();
     final homework = store.byId(_homeworkId);
-    final typing = media.viewInsets.bottom > 0;
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     // A short screen has no room for a desk that stays put.
-    final tall = media.size.height >= 700 && !context.largeText;
+    final tall = MediaQuery.heightOf(context) >= 700 && !context.largeText;
     final student = _queue.isEmpty
         ? null
         : directory.student(_queue[math.min(_at, _queue.length - 1)]);

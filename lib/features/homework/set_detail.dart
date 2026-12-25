@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/close_page.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
@@ -204,11 +205,7 @@ class _SecondThoughts extends StatelessWidget {
       danger: true,
     );
     if (!sure || !context.mounted) return;
-    final route = ModalRoute.of(context);
-    Navigator.pop(context);
-    // Goes once this page is out of sight, so it never shows as missing.
-    await route?.completed;
-    store.takeBack(homework.id);
+    await closeThen(context, () => store.takeBack(homework.id));
   }
 
   @override
