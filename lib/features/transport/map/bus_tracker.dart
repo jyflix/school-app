@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../shared/words.dart';
 
 /// How far a trip has come, counted in stops: 2.4 is a little short of halfway
 /// from the third stop to the fourth.
@@ -148,8 +149,7 @@ class _BusTrackerState extends State<BusTracker>
 
   @override
   Widget build(BuildContext context) {
-    context.watch<SchoolClock>();
-    context.watch<TransportStore>();
+    watchBuses(context);
     _follow();
     return widget.builder(context, _buses);
   }

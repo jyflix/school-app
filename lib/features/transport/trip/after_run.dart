@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
@@ -14,8 +13,7 @@ class AfterRun extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final type = context.type;
     final p = context.colors;
     final riders = transport.ridersOf(trip);

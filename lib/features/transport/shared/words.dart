@@ -87,11 +87,11 @@ String rideWords(BuildContext context, Trip trip, Student rider) {
       '${away?.toLowerCase() ?? fmt.minute(transport.timeAt(trip, own))}';
 }
 
-/// Watches everything [TransportStore.whyAway] looks at.
-void watchAway(BuildContext context) {
-  context
-    ..watch<AttendanceStore>()
-    ..watch<FrontDeskStore>();
+/// The buses as they are now. Which run comes next, where a bus is and how long
+/// it takes follow from the time as well, so this keeps up with both.
+TransportStore watchBuses(BuildContext context) {
+  context.watch<SchoolClock>();
+  return context.watch<TransportStore>();
 }
 
 /// Sorts routes and trips out for a driver: today's two runs, and which is next.

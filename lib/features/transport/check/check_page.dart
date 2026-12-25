@@ -12,14 +12,23 @@ import 'past_checks.dart';
 import 'walk_round.dart';
 
 /// The driver's walk round the bus before setting off.
-class CheckPage extends StatefulWidget {
+class CheckPage extends StatelessWidget {
   const CheckPage({super.key});
 
   @override
-  State<CheckPage> createState() => _CheckPageState();
+  Widget build(BuildContext context) =>
+      // What was fine yesterday says nothing about today.
+      _Check(key: ValueKey(context.select((SchoolClock c) => c.today)));
 }
 
-class _CheckPageState extends State<CheckPage> {
+class _Check extends StatefulWidget {
+  const _Check({super.key});
+
+  @override
+  State<_Check> createState() => _CheckState();
+}
+
+class _CheckState extends State<_Check> {
   final _scroll = ScrollController();
   final _odometer = TextEditingController();
   final _note = TextEditingController();

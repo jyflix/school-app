@@ -47,9 +47,8 @@ class _BusPageState extends State<BusPage> {
   }
 
   Widget _page(BuildContext context, Student rider) {
-    watchAway(context);
+    final transport = watchBuses(context);
     final self = context.watch<SessionStore>().role == Role.student;
-    final transport = context.watch<TransportStore>();
     final ride = Ride.of(context, rider);
     if (ride == null) return NoBusPage(rider: rider, self: self);
 

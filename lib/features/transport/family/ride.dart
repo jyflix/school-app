@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
@@ -65,11 +64,10 @@ class Ride {
 
   /// Null for a student who does not take the bus.
   static Ride? of(BuildContext context, Student rider) {
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final route = transport.routeOfStudent(rider.id);
     final stop = route?.stop(rider.stopId);
     if (route == null || stop == null) return null;
-    final now = context.watch<SchoolClock>().now;
     final trip = transport.tripAhead(route.id);
     Ride ride(RideStage stage, [int? minutes]) => Ride(
       transport: transport,
@@ -81,7 +79,7 @@ class Ride {
       minutes: minutes,
     );
 
-    if (!sameDay(trip.date, now)) return ride(RideStage.nextDay);
+    if (!sameDay(trip.date, transport.now)) return ride(RideStage.nextDay);
     final minutes = transport.minutesTo(trip, stop.id);
     if (trip.state != TripState.running) {
       return ride(minutes == null ? RideStage.overdue : RideStage.waiting);

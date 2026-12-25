@@ -21,14 +21,16 @@ class RoutesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
     context.watch<DirectoryStore>();
-    final transport = context.watch<TransportStore>();
-    final now = context.watch<SchoolClock>().now;
+    final transport = watchBuses(context);
     final trips = [
       for (final r in transport.routes)
         transport.runToShow(r.id) ??
-            transport.trip(r.id, TripRun.morning, date: nextSchoolDay(now)),
+            transport.trip(
+              r.id,
+              TripRun.morning,
+              date: nextSchoolDay(transport.now),
+            ),
     ];
     void open(String routeId) => context.open(Feature.transport, arg: routeId);
     return PageFrame(

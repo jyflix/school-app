@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../../app/nav.dart';
 import '../../../core/core.dart';
@@ -15,8 +14,7 @@ class BeforeRun extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final type = context.type;
     final p = context.colors;
     final first = transport.stopsFor(trip).first;

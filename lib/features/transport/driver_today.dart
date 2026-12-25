@@ -21,8 +21,7 @@ class DriverToday extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final me = context.watch<SessionStore>().me;
     final route = transport.routeOfDriver(me.id);
     if (route == null) {
@@ -171,21 +170,31 @@ class _CheckFirst extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: AspectRatio(
-                aspectRatio: BusSide.size.aspectRatio,
-                child: BusSide(marks: blankMarks()),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Check the bus', style: context.type.title),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Eight things to look at before you set off.',
+                      style: context.type.body.copyWith(
+                        color: context.colors.inkSoft,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text('Check the bus', style: context.type.display),
-          const SizedBox(height: 4),
-          Text(
-            'Eight things to look at before you set off.',
-            style: context.type.body.copyWith(color: context.colors.inkSoft),
+              if (!context.largeText) ...[
+                const SizedBox(width: 14),
+                SizedBox.fromSize(
+                  size: BusSide.size * .4,
+                  child: BusSide(marks: blankMarks()),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 16),
           BigAction(

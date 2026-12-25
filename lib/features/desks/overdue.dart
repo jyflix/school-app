@@ -29,6 +29,8 @@ class _OverduePageState extends State<OverduePage> {
     final library = context.watch<LibraryStore>();
     // The reminders are in there.
     context.watch<InboxStore>();
+    // Every night adds a day, and what it costs.
+    context.select((SchoolClock c) => c.today);
     final fmt = context.fmt;
     final late = library.overdue;
     final fines = late.fold(0, (sum, l) => sum + library.fineFor(l));

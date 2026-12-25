@@ -22,8 +22,7 @@ class _RiderSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
+    final transport = watchBuses(context);
     final trip = transport.trip(shown.routeId, shown.run, date: shown.date);
     final type = context.type;
     final stop = transport.route(trip.routeId).stop(rider.stopId);

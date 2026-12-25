@@ -24,9 +24,7 @@ class RoutePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final transport = context.watch<TransportStore>();
-    final now = context.watch<SchoolClock>().now;
+    final transport = watchBuses(context);
     final route = transport.routes.where((r) => r.id == routeId).firstOrNull;
     if (route == null) {
       return PageFrame(
@@ -43,7 +41,11 @@ class RoutePage extends StatelessWidget {
     }
     final trip =
         transport.runToShow(route.id) ??
-        transport.trip(route.id, TripRun.morning, date: nextSchoolDay(now));
+        transport.trip(
+          route.id,
+          TripRun.morning,
+          date: nextSchoolDay(transport.now),
+        );
     return PageFrame(
       title: route.name,
       children: [
