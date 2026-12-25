@@ -15,6 +15,7 @@ class ChooseDriver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Drivers join the school and leave it.
     context.watch<DirectoryStore>();
     final transport = context.watch<TransportStore>();
     final needed = transport.driverOf(route) == null;

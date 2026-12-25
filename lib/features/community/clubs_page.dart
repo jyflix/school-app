@@ -20,6 +20,8 @@ class ClubsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A club changes when someone in it leaves the school.
+    context.watch<DirectoryStore>();
     final community = context.watch<CommunityStore>();
     final session = context.watch<SessionStore>();
     final me = session.me;
