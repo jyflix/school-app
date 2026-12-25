@@ -18,10 +18,11 @@ class QuestionPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = context.watch<SessionStore>();
     final teaching = session.role == Role.teacher;
-    final doubt = context.watch<LearningStore>().doubt(doubtId);
+    final learning = context.watch<LearningStore>();
+    final doubt = learning.doubt(doubtId);
     // Only the two people in a conversation can open it.
     final mine = teaching
-        ? doubt?.teacherId == session.me.id
+        ? learning.doubts(teacherId: session.me.id).contains(doubt)
         : doubt?.studentId == session.focusStudent.id;
     if (doubt == null || !mine) {
       return PageFrame(
@@ -29,7 +30,10 @@ class QuestionPage extends StatelessWidget {
         children: [
           EmptyState(
             title: 'This question is not here any more',
-            message: 'It may have been from an earlier year.',
+            message: teaching
+                ? 'Another teacher may answer it now, or whoever asked it has '
+                      'left the school.'
+                : 'It may have been from an earlier year.',
             action: 'See all questions',
             onAction: () => context.open(Feature.questions),
           ),

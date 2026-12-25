@@ -158,4 +158,56 @@ void main() {
       expect(find.text('1 going'), findsOneWidget);
     });
   });
+
+  group('a message in a group', () {
+    late ChatThread group;
+    setUp(() {
+      group = s.chat.createGroup('Science fair', [
+        Cast.okafor,
+        Cast.maya,
+        Cast.leo,
+      ]);
+      s.chat.send(group.id, Cast.okafor, 'Bring your boards');
+    });
+
+    testWidgets('is seen once everyone who is still there has read it', (
+      tester,
+    ) async {
+      await openPage(tester, s, Feature.chat, as: Cast.okafor, arg: group.id);
+      s.chat.markRead(group.id, Cast.maya);
+      await settle(tester, 600);
+      expect(find.text('Seen'), findsNothing);
+      s.directory.setActive(Cast.leo, active: false);
+      await settle(tester, 600);
+      expect(find.text('Seen'), findsOneWidget);
+    });
+
+    testWidgets('is not said to be seen when they all left without a look', (
+      tester,
+    ) async {
+      s.directory
+        ..setActive(Cast.maya, active: false)
+        ..setActive(Cast.leo, active: false);
+      await openPage(tester, s, Feature.chat, as: Cast.okafor, arg: group.id);
+      expect(find.text('Bring your boards'), findsOneWidget);
+      expect(find.text('Seen'), findsNothing);
+    });
+  });
+
+  testWidgets(
+    'news of a question from someone who has left asks for no answer',
+    (tester) async {
+      s.directory.setActive(Cast.maya, active: false);
+      await openPage(
+        tester,
+        s,
+        Feature.questions,
+        as: Cast.okafor,
+        arg: 'ask-1',
+      );
+      expect(find.textContaining('Send to'), findsNothing);
+      await press(tester, find.text('See all questions'));
+      expect(find.text('2 waiting for an answer'), findsOneWidget);
+    },
+  );
 }

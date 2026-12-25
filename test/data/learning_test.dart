@@ -69,6 +69,47 @@ void main() {
     expect(heard.single.title, contains('Maya Fernandes'));
   });
 
+  test(
+    'an open question of a student who has left waits until they are back',
+    () {
+      final s = demoSchool();
+      List<String> open(String teacher) => [
+        for (final d in s.learning.doubts(teacherId: teacher))
+          if (d.studentId == Cast.maya && !d.isAnswered) d.id,
+      ];
+      int told(String teacher) => s.inbox
+          .forPerson(teacher)
+          .where((a) => a.title == 'Maya Fernandes has a question')
+          .length;
+      final asked = open(Cast.okafor);
+      expect(asked, isNotEmpty);
+
+      s.directory.setActive(Cast.maya, active: false);
+      expect(open(Cast.okafor), isEmpty);
+      // What was answered stays on record.
+      expect(
+        s.learning
+            .doubts(teacherId: Cast.okafor)
+            .where((d) => d.studentId == Cast.maya),
+        isNotEmpty,
+      );
+
+      // Her lessons go to someone else, who has nobody to answer yet.
+      for (var day = 1; day <= 5; day++) {
+        for (final l in s.timetable.weekly(classId: '8B', weekday: day)) {
+          if (l.teacherId != Cast.okafor) continue;
+          s.timetable.setLesson(l.copyWith(teacherId: Cast.lindholm));
+        }
+      }
+      s.directory.setActive(Cast.okafor, active: false);
+      expect(told(Cast.lindholm), 0);
+
+      s.directory.setActive(Cast.maya, active: true);
+      expect(open(Cast.lindholm), asked);
+      expect(told(Cast.lindholm), asked.length);
+    },
+  );
+
   test('exam topics come from the syllabus of that class', () {
     final s = demoSchool();
     for (final paper in s.exams.papers(examId: 'ex-final')) {
