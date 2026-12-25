@@ -240,12 +240,9 @@ class ExamStore extends SchoolStore {
 
   /// The families of an exam who know of it: all but those whose first news of
   /// it is still unread.
-  Set<String> _aware(String examId) => {
-    for (final id in _families([
-      for (final p in papers(examId: examId)) p.classId,
-    ]))
-      if (!inbox.forPerson(id).any((a) => a.about == examId && !a.read)) id,
-  };
+  Set<String> _aware(String examId) =>
+      _families([for (final p in papers(examId: examId)) p.classId])
+          .difference(inbox.unreadBy(examId));
 
   static String _newDates(String examId) => '$examId/dates';
 

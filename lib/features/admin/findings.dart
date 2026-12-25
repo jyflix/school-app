@@ -190,16 +190,14 @@ Finding resultsFinding(Map<int, List<double?>> grades, List<Exam> published) {
   );
 }
 
-/// What was billed in each month, and how much of that has been paid since.
+/// What was billed in each month, without anything written off, and how much of
+/// that has been paid since.
 List<FeeMonth> feesByMonth(FinanceStore finance, {int take = 6}) {
   final months = <DateTime, ({int billed, int paid})>{};
   for (final i in finance.invoices()) {
     final month = DateTime(i.issuedOn.year, i.issuedOn.month);
     final so = months[month] ?? (billed: 0, paid: 0);
-    months[month] = (
-      billed: so.billed + i.total,
-      paid: so.paid + i.total - i.balance,
-    );
+    months[month] = (billed: so.billed + i.asked, paid: so.paid + i.paid);
   }
   return _last(
     [

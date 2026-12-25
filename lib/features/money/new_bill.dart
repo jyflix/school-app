@@ -59,9 +59,25 @@ class _NewBillPageState extends State<NewBillPage> {
     return null;
   }
 
+  /// The chosen classes that already have a bill with this name to pay.
+  List<String> _twice() {
+    final title = _title.text.trim().toLowerCase();
+    final directory = context.read<DirectoryStore>();
+    final billed = {
+      for (final i in context.watch<FinanceStore>().invoices())
+        if (!i.isPaid && i.title.toLowerCase() == title)
+          directory.student(i.studentId).classId,
+    };
+    return [
+      for (final c in directory.classes)
+        if (_classes.contains(c.id) && billed.contains(c.id)) c.id,
+    ];
+  }
+
   void _send() {
     final title = _title.text.trim();
-    final sent = context.read<FinanceStore>().issue(
+    final finance = context.read<FinanceStore>();
+    final sent = finance.issue(
       title: title,
       lines: [
         for (final l in _lines)
@@ -73,7 +89,12 @@ class _NewBillPageState extends State<NewBillPage> {
       ],
       dueOn: _dueOn!,
     );
-    Toast.show(context, '${Fmt.count(sent, 'bill')} sent');
+    Toast.show(
+      context,
+      '${Fmt.count(sent.length, 'bill')} sent',
+      action: 'Undo',
+      onAction: () => finance.takeBack([for (final i in sent) i.id]),
+    );
     Navigator.pop(context, title);
   }
 
@@ -170,6 +191,7 @@ class _NewBillPageState extends State<NewBillPage> {
             each: each,
             dueOn: _dueOn,
             students: students,
+            twice: _twice(),
           ),
         ],
       ),
@@ -245,6 +267,7 @@ class _Preview extends StatelessWidget {
     required this.each,
     required this.dueOn,
     required this.students,
+    required this.twice,
   });
 
   final String title;
@@ -252,6 +275,9 @@ class _Preview extends StatelessWidget {
   final int each;
   final DateTime? dueOn;
   final List<Student> students;
+
+  /// Classes that would owe a bill with this name twice.
+  final List<String> twice;
 
   @override
   Widget build(BuildContext context) {
@@ -273,6 +299,21 @@ class _Preview extends StatelessWidget {
                     '${Fmt.count(families, 'family', 'families')}, '
                     '${fmt.money(each)} each',
           style: type.small,
+        ),
+        Resize(
+          child: twice.isEmpty
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Note(
+                    '${Fmt.list(twice)} already '
+                    '${twice.length == 1 ? 'has' : 'have'} a bill called '
+                    '$title that is not paid yet. Those families would owe '
+                    'both.',
+                    icon: Symbols.content_copy_rounded,
+                    tone: Tone.warn,
+                  ),
+                ),
         ),
         const SizedBox(height: 18),
         _Pile(

@@ -10,21 +10,39 @@ import 'bits.dart';
 import 'pay_sheet.dart';
 import 'slip.dart';
 
-/// What a family still has to pay for one child, and what it has paid.
+/// What a family still has to pay for one child, and what it has paid. The bills
+/// of a child who has left are here whichever child is chosen, since they can no
+/// longer be chosen themselves.
 class FeesPage extends StatelessWidget {
   const FeesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceStore>();
-    final child = context.watch<SessionStore>().focusStudent;
+    final directory = context.watch<DirectoryStore>();
+    final session = context.watch<SessionStore>();
+    final child = session.focusStudent;
     context.select((SchoolClock c) => c.today);
-    final unpaid = finance.unpaidFor(child.id);
+    final gone = [
+      for (final s in directory.people.whereType<Student>())
+        if (!s.active && s.guardianIds.contains(session.me.id)) s.id,
+    ];
+    final bills = [
+      for (final i in finance.invoices())
+        if (i.studentId == child.id || gone.contains(i.studentId)) i,
+    ];
+    String? whose(Invoice i) => i.studentId == child.id
+        ? null
+        : 'For ${directory.student(i.studentId).firstName}';
+    final unpaid = [
+      for (final i in bills)
+        if (!i.isPaid) i,
+    ];
     final paid = [
-      for (final i in finance.invoices(studentId: child.id))
+      for (final i in bills.reversed)
         if (i.isPaid) i,
-    ].reversed;
-    final bills = unpaid.isEmpty
+    ];
+    final toPay = unpaid.isEmpty
         ? EmptyState(
             title: 'All paid',
             message: 'A new bill for ${child.firstName} will show up here.',
@@ -37,7 +55,12 @@ class FeesPage extends StatelessWidget {
               spacing: 12,
               children: [
                 for (final (n, i) in unpaid.indexed)
-                  _BillSlip(i, key: ValueKey(i.id), next: n == 0),
+                  _BillSlip(
+                    i,
+                    key: ValueKey(i.id),
+                    next: n == 0,
+                    whose: whose(i),
+                  ),
               ],
             ),
           );
@@ -50,14 +73,14 @@ class FeesPage extends StatelessWidget {
           // Stays the same widget when the page has finished moving in, or the
           // bars would fill up a second time.
           key: GlobalObjectKey(context),
-          child: Resize(duration: Motion.slow, child: bills),
+          child: Resize(duration: Motion.slow, child: toPay),
         ),
         if (paid.isNotEmpty)
           Section(
             title: 'Paid',
             child: Rows(
               indent: 58,
-              children: [for (final i in paid) _PaidRow(i)],
+              children: [for (final i in paid) _PaidRow(i, whose: whose(i))],
             ),
           ),
       ],
@@ -111,12 +134,20 @@ class _Owed extends StatelessWidget {
 
 /// A bill waiting to be paid.
 class _BillSlip extends StatelessWidget {
-  const _BillSlip(this.bill, {super.key, required this.next});
+  const _BillSlip(
+    this.bill, {
+    super.key,
+    required this.next,
+    required this.whose,
+  });
 
   final Invoice bill;
 
   /// Whether it is the first to fall due. Only that one gets the loud button.
   final bool next;
+
+  /// `For Maya`, when it is not for the child the page is about.
+  final String? whose;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +177,8 @@ class _BillSlip extends StatelessWidget {
                       spacing: 3,
                       children: [
                         Text(bill.title, style: type.heading),
+                        if (whose case final whose?)
+                          Text(whose, style: type.small),
                         StatusLine.bill(bill, fmt),
                         if (context.cramped) amount,
                       ],
@@ -202,9 +235,12 @@ class PaidShare extends StatelessWidget {
 }
 
 class _PaidRow extends StatelessWidget {
-  const _PaidRow(this.bill);
+  const _PaidRow(this.bill, {required this.whose});
 
   final Invoice bill;
+
+  /// As for a [_BillSlip].
+  final String? whose;
 
   @override
   Widget build(BuildContext context) {
@@ -216,10 +252,14 @@ class _PaidRow extends StatelessWidget {
     return RowTile(
       leading: const IconMark(Symbols.receipt_long_rounded, quiet: true),
       title: bill.title,
-      subtitle: last == null
-          ? 'Paid'
-          : 'Paid ${fmt.dayInline(last.paidAt)}, ${last.method.label}',
-      trailing: Text(fmt.money(bill.total), style: context.type.number),
+      subtitle: [
+        ?whose,
+        last == null
+            ? 'Paid'
+            : 'Paid ${fmt.dayInline(last.paidAt)}, ${last.method.label}',
+        if (bill.writtenOff > 0) '${fmt.money(bill.writtenOff)} written off',
+      ].join('. '),
+      trailing: Text(fmt.money(bill.paid), style: context.type.number),
       onTap: () => context.push<void>(BillPage(bill.id)),
     );
   }

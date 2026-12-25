@@ -16,7 +16,9 @@ double textRoom(BuildContext context) =>
   final days = daysBetween(fmt.now, bill.dueOn);
   return switch (bill.stateAt(fmt.now)) {
     InvoiceState.paid => (
-      text: 'Paid',
+      text: bill.writtenOff == 0
+          ? 'Paid'
+          : 'Settled, ${fmt.money(bill.writtenOff)} written off',
       icon: Symbols.check_circle_rounded,
       tone: Tone.good,
     ),

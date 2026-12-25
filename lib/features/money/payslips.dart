@@ -186,7 +186,7 @@ class _LatestState extends State<_Latest> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      PayBreakdown(slip),
+                      PayBreakdown(widget.me, slip),
                       const SizedBox(height: 16),
                       AppButton(
                         'Share as PDF',

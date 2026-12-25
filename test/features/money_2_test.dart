@@ -367,6 +367,8 @@ void main() {
       await settle(tester, 400);
       expect(find.text('Nothing found'), findsOne);
       await tester.enterText(find.byType(TextField), 'museum');
+      await tester.ensureVisible(find.textContaining('Part paid'));
+      await settle(tester, 400);
       await tester.tap(find.textContaining('Part paid'));
       await settle(tester, 400);
       final some = s.finance.invoices().where(

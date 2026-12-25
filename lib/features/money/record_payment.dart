@@ -58,11 +58,18 @@ class _RecordPaymentState extends State<_RecordPayment> {
       });
     }
     Haptic.success(context);
-    context.read<FinanceStore>().pay(
+    final finance = context.read<FinanceStore>();
+    final payment = finance.pay(
       widget.bill.id,
       amount: amount,
       method: _method,
       by: context.read<SessionStore>().me.id,
+    );
+    Toast.show(
+      context,
+      '${context.fmt.money(amount)} recorded',
+      action: 'Undo',
+      onAction: () => finance.undoPayment(payment.id),
     );
     Navigator.pop(context);
   }

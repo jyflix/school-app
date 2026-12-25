@@ -7,6 +7,25 @@ import '../../data/data.dart';
 import 'bits.dart';
 import 'money_pdf.dart';
 
+/// `Left 17 Mar` or `Joined 17 Mar`, for the month it happened in.
+String? cameOrWent(Staff staff, DateTime month, Fmt fmt) {
+  bool during(DateTime? t) => t?.year == month.year && t?.month == month.month;
+  if (during(staff.leftOn)) return 'Left ${fmt.shortDate(staff.leftOn!)}';
+  if (during(staff.joined)) return 'Joined ${fmt.shortDate(staff.joined)}';
+  return null;
+}
+
+/// `Gross pay`, or `Gross pay, 17 of 31 days` when they were not here for all of
+/// the month.
+String grossLabel(Staff staff, Payslip slip) {
+  final days = FinanceStore.daysHere(staff, slip.month);
+  final all = FinanceStore.daysIn(slip.month);
+  // Someone who left after pay had gone out was paid for all of it.
+  return days == all || slip.gross == staff.monthlyPay
+      ? 'Gross pay'
+      : 'Gross pay, $days of $all days';
+}
+
 /// Opens one person's pay for one month.
 Future<void> showPay(
   BuildContext context,
@@ -29,7 +48,13 @@ Future<void> showPay(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(staff.displayName, style: context.type.heading),
-                  Text(staff.title, style: context.type.small),
+                  Text(
+                    [
+                      staff.title,
+                      ?cameOrWent(staff, slip.month, fmt),
+                    ].join('. '),
+                    style: context.type.small,
+                  ),
                 ],
               ),
             ),
@@ -47,7 +72,7 @@ Future<void> showPay(
               )
             : const StatusLine('Not paid yet', icon: Symbols.schedule_rounded),
         const SizedBox(height: 22),
-        PayBreakdown(slip),
+        PayBreakdown(staff, slip),
         if (paid) ...[
           const SizedBox(height: 20),
           AppButton(
@@ -65,8 +90,9 @@ Future<void> showPay(
 
 /// Gross pay as one bar, divided into what is kept back and what is paid out.
 class PayBreakdown extends StatelessWidget {
-  const PayBreakdown(this.slip, {super.key});
+  const PayBreakdown(this.staff, this.slip, {super.key});
 
+  final Staff staff;
   final Payslip slip;
 
   @override
@@ -79,7 +105,7 @@ class PayBreakdown extends StatelessWidget {
         MergeSemantics(
           child: Row(
             children: [
-              Expanded(child: Text('Gross pay', style: type.row)),
+              Expanded(child: Text(grossLabel(staff, slip), style: type.row)),
               Text(context.fmt.money(slip.gross), style: type.number),
             ],
           ),

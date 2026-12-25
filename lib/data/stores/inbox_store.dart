@@ -21,6 +21,12 @@ class InboxStore extends SchoolStore {
   int unread(String personId) =>
       _alerts.where((a) => a.personId == personId && !a.read).length;
 
+  /// Who has news about a record that they have not read yet.
+  Set<String> unreadBy(String about) => {
+    for (final a in _alerts)
+      if (a.about == about && !a.read) a.personId,
+  };
+
   /// Tells people something. [about] names the record it comes from, so that
   /// [withdraw] can take the news back if the record goes away.
   void notify(

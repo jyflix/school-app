@@ -295,7 +295,10 @@ class PayRow extends StatelessWidget {
                     style: type.row,
                   ),
                   Text(
-                    roomy ? staff.title : amount,
+                    roomy
+                        ? cameOrWent(staff, slip.month, context.fmt) ??
+                              staff.title
+                        : amount,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: type.small,

@@ -95,8 +95,10 @@ class _Lead extends StatelessWidget {
     final went = months.fold(0, (sum, m) => sum + m.out);
     final finance = context.watch<FinanceStore>();
     final unpaid = finance.unpaidMonths();
-    final due = [for (final m in unpaid) ...finance.unpaidStaff(m)]
-        .fold(0, (sum, s) => sum + s.monthlyPay);
+    final due = [
+      for (final m in unpaid)
+        for (final s in finance.unpaidStaff(m)) finance.preview(s, m).gross,
+    ].fold(0, (sum, pay) => sum + pay);
     return MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

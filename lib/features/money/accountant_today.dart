@@ -77,15 +77,16 @@ class _Late extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fmt = context.fmt;
-    final directory = context.read<DirectoryStore>();
-    // Those not reminded yet today.
+    final finance = context.read<FinanceStore>();
+    final directory = context.watch<DirectoryStore>();
     final quiet = [
       for (final b in bills)
-        if (!context.read<FinanceStore>().wasReminded(b)) b,
+        if (finance.canRemind(b)) b,
     ];
     final parents = {
-      for (final b in quiet) ...directory.student(b.studentId).guardianIds,
+      for (final b in quiet) ...directory.guardiansOf(b.studentId),
     }.length;
+    final reached = bills.where(finance.wasReminded).length;
     return Section(
       title: '${Fmt.count(bills.length, 'bill')} overdue',
       action: 'All fees',
@@ -99,7 +100,9 @@ class _Late extends StatelessWidget {
               for (final b in bills.take(3))
                 RowTile(
                   leading: Avatar(directory.find(b.studentId)),
-                  title: directory.nameOf(b.studentId),
+                  title:
+                      '${directory.nameOf(b.studentId)}'
+                      '${directory.student(b.studentId).active ? '' : ', left'}',
                   subtitleWidget: StatusLine.bill(b, fmt),
                   trailing: Text(
                     fmt.money(b.balance),
@@ -114,13 +117,20 @@ class _Late extends StatelessWidget {
             value: quiet.isEmpty,
             alignment: Alignment.center,
             child: quiet.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 15),
-                    child: StatusLine(
-                      'Everyone was reminded today',
-                      icon: Symbols.check_circle_rounded,
-                      tone: Tone.good,
-                    ),
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    child: reached == 0
+                        ? const StatusLine(
+                            'These families have left, so call them',
+                            icon: Symbols.call_rounded,
+                          )
+                        : StatusLine(
+                            reached == bills.length
+                                ? 'Everyone was reminded today'
+                                : 'Everyone who can sign in was reminded today',
+                            icon: Symbols.check_circle_rounded,
+                            tone: Tone.good,
+                          ),
                   )
                 : AppButton(
                     'Remind ${Fmt.count(parents, 'parent')}',
@@ -128,9 +138,7 @@ class _Late extends StatelessWidget {
                     icon: Symbols.notifications_active_rounded,
                     onPressed: () {
                       Haptic.success(context);
-                      context.read<FinanceStore>().remind([
-                        for (final b in quiet) b.id,
-                      ]);
+                      finance.remind([for (final b in quiet) b.id]);
                     },
                   ),
           ),

@@ -56,7 +56,7 @@ class PersonPage extends StatelessWidget {
 
   List<Widget> _student(BuildContext context, Student s) {
     final directory = context.watch<DirectoryStore>();
-    final guardians = directory.guardiansOf(s.id);
+    final guardians = directory.contactsOf(s.id);
     return [
       Section(
         title: 'At school',
@@ -232,24 +232,25 @@ class _Header extends StatelessWidget {
               Stamp('LEFT', color: p.badText, size: 22, angle: .16),
           ],
         ),
-        if (person.active && person.id != me.id)
+        if (person.id != me.id)
           Padding(
             padding: const EdgeInsets.only(top: 18),
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _Reach(
-                  'Message',
-                  icon: Symbols.chat_bubble_rounded,
-                  onTap: () {
-                    final thread = context.read<ChatStore>().openWith(
-                      me.id,
-                      person.id,
-                    );
-                    context.open(Feature.chat, arg: thread.id);
-                  },
-                ),
+                if (person.active)
+                  _Reach(
+                    'Message',
+                    icon: Symbols.chat_bubble_rounded,
+                    onTap: () {
+                      final thread = context.read<ChatStore>().openWith(
+                        me.id,
+                        person.id,
+                      );
+                      context.open(Feature.chat, arg: thread.id);
+                    },
+                  ),
                 _Reach(
                   'Call',
                   icon: Symbols.call_rounded,

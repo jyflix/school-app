@@ -56,6 +56,14 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
     for (final c in directory.classes)
       if (c.homeroomTeacherId == person.id) c.id,
   ];
+  final fmt = context.fmt;
+  final finance = context.read<FinanceStore>();
+  final owed = person is Student
+      ? finance.unpaidFor(person.id).fold(0, (sum, i) => sum + i.balance)
+      : 0;
+  final unpaid = person is Staff
+      ? finance.unpaidMonths(staffId: person.id)
+      : const <DateTime>[];
   final sure = await confirm(
     context,
     title: 'Mark ${person.displayName} as left?',
@@ -74,6 +82,12 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
         'Their ${Fmt.count(lessons, 'lesson')} a week '
             '${lessons == 1 ? 'needs' : 'need'} cover until you give '
             '${lessons == 1 ? 'it' : 'them'} to someone else.',
+      if (owed > 0)
+        'They still have ${fmt.money(owed)} in fees to pay. Those bills stay '
+            'open, and the accountant can still reach the family.',
+      if (unpaid.isNotEmpty)
+        'Their pay for ${Fmt.list([for (final m in unpaid) fmt.month(m)])} has '
+            'not gone out yet, so they stay on the payroll for it.',
     ].join('\n\n'),
     action: 'Mark as left',
     danger: true,

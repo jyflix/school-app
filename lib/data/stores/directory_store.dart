@@ -91,6 +91,17 @@ class DirectoryStore extends SchoolStore {
       if (_people[id] case final Guardian g when g.active) g,
   ];
 
+  /// Whom to call about a student: the parents who belong to the school or, once
+  /// none of them does, those who left along with their child.
+  List<Guardian> contactsOf(String studentId) {
+    final here = guardiansOf(studentId);
+    if (here.isNotEmpty) return here;
+    return [
+      for (final id in student(studentId).guardianIds)
+        if (_people[id] case final Guardian g) g,
+    ];
+  }
+
   /// The classes someone is the class teacher of. The class is the only place
   /// this is written down.
   List<SchoolClass> homeroomsOf(String staffId) => [

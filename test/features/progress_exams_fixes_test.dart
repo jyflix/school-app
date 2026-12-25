@@ -1,48 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
-import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/progress/exam_facts.dart';
 
 import '../support/harness.dart';
+import '../support/page_steps.dart';
 
 void main() {
   setUpAll(loadAppFonts);
-
-  Finder button(String label) =>
-      find.byWidgetPredicate((w) => w is AppButton && w.label == label);
-
-  Future<void> open(
-    WidgetTester tester,
-    School s,
-    Feature feature, {
-    required String as,
-    String? arg,
-    Size size = const Size(390, 1700),
-    double textScale = 1,
-    Brightness brightness = Brightness.light,
-  }) async {
-    s.session.signInAs(as);
-    useScreen(tester, size);
-    await tester.pumpWidget(const SizedBox());
-    await pumpPage(
-      tester,
-      s,
-      appPages.build(feature, arg),
-      textScale: textScale,
-      brightness: brightness,
-    );
-    await settle(tester);
-  }
-
-  Future<void> press(WidgetTester tester, Finder what, [int ms = 1200]) async {
-    await tester.ensureVisible(what);
-    await settle(tester, 300);
-    await tester.tap(what);
-    await settle(tester, ms);
-  }
 
   /// Unit test 2 goes home while 16 papers have marks missing.
   School releasedEarly() => demoSchool()..exams.publish('ex-unit2');
@@ -63,7 +30,7 @@ void main() {
           s.exams.marking(s.exams.paper('ex-unit2-$c-science')).left,
       ].reduce((a, b) => a + b);
       for (final (tag, size, scale, brightness) in looks) {
-        await open(
+        await openPage(
           tester,
           s,
           Feature.exams,
@@ -88,7 +55,7 @@ void main() {
     testWidgets('still show the principal whom to ask', (tester) async {
       final s = releasedEarly();
       for (final (tag, size, scale, brightness) in looks) {
-        await open(
+        await openPage(
           tester,
           s,
           Feature.exams,
@@ -119,7 +86,7 @@ void main() {
         for (final x in s.exams.sitting(s.exams.paper(paper)))
           if (s.exams.mark(paper, x.id) == null) x,
       ];
-      await open(
+      await openPage(
         tester,
         s,
         Feature.gradebook,
@@ -152,7 +119,7 @@ void main() {
   group('an exam nobody has sat yet', () {
     testWidgets('gets new dates from its own page', (tester) async {
       final s = demoSchool();
-      await open(
+      await openPage(
         tester,
         s,
         Feature.exams,
@@ -185,7 +152,7 @@ void main() {
       tester,
     ) async {
       final s = demoSchool();
-      await open(
+      await openPage(
         tester,
         s,
         Feature.exams,
@@ -215,7 +182,7 @@ void main() {
     testWidgets('offers neither once it has begun', (tester) async {
       final (s, wait) = tickingSchool();
       wait(DateTime(2026, 3, 30, 9, 30).difference(tuesday));
-      await open(
+      await openPage(
         tester,
         s,
         Feature.exams,
