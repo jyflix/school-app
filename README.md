@@ -1,5 +1,7 @@
 # Sundial
 
+![Five phones showing a class register, the school bus on a map, a student's day, the timetable and a driver's day](docs/screens.png)
+
 A school app for Android and iOS, built with Flutter. Students, parents, teachers and staff each get their own version of it.
 
 The school day has its own sky. The sun rises at the first bell, sets at the last one, and sits where the day is now. Drag it to see any lesson. Every role's Today page starts there, and the sun's colour is only ever used for what is happening right now.
@@ -80,7 +82,9 @@ lib/
 flutter test
 ```
 
-The tests cover the rules in the stores, saving and loading, colour contrast, and the main actions in every area. `test/crawl/` opens every page as every role, on a phone, on a small phone with large text in the dark, on a tablet, and with motion turned off.
+The tests cover the rules in the stores, saving and loading, colour contrast, and the main actions in every area. `test/crawl/` opens every page as every role: on a phone, on a small phone, with large text in the dark, on a tablet, with motion turned off, and left open overnight.
+
+`test/crawl/steady_test.dart` presses the buttons on every page and looks at each frame that follows, so nothing jumps or vanishes from one frame to the next.
 
 `test/crawl/wander_test.dart` taps, scrolls and types at random as every role and fails on any error. It takes 40 steps each. To walk further, or another way, give it other numbers:
 
