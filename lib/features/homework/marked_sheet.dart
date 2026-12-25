@@ -6,6 +6,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'paper_look.dart';
 import 'pen_follower.dart';
+import 'photo_print.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
 import 'teacher_marks.dart';
@@ -17,20 +18,18 @@ import 'teacher_marks.dart';
 class MarkedSheet extends StatefulWidget {
   const MarkedSheet({
     super.key,
+    required this.homework,
     required this.work,
-    required this.points,
     required this.name,
-    required this.date,
     required this.signature,
     this.play = true,
   });
 
+  final Homework homework;
   final Submission work;
-  final int points;
 
-  /// Whose work it is, and when it was handed in.
+  /// Whose work it is.
   final String name;
-  final String date;
 
   /// Who marked it, and when.
   final String signature;
@@ -87,7 +86,7 @@ class _MarkedSheetState extends State<MarkedSheet>
   TeacherMarks _layOut(BuildContext context, double width, double pageHeight) {
     final next = TeacherMarks(
       work: widget.work,
-      points: widget.points,
+      points: widget.homework.points,
       signature: widget.signature,
       width: width,
       foot: SheetLayout.head * Sheet.unit(width) + pageHeight,
@@ -124,8 +123,7 @@ class _MarkedSheetState extends State<MarkedSheet>
           builder: (context, box) {
             final width = math.min(box.maxWidth, Sheet.maxWidth);
             return SheetBuilder(
-              text: work.text,
-              photo: work.photo != null,
+              work,
               builder: (context, layout) {
                 final marks = _layOut(
                   context,
@@ -136,40 +134,48 @@ class _MarkedSheetState extends State<MarkedSheet>
                   heightFactor: 1,
                   child: SizedBox(
                     width: width,
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        foregroundPainter: MarksPainter(
-                          marks,
-                          animation: _controller,
-                          still: !_plays,
-                          look: (ink: p.pen, cone: look.back),
-                        ),
-                        child: Sheet(
-                          name: widget.name,
-                          date: widget.date,
-                          foot: Semantics(
-                            label:
-                                'Marked ${marks.spokenScore}. '
-                                '${work.comment} ${widget.signature}',
-                            child: Container(
-                              height: marks.footHeight,
-                              decoration: BoxDecoration(
-                                border: Border(
-                                  top: BorderSide(
-                                    color: look.margin,
-                                    width: 1.2,
+                    child: Stack(
+                      children: [
+                        RepaintBoundary(
+                          child: CustomPaint(
+                            foregroundPainter: MarksPainter(
+                              marks,
+                              animation: _controller,
+                              still: !_plays,
+                              look: (ink: p.pen, cone: look.back),
+                            ),
+                            child: Sheet.handedIn(
+                              work,
+                              homework: widget.homework,
+                              name: widget.name,
+                              foot: Semantics(
+                                label:
+                                    'Marked ${marks.spokenScore}. '
+                                    '${work.comment} ${widget.signature}',
+                                child: Container(
+                                  height: marks.footHeight,
+                                  decoration: BoxDecoration(
+                                    border: Border(
+                                      top: BorderSide(
+                                        color: look.margin,
+                                        width: 1.2,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
+                              child: SheetPage(layout, who: widget.name),
                             ),
                           ),
-                          child: SheetPage(
-                            layout,
-                            photo: work.photo,
-                            who: widget.name,
-                          ),
                         ),
-                      ),
+                        if (work.photo != null)
+                          LookCloser(
+                            layout,
+                            name: widget.name,
+                            strokes: work.strokes,
+                            head: SheetLayout.head,
+                          ),
+                      ],
                     ),
                   ),
                 );

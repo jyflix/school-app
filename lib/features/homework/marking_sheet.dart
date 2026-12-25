@@ -8,6 +8,7 @@ import 'marking_tools.dart';
 import 'paper_look.dart';
 import 'paper_pile.dart';
 import 'pen_moves.dart';
+import 'photo_print.dart';
 import 'ringed_score.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
@@ -17,9 +18,9 @@ import 'sheet_layout.dart';
 class MarkingSheet extends StatefulWidget {
   const MarkingSheet({
     super.key,
+    required this.homework,
     required this.work,
     required this.name,
-    required this.points,
     required this.strokes,
     required this.onStrokes,
     required this.tool,
@@ -30,12 +31,15 @@ class MarkingSheet extends StatefulWidget {
     this.hints = true,
   });
 
+  final Homework homework;
   final Submission work;
   final String name;
-  final int points;
   final List<PenStroke> strokes;
   final ValueChanged<List<PenStroke>> onStrokes;
-  final MarkTool tool;
+
+  /// Null while the keyboard is up and the tools are out of reach. A tap on the
+  /// page then only puts the keyboard away.
+  final MarkTool? tool;
 
   /// Null until one is given.
   final double? score;
@@ -68,12 +72,13 @@ class _MarkingSheetState extends State<MarkingSheet> {
     final work = widget.work;
     final fresh = _fresh;
     final drawing = fresh != null && widget.strokes.lastOrNull == fresh;
-    return Sheet(
+    return Sheet.handedIn(
+      work,
+      homework: widget.homework,
       name: widget.name,
-      date: context.fmt.shortDate(work.submittedAt!),
       foot: _Foot(
         score: widget.score,
-        points: widget.points,
+        points: widget.homework.points,
         refused: widget.refused,
         comment: widget.comment,
         focus: widget.commentFocus,
@@ -83,40 +88,46 @@ class _MarkingSheetState extends State<MarkingSheet> {
         builder: (context, box) {
           final width = box.maxWidth;
           final ink = 3.2 * Sheet.unit(width);
-          return Stack(
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTapUp: widget.tool == MarkTool.tick
-                    ? (d) => _stamp(d.localPosition, width)
-                    : null,
-                child: PenPad(
-                  strokes: drawing
-                      ? widget.strokes.sublist(0, widget.strokes.length - 1)
-                      : widget.strokes,
-                  onChanged: widget.onStrokes,
-                  enabled: widget.tool == MarkTool.pen,
-                  width: ink,
-                  label: 'Red pen on the page',
-                  child: SheetBuilder(
-                    text: work.text,
-                    photo: work.photo != null,
-                    builder: (context, layout) =>
-                        SheetPage(layout, photo: work.photo, who: widget.name),
-                  ),
-                ),
-              ),
-              if (drawing)
-                Positioned.fill(
-                  child: FreshStroke(
-                    fresh,
-                    key: ObjectKey(fresh),
+          return SheetBuilder(
+            work,
+            builder: (context, layout) => Stack(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTapUp: switch (widget.tool) {
+                    MarkTool.tick => (d) => _stamp(d.localPosition, width),
+                    MarkTool.pen => null,
+                    null => (_) => widget.commentFocus.unfocus(),
+                  },
+                  child: PenPad(
+                    strokes: drawing
+                        ? widget.strokes.sublist(0, widget.strokes.length - 1)
+                        : widget.strokes,
+                    onChanged: widget.onStrokes,
+                    enabled: widget.tool == MarkTool.pen,
                     width: ink,
-                    onDone: () => setState(() => _fresh = null),
+                    label: 'Red pen on the page',
+                    child: SheetPage(layout, who: widget.name),
                   ),
                 ),
-            ],
+                if (drawing)
+                  Positioned.fill(
+                    child: FreshStroke(
+                      fresh,
+                      key: ObjectKey(fresh),
+                      width: ink,
+                      onDone: () => setState(() => _fresh = null),
+                    ),
+                  ),
+                if (work.photo != null && widget.hints)
+                  LookCloser(
+                    layout,
+                    name: widget.name,
+                    strokes: widget.strokes,
+                  ),
+              ],
+            ),
           );
         },
       ),

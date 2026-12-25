@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'paper_look.dart';
 import 'paper_plane.dart';
+import 'photo_print.dart';
 import 'sheet.dart';
 import 'sheet_layout.dart';
 
@@ -18,6 +18,7 @@ class HandedIn extends StatelessWidget {
     required this.homework,
     required this.work,
     required this.student,
+    required this.teacher,
     required this.own,
     this.fresh = false,
   });
@@ -25,6 +26,9 @@ class HandedIn extends StatelessWidget {
   final Homework homework;
   final Submission work;
   final Student student;
+
+  /// Who has it now. Null while nobody teaches them the subject.
+  final Person? teacher;
 
   /// Off when a parent is looking.
   final bool own;
@@ -35,9 +39,12 @@ class HandedIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    final directory = context.watch<DirectoryStore>();
-    final teacher = directory.find(homework.teacherId);
-    final name = directory.nameOf(homework.teacherId);
+    final teacher = this.teacher;
+    final subject = DirectoryStore.subject(homework.subjectId).name;
+    final whose = own ? 'Your' : "${student.firstName}'s";
+    // It was handed in to someone who has left since.
+    final passedOn = teacher?.id != homework.teacherId;
+    final marker = teacher?.displayName ?? '$whose next $subject teacher';
     return Reveal(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -50,7 +57,10 @@ class HandedIn extends StatelessWidget {
                 children: [
                   Avatar(student, size: 52),
                   Expanded(child: _Trail(fresh: fresh)),
-                  if (teacher != null) Avatar(teacher, size: 52),
+                  if (teacher == null)
+                    SubjectMark(homework.subjectId, size: 52)
+                  else
+                    Avatar(teacher, size: 52),
                 ],
               ),
             ),
@@ -59,22 +69,27 @@ class HandedIn extends StatelessWidget {
           Semantics(
             liveRegion: fresh,
             child: Text(
-              'Handed in to $name',
+              passedOn ? 'Handed in' : 'Handed in to $marker',
               style: type.title.copyWith(fontSize: 26),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            context.fmt.dayTime(work.submittedAt!),
+            [
+              context.fmt.dayTime(work.submittedAt!),
+              if (work.isLate(homework)) 'after it was due',
+            ].join(', '),
             style: type.row.copyWith(fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 10),
-          Text(
-            own
-                ? 'You will see the marks here.'
-                : 'The marks will show here once it is marked.',
-            style: type.body.copyWith(color: context.colors.inkSoft),
-          ),
+          Text(switch ((passedOn, own)) {
+            (false, true) => 'You will see the marks here.',
+            (false, false) => 'The marks will show here once it is marked.',
+            (true, true) =>
+              '$marker will mark it, and you will see the marks here.',
+            (true, false) =>
+              '$marker will mark it, and the marks will show here.',
+          }, style: type.body.copyWith(color: context.colors.inkSoft)),
         ],
       ),
     );
@@ -142,8 +157,14 @@ class _TrailPainter extends CustomPainter {
 
 /// The work itself, folded away until someone wants to read it again.
 class SentCopy extends StatefulWidget {
-  const SentCopy({super.key, required this.work, required this.student});
+  const SentCopy({
+    super.key,
+    required this.homework,
+    required this.work,
+    required this.student,
+  });
 
+  final Homework homework;
   final Submission work;
   final Student student;
 
@@ -181,16 +202,18 @@ class _SentCopyState extends State<SentCopy> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Sheet(
+                  Sheet.handedIn(
+                    work,
+                    homework: widget.homework,
                     name: widget.student.name,
-                    date: context.fmt.shortDate(work.submittedAt!),
                     child: SheetBuilder(
-                      text: work.text,
-                      photo: work.photo != null,
-                      builder: (context, layout) => SheetPage(
-                        layout,
-                        photo: work.photo,
-                        who: widget.student.name,
+                      work,
+                      builder: (context, layout) => Stack(
+                        children: [
+                          SheetPage(layout, who: widget.student.name),
+                          if (work.photo != null)
+                            LookCloser(layout, name: widget.student.name),
+                        ],
                       ),
                     ),
                   ),

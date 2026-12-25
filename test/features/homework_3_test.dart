@@ -133,7 +133,7 @@ void main() {
       await tester.pump();
       await tester.tap(roundButton('Back'));
       await settle(tester, 700);
-      expect(find.text('Leave without setting it?'), findsOneWidget);
+      expect(find.text('Leave without finishing?'), findsOneWidget);
       await tester.tap(find.text('Keep writing'));
       await settle(tester, 700);
       expect(find.text('Half a thought'), findsWidgets);
@@ -583,7 +583,7 @@ void main() {
       expect(store.isStarted(id, Cast.maya), isFalse);
       store.saveDraft(id, Cast.maya, text: 'Three to four');
       expect(store.isStarted(id, Cast.maya), isTrue);
-      store.saveDraft(id, Cast.maya, text: '', photo: 'abc');
+      store.saveDraft(id, Cast.maya, text: '', photo: const WorkPhoto('abc'));
       expect(store.isStarted(id, Cast.maya), isTrue);
     });
 

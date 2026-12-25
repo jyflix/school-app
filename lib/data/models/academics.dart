@@ -248,6 +248,9 @@ final class Homework {
   final String id;
   final String classId;
   final String subjectId;
+
+  /// Who set it. They may have left since: `HomeworkStore.teacherOf` says who
+  /// has it now.
   final String teacherId;
   final String title;
   final String brief;
@@ -259,6 +262,25 @@ final class Homework {
 
   /// Rough effort, shown to students planning their evening.
   final int minutes;
+
+  Homework copyWith({
+    String? title,
+    String? brief,
+    DateTime? dueOn,
+    int? points,
+    int? minutes,
+  }) => Homework(
+    id: id,
+    classId: classId,
+    subjectId: subjectId,
+    teacherId: teacherId,
+    title: title ?? this.title,
+    brief: brief ?? this.brief,
+    setOn: setOn,
+    dueOn: dueOn ?? this.dueOn,
+    points: points ?? this.points,
+    minutes: minutes ?? this.minutes,
+  );
 
   Json toJson() => {
     'id': id,
@@ -305,6 +327,18 @@ final class PenStroke {
   ]);
 }
 
+/// A photo of work done on paper.
+final class WorkPhoto {
+  const WorkPhoto(this.data, {this.shape});
+
+  /// The picture, as base64-encoded JPEG or PNG bytes.
+  final String data;
+
+  /// Width over height, which decides how large it lies on the page. Null for a
+  /// photo that was kept before this was.
+  final double? shape;
+}
+
 enum SubmissionState { draft, submitted, returned }
 
 final class Submission {
@@ -318,6 +352,7 @@ final class Submission {
     this.score,
     this.comment = '',
     this.strokes = const [],
+    this.markedBy,
     this.photo,
   });
 
@@ -335,10 +370,16 @@ final class Submission {
   /// Red-pen marks drawn over the page, replayed for the student.
   final List<PenStroke> strokes;
 
-  /// Optional photo of the work, as base64-encoded JPEG or PNG bytes.
-  final String? photo;
+  /// Who marked it. Null when that was whoever set the homework.
+  final String? markedBy;
+
+  final WorkPhoto? photo;
 
   String get id => '$homeworkId/$studentId';
+
+  /// Whether it came in after the homework was due.
+  bool isLate(Homework homework) =>
+      submittedAt?.isAfter(homework.dueOn) ?? false;
 
   Submission copyWith({
     String? text,
@@ -348,7 +389,8 @@ final class Submission {
     double? score,
     String? comment,
     List<PenStroke>? strokes,
-    String? photo,
+    String? markedBy,
+    WorkPhoto? photo,
     bool clearPhoto = false,
   }) => Submission(
     homeworkId: homeworkId,
@@ -360,6 +402,7 @@ final class Submission {
     score: score ?? this.score,
     comment: comment ?? this.comment,
     strokes: strokes ?? this.strokes,
+    markedBy: markedBy ?? this.markedBy,
     photo: clearPhoto ? null : photo ?? this.photo,
   );
 
@@ -373,7 +416,9 @@ final class Submission {
     'score': score,
     'comment': comment,
     'strokes': [for (final s in strokes) s.toJson()],
-    'photo': photo,
+    'markedBy': markedBy,
+    'photo': photo?.data,
+    'photoShape': photo?.shape,
   };
 
   factory Submission.fromJson(Json j) => Submission(
@@ -386,7 +431,11 @@ final class Submission {
     score: j.realOr('score'),
     comment: j.str('comment'),
     strokes: j.list('strokes', PenStroke.fromJson),
-    photo: j.strOr('photo'),
+    markedBy: j.strOr('markedBy'),
+    photo: switch (j.strOr('photo')) {
+      final data? => WorkPhoto(data, shape: j.realOr('photoShape')),
+      _ => null,
+    },
   );
 }
 

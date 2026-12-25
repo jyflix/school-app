@@ -51,7 +51,12 @@ class MarkingTab extends StatelessWidget {
       title: Feature.marking.title,
       children: [
         _Count(waiting.length),
-        _Stack(top: top, count: waiting.length, onTap: start),
+        _Stack(
+          top: top,
+          homework: store.byId(top.homeworkId),
+          count: waiting.length,
+          onTap: start,
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: AppButton(
@@ -116,9 +121,15 @@ class _Count extends StatelessWidget {
 
 /// The stack as it lies on the desk, with the pen on top of it.
 class _Stack extends StatelessWidget {
-  const _Stack({required this.top, required this.count, required this.onTap});
+  const _Stack({
+    required this.top,
+    required this.homework,
+    required this.count,
+    required this.onTap,
+  });
 
   final Submission top;
+  final Homework homework;
   final int count;
   final VoidCallback onTap;
 
@@ -148,9 +159,10 @@ class _Stack extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
                 child: Transform.rotate(
                   angle: -.012,
-                  child: Sheet(
+                  child: Sheet.handedIn(
+                    top,
+                    homework: homework,
                     name: name,
-                    date: context.fmt.shortDate(top.submittedAt!),
                     child: LayoutBuilder(
                       builder: (context, box) => SizedBox(
                         height:
@@ -161,10 +173,8 @@ class _Stack extends StatelessWidget {
                             alignment: Alignment.topCenter,
                             maxHeight: double.infinity,
                             child: SheetBuilder(
-                              text: top.text,
-                              photo: top.photo != null,
-                              builder: (context, layout) =>
-                                  SheetPage(layout, photo: top.photo),
+                              top,
+                              builder: (context, layout) => SheetPage(layout),
                             ),
                           ),
                         ),

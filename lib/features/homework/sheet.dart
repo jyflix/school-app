@@ -1,22 +1,33 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import '../../data/data.dart';
 import 'paper_look.dart';
-import 'photo.dart';
+import 'photo_print.dart';
 import 'sheet_layout.dart';
 
 /// A sheet of school paper: a name and a date along the top, then the page.
 class Sheet extends StatelessWidget {
-  const Sheet({
+  const Sheet({super.key, required this.name, required this.child, this.day})
+    : late = false,
+      foot = null;
+
+  /// The page as it was handed in: when that was, and whether it was late.
+  Sheet.handedIn(
+    Submission work, {
     super.key,
+    required Homework homework,
     required this.name,
     required this.child,
-    this.date = '',
     this.foot,
-  });
+  }) : day = work.submittedAt,
+       late = work.isLate(homework);
 
   final String name;
-  final String date;
+
+  /// Stands beside the name.
+  final DateTime? day;
+  final bool late;
 
   /// The ruled part.
   final Widget child;
@@ -50,7 +61,7 @@ class Sheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SheetHead(name: name, date: date),
+              SheetHead(name: name, day: day, late: late),
               child,
               ?foot,
             ],
@@ -63,14 +74,21 @@ class Sheet extends StatelessWidget {
 
 /// The strip with a name on the left and a date on the right.
 class SheetHead extends StatelessWidget {
-  const SheetHead({super.key, required this.name, required this.date});
+  const SheetHead({
+    super.key,
+    required this.name,
+    required this.day,
+    required this.late,
+  });
 
   final String name;
-  final String date;
+  final DateTime? day;
+  final bool late;
 
   @override
   Widget build(BuildContext context) {
     final look = PaperLook.of(context);
+    final warn = context.colors.warnText;
     return LayoutBuilder(
       builder: (context, box) {
         final unit = Sheet.unit(box.maxWidth);
@@ -96,11 +114,33 @@ class SheetHead extends StatelessWidget {
                   style: style(15.5, FontWeight.w600),
                 ),
               ),
-              Text(
-                date,
-                textScaler: TextScaler.noScaling,
-                style: style(13.5, FontWeight.w400).copyWith(color: look.faint),
-              ),
+              if (late)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 3 * unit,
+                  children: [
+                    Icon(
+                      Symbols.schedule_rounded,
+                      size: 16 * unit,
+                      fill: 1,
+                      color: warn,
+                    ),
+                    Text(
+                      'Late',
+                      textScaler: TextScaler.noScaling,
+                      style: style(13.5, FontWeight.w600).copyWith(color: warn),
+                    ),
+                  ],
+                ),
+              if (day case final day?)
+                Text(
+                  context.fmt.shortDate(day),
+                  textScaler: TextScaler.noScaling,
+                  style: style(
+                    13.5,
+                    FontWeight.w400,
+                  ).copyWith(color: look.faint),
+                ),
             ],
           ),
         );
@@ -111,12 +151,9 @@ class SheetHead extends StatelessWidget {
 
 /// Finished writing on ruled paper, with the photo that came with it.
 class SheetPage extends StatelessWidget {
-  const SheetPage(this.layout, {super.key, this.photo, this.who = ''});
+  const SheetPage(this.layout, {super.key, this.who = ''});
 
   final SheetLayout layout;
-
-  /// The photo as it is stored.
-  final String? photo;
 
   /// Whose words these are, for screen readers.
   final String who;
@@ -142,13 +179,12 @@ class SheetPage extends StatelessWidget {
                 ),
               ),
             ),
-            if (photo case final photo?)
-              Positioned(
-                left: SheetLayout.left * unit,
-                top: layout.photoTop * unit,
-                width: SheetLayout.photoWidth * unit,
-                height: SheetLayout.photoHeight * unit,
-                child: PhotoPrint(photo),
+            if (layout.photo case final photo?)
+              Positioned.fromRect(
+                rect:
+                    layout.photoRoom.topLeft * unit &
+                    layout.photoRoom.size * unit,
+                child: PhotoPrint(photo, edge: SheetLayout.photoEdge * unit),
               ),
           ],
         ),

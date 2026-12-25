@@ -44,8 +44,6 @@ class MarkingPage extends StatefulWidget {
 typedef _Turned = ({
   ui.Image page,
   Rect from,
-  Rect to,
-  double angle,
   Rect window,
 
   /// How far down the page it was when it was sent.
@@ -53,7 +51,7 @@ typedef _Turned = ({
 });
 
 class _MarkingPageState extends State<MarkingPage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late String _homeworkId;
   late List<String> _queue;
 
@@ -81,6 +79,10 @@ class _MarkingPageState extends State<MarkingPage>
   late final AnimationController _turn;
   late final CurvedAnimation _rise;
 
+  /// Runs for as long as another tap can be the second half of a double tap on
+  /// Return, and not meant for what has come up since.
+  late final AnimationController _sent;
+
   @override
   void initState() {
     super.initState();
@@ -94,6 +96,11 @@ class _MarkingPageState extends State<MarkingPage>
     _rise = CurvedAnimation(
       parent: _turn,
       curve: const Interval(.16, .74, curve: Motion.move),
+    );
+    _sent = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+      animationBehavior: AnimationBehavior.preserve,
     );
     if (widget.change case final student?) {
       _homeworkId = widget.homeworkId;
@@ -110,6 +117,7 @@ class _MarkingPageState extends State<MarkingPage>
   void dispose() {
     _rise.dispose();
     _turn.dispose();
+    _sent.dispose();
     _turned?.page.dispose();
     _marks.dispose();
     _commentFocus.dispose();
@@ -132,6 +140,13 @@ class _MarkingPageState extends State<MarkingPage>
     ];
     _at = 0;
     _landed = 0;
+  }
+
+  /// Goes on with another homework. The last page need not reach the pile
+  /// first.
+  void _startOn(String homeworkId) {
+    if (_turned != null) _turn.value = 1;
+    setState(() => _begin(homeworkId));
   }
 
   bool get _finished => _at >= _queue.length;
@@ -160,12 +175,10 @@ class _MarkingPageState extends State<MarkingPage>
   void _return(Homework homework, String studentId) {
     if (_leaving) return;
     final score = _marks.score;
-    if (_turned != null) {
-      // The second half of a double tap is not meant for the next page. But
-      // someone who has marked that already need not wait for this one to land.
-      if (score == null) return;
-      _turn.value = 1;
-    }
+    if (score == null && (_sent.isAnimating || _turned != null)) return;
+    // Someone who has marked the next page already need not wait for the last
+    // one to land.
+    if (_turned != null) _turn.value = 1;
     if (score == null) {
       Haptic.warn(context);
       setState(() {
@@ -216,6 +229,7 @@ class _MarkingPageState extends State<MarkingPage>
       strokes: _marks.strokes,
     );
     _marks.clear();
+    _sent.forward(from: 0);
     setState(() {
       _leaving = false;
       _at++;
@@ -224,26 +238,7 @@ class _MarkingPageState extends State<MarkingPage>
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
     if (turned == null) return Haptic.success(context);
-    _turn.value = 0;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      // After the last page the pile is somewhere else, so look again.
-      final pile = rectOf(_pile);
-      if (pile != null) {
-        final (:rect, :angle) = topOfPile(pile, _at);
-        setState(
-          () => _turned = (
-            page: turned.page,
-            from: turned.from,
-            to: rect,
-            angle: angle,
-            window: turned.window,
-            scrolled: turned.scrolled,
-          ),
-        );
-      }
-      _turn.forward(from: 0);
-    });
+    _turn.forward(from: 0);
   }
 
   /// Takes a picture of the page as it lies there.
@@ -262,8 +257,6 @@ class _MarkingPageState extends State<MarkingPage>
         ),
       ),
       from: from,
-      to: from,
-      angle: 0,
       window: window,
       scrolled: _scroll.offset,
     );
@@ -348,24 +341,37 @@ class _MarkingPageState extends State<MarkingPage>
                   Expanded(
                     key: _window,
                     child: work == null
-                        ? MarkingDone(
-                            homework: homework,
-                            marked: _queue.length,
-                            landed: _landed,
-                            pile: _pile,
-                            onNext: (id) => setState(() => _begin(id)),
+                        ? AnimatedBuilder(
+                            animation: _sent,
+                            builder: (context, child) => IgnorePointer(
+                              ignoring: _sent.isAnimating,
+                              child: child,
+                            ),
+                            child: MarkingDone(
+                              homework: homework,
+                              marked: _queue,
+                              landed: _landed,
+                              pile: _pile,
+                              onNext: _startOn,
+                            ),
                           )
                         : SingleChildScrollView(
                             controller: _scroll,
                             keyboardDismissBehavior:
                                 ScrollViewKeyboardDismissBehavior.onDrag,
                             padding: EdgeInsets.fromLTRB(side, 10, side, 24),
-                            child: _paper(homework, student!, work, [
-                              if (!tall) ...[
-                                const SizedBox(height: 10),
-                                picker,
+                            child: _paper(
+                              homework,
+                              student!,
+                              work,
+                              typing: typing,
+                              score: [
+                                if (!tall) ...[
+                                  const SizedBox(height: 10),
+                                  picker,
+                                ],
                               ],
-                            ]),
+                            ),
                           ),
                   ),
                   if (student != null)
@@ -401,8 +407,10 @@ class _MarkingPageState extends State<MarkingPage>
                     animation: _turn,
                     page: turned.page,
                     from: turned.from,
-                    to: turned.to,
-                    angle: turned.angle,
+                    to: () => switch (rectOf(_pile)) {
+                      final pile? => topOfPile(pile, _at),
+                      null => (rect: turned.from, angle: 0),
+                    },
                     window: turned.window,
                   ),
                 ),
@@ -416,9 +424,10 @@ class _MarkingPageState extends State<MarkingPage>
   Widget _paper(
     Homework homework,
     Student student,
-    Submission work,
-    List<Widget> score,
-  ) => AnimatedBuilder(
+    Submission work, {
+    required bool typing,
+    required List<Widget> score,
+  }) => AnimatedBuilder(
     animation: _rise,
     // The next page starts where the last one was, then slides into place.
     builder: (context, child) => Transform.translate(
@@ -437,12 +446,12 @@ class _MarkingPageState extends State<MarkingPage>
               key: _sheet,
               child: MarkingSheet(
                 key: ValueKey(work.id),
+                homework: homework,
                 work: work,
                 name: student.name,
-                points: homework.points,
                 strokes: _marks.strokes,
                 onStrokes: _marks.draw,
-                tool: _tool,
+                tool: typing ? null : _tool,
                 score: _marks.score,
                 refused: _refused,
                 comment: _marks.comment,

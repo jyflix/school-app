@@ -20,8 +20,8 @@ class MarkingDone extends StatelessWidget {
 
   final Homework homework;
 
-  /// How many were marked just now. None when there was nothing to mark.
-  final int marked;
+  /// Whose pages were marked just now. None when there was nothing to mark.
+  final List<String> marked;
 
   /// How many of them have reached the pile. The last may still be in the air.
   final int landed;
@@ -35,15 +35,15 @@ class MarkingDone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    final waiting = context.watch<HomeworkStore>().toMark(homework.teacherId);
+    final store = context.watch<HomeworkStore>();
+    final waiting = store.toMark(context.watch<SessionStore>().me.id);
     final next = waiting.firstOrNull?.homeworkId;
     final left = waiting.where((s) => s.homeworkId == next).length;
-    final store = context.read<HomeworkStore>();
     final other = next == null ? null : store.byId(next);
     // With nothing marked just now, the pile is what was marked before.
-    final pileUp = marked > 0
-        ? landed
-        : store.submissionsFor(homework.id).length;
+    final pileUp = marked.isEmpty
+        ? store.submissionsFor(homework.id).length
+        : landed;
     return LayoutBuilder(
       builder: (context, box) {
         final size = math.min(216.0, box.maxHeight * .46);
@@ -65,7 +65,7 @@ class MarkingDone extends StatelessWidget {
                         'ALL MARKED',
                         color: context.colors.pen,
                         size: size * .125,
-                        show: landed == marked,
+                        show: landed == marked.length,
                       ),
                     ],
                   ),
@@ -73,20 +73,25 @@ class MarkingDone extends StatelessWidget {
                 const SizedBox(height: 20),
                 Text(
                   switch (marked) {
-                    0 => 'All marked',
-                    1 => 'One page marked',
-                    2 => 'Both marked',
-                    _ => 'All $marked marked',
+                    [] => 'All marked',
+                    [_] => 'One page marked',
+                    [_, _] => 'Both marked',
+                    _ => 'All ${marked.length} marked',
                   },
                   style: type.display,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  marked == 0
-                      ? 'Everything handed in for ${homework.title} has its '
-                            'marks.'
-                      : '${homework.classId} can see what you wrote.',
+                  switch (marked) {
+                    [] =>
+                      'Everything handed in for ${homework.title} has its '
+                          'marks.',
+                    [final id] =>
+                      '${context.read<DirectoryStore>().student(id).firstName} '
+                          'can see what you wrote.',
+                    _ => 'Each student can see their own marks.',
+                  },
                   style: type.body.copyWith(color: context.colors.inkSoft),
                   textAlign: TextAlign.center,
                 ),

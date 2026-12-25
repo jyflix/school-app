@@ -28,10 +28,17 @@ class _SetListState extends State<SetList> {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<HomeworkStore>();
+    final directory = context.watch<DirectoryStore>();
+    context.watch<TimetableStore>();
     final me = context.watch<SessionStore>().me;
     context.select((SchoolClock c) => c.today);
     final set = store.forTeacher(me.id);
     final waiting = store.toMark(me.id);
+    // Homework comes along with the lessons of someone who has left.
+    final setters = {
+      if (set.any((h) => h.teacherId == me.id)) me.id,
+      for (final h in set) h.teacherId,
+    };
     return PageFrame(
       title: Feature.homework.title,
       subtitle: set.isEmpty
@@ -55,17 +62,19 @@ class _SetListState extends State<SetList> {
             moment: 1.25,
           )
         else
-          Section(
-            title: 'Set by you',
-            top: waiting.isEmpty ? 8 : 26,
-            child: Rows(
-              indent: 58,
-              children: [
-                for (final h in set)
-                  _SetRow(h, key: ValueKey(h.id), fresh: h.id == _fresh),
-              ],
+          for (final (i, by) in setters.indexed)
+            Section(
+              title: 'Set by ${by == me.id ? 'you' : directory.nameOf(by)}',
+              top: i == 0 && waiting.isEmpty ? 8 : 26,
+              child: Rows(
+                indent: 58,
+                children: [
+                  for (final h in set)
+                    if (h.teacherId == by)
+                      _SetRow(h, key: ValueKey(h.id), fresh: h.id == _fresh),
+                ],
+              ),
             ),
-          ),
       ],
     );
   }

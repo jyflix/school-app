@@ -184,6 +184,7 @@ class _ToDo extends StatelessWidget {
           homework: next,
           work: store.submission(next.id, student.id),
           own: own,
+          onOpen: () => openCopy(context, next, student),
         ),
         for (final MapEntry(key: title, value: items) in groups.entries)
           if (items.isNotEmpty)
@@ -202,7 +203,7 @@ class _ToDo extends StatelessWidget {
                         if (store.isStarted(h.id, student.id)) 'started',
                       ].join(', '),
                       trailing: DueTag(h.dueOn),
-                      onTap: () => context.open(Feature.homework, arg: h.id),
+                      onTap: () => openCopy(context, h, student),
                     ),
                 ],
               ),
@@ -218,6 +219,20 @@ class _Sent extends StatelessWidget {
   final List<Homework> sent;
   final Student student;
 
+  /// Who has it, and since when it is in. While nobody teaches the class, only
+  /// that it is in.
+  String _where(BuildContext context, Homework h) {
+    context.watch<TimetableStore>();
+    final directory = context.watch<DirectoryStore>();
+    final store = context.read<HomeworkStore>();
+    final teacher = store.teacherOf(h);
+    final sentOn = store.submission(h.id, student.id)!.submittedAt!;
+    final day = context.fmt.dayInline(sentOn);
+    return teacher == null
+        ? 'Handed in $day'
+        : 'With ${directory.nameOf(teacher)}, handed in $day';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (sent.isEmpty) {
@@ -226,8 +241,6 @@ class _Sent extends StatelessWidget {
         message: 'Work that is handed in waits here until it is marked.',
       );
     }
-    final store = context.read<HomeworkStore>();
-    final directory = context.watch<DirectoryStore>();
     return Section(
       title: 'Waiting for marks',
       top: 24,
@@ -238,11 +251,9 @@ class _Sent extends StatelessWidget {
             RowTile(
               leading: SubjectMark(h.subjectId),
               title: h.title,
-              subtitle:
-                  'With ${directory.nameOf(h.teacherId)} since '
-                  '${context.fmt.dayInline(store.submission(h.id, student.id)!.submittedAt!)}',
+              subtitle: _where(context, h),
               trailing: const PaperPlane(),
-              onTap: () => context.open(Feature.homework, arg: h.id),
+              onTap: () => openCopy(context, h, student),
             ),
         ],
       ),
@@ -277,6 +288,7 @@ class _Marked extends StatelessWidget {
         NewestMarks(
           homework: newest,
           work: store.submission(newest.id, student.id)!,
+          onOpen: () => openCopy(context, newest, student),
         ),
         if (rest.isNotEmpty)
           Section(
@@ -293,7 +305,7 @@ class _Marked extends StatelessWidget {
                           '${DirectoryStore.subject(h.subjectId).name}, '
                           '${context.fmt.dayInline(work.returnedAt!)}',
                       trailing: RingedScore(work.score ?? 0, h.points),
-                      onTap: () => context.open(Feature.homework, arg: h.id),
+                      onTap: () => openCopy(context, h, student),
                     ),
               ],
             ),

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'bits.dart';
@@ -17,6 +16,7 @@ class NextPage extends StatelessWidget {
     required this.homework,
     required this.work,
     required this.own,
+    required this.onOpen,
   });
 
   final Homework homework;
@@ -24,6 +24,7 @@ class NextPage extends StatelessWidget {
 
   /// Off for parents, who read but do not write.
   final bool own;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -32,12 +33,11 @@ class NextPage extends StatelessWidget {
     final subject = DirectoryStore.subject(homework.subjectId).name;
     final draft = work?.text.trim() ?? '';
     final started = draft.isNotEmpty || work?.photo != null;
-    void open() => context.open(Feature.homework, arg: homework.id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _TopOfPage(
-          onTap: open,
+          onTap: onOpen,
           label: '$subject, ${homework.title}',
           corner: _Due(homework.dueOn),
           children: [
@@ -63,7 +63,7 @@ class NextPage extends StatelessWidget {
               started ? 'Carry on writing' : 'Start writing',
               wide: true,
               icon: Symbols.edit_rounded,
-              onPressed: open,
+              onPressed: onOpen,
             ),
           ),
       ],
@@ -111,17 +111,25 @@ class _Due extends StatelessWidget {
 
 /// The newest marks, with the score and the teacher's words on the page.
 class NewestMarks extends StatelessWidget {
-  const NewestMarks({super.key, required this.homework, required this.work});
+  const NewestMarks({
+    super.key,
+    required this.homework,
+    required this.work,
+    required this.onOpen,
+  });
 
   final Homework homework;
   final Submission work;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    final teacher = context.watch<DirectoryStore>().nameOf(homework.teacherId);
+    final teacher = context.watch<DirectoryStore>().nameOf(
+      context.read<HomeworkStore>().markerOf(work),
+    );
     return _TopOfPage(
-      onTap: () => context.open(Feature.homework, arg: homework.id),
+      onTap: onOpen,
       label:
           '${homework.title}, ${Fmt.score(work.score ?? 0)} out of '
           '${homework.points}',

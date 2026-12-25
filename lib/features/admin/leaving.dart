@@ -74,6 +74,8 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
         'Their ${Fmt.count(lessons, 'lesson')} a week '
             '${lessons == 1 ? 'needs' : 'need'} cover until you give '
             '${lessons == 1 ? 'it' : 'them'} to someone else.',
+      if (context.read<HomeworkStore>().toMark(person.id).isNotEmpty)
+        'Homework they have not marked goes to whoever teaches the class next.',
     ].join('\n\n'),
     action: 'Mark as left',
     danger: true,

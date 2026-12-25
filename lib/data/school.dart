@@ -87,6 +87,7 @@ class School {
       clock,
       directory: directory,
       inbox: inbox,
+      timetable: timetable,
       homework: work.homework,
       submissions: work.submissions,
     );
