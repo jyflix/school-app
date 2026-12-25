@@ -7,6 +7,7 @@ export 'charts/charts.dart';
 export 'motion/awake.dart';
 export 'motion/effects.dart';
 export 'motion/fly.dart';
+export 'motion/folding.dart';
 export 'motion/motion.dart';
 export 'motion/pressable.dart';
 export 'motion/resize.dart';

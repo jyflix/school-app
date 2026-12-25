@@ -72,15 +72,31 @@ class Odometer extends StatelessWidget {
   }
 }
 
-class _Digit extends StatelessWidget {
+class _Digit extends StatefulWidget {
   const _Digit(this.digit, this.style);
 
   final int digit;
   final TextStyle style;
 
   @override
+  State<_Digit> createState() => _DigitState();
+}
+
+class _DigitState extends State<_Digit> {
+  /// Where the drum stands. It turns on past 9, so its last digit is the one
+  /// that shows.
+  late int _drum = widget.digit;
+
+  @override
+  void didUpdateWidget(_Digit old) {
+    super.didUpdateWidget(old);
+    // The nearer way round: 9 to 0 is one step on, not nine back.
+    _drum += (widget.digit - _drum + 4) % 10 - 4;
+  }
+
+  @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(end: digit.toDouble()),
+    tween: Tween(end: _drum.toDouble()),
     duration: context.motion(Motion.scene),
     curve: Motion.enter,
     builder: (context, v, _) {
@@ -88,7 +104,7 @@ class _Digit extends StatelessWidget {
       final part = v - low;
       Widget face(int n, double dy) => FractionalTranslation(
         translation: Offset(0, dy),
-        child: Text('${n % 10}', style: style),
+        child: Text('${n % 10}', style: widget.style),
       );
       return ClipRect(
         child: Stack(children: [face(low, -part), face(low + 1, 1 - part)]),

@@ -172,7 +172,8 @@ class _PaneState extends State<_Pane> with SingleTickerProviderStateMixin {
             builder: (context, child) {
               final t = Motion.enter.transform(_enter.value);
               return Opacity(
-                opacity: t,
+                // Not from nothing, or the page would flash blank.
+                opacity: .4 + .6 * t,
                 child: Transform.translate(
                   offset: Offset((1 - t) * 26 * widget.from, 0),
                   child: child,

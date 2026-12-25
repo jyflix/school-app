@@ -232,7 +232,7 @@ Color roleAccent(Role role, Brightness brightness) {
     Role.accountant =>
       light ? const Color(0xFF00707E) : const Color(0xFF5FD0DC),
     Role.librarian => light ? const Color(0xFF9C2C63) : const Color(0xFFF48BBE),
-    Role.driver => light ? const Color(0xFF9A5B00) : const Color(0xFFFFC14D),
+    Role.driver => light ? const Color(0xFF9A5B00) : const Color(0xFFE99B4E),
     Role.frontDesk => light ? const Color(0xFF3F5873) : const Color(0xFFA9C1DB),
   };
 }

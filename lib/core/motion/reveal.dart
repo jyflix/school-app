@@ -88,7 +88,8 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
 }
 
 /// Swaps its child with a short vertical roll whenever [value] changes, like a
-/// departures board.
+/// departures board. The old child is gone by the time the new one can be read,
+/// so words are never printed over each other.
 class Swap extends StatelessWidget {
   const Swap({
     super.key,
@@ -96,6 +97,7 @@ class Swap extends StatelessWidget {
     required this.child,
     this.alignment = AlignmentDirectional.centerStart,
     this.up = true,
+    this.duration = Motion.base,
   });
 
   final Object? value;
@@ -104,12 +106,11 @@ class Swap extends StatelessWidget {
 
   /// Whether new content rises from below.
   final bool up;
+  final Duration duration;
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: context.motion(Motion.base),
-    switchInCurve: Motion.enter,
-    switchOutCurve: Motion.exit,
+    duration: context.motion(duration),
     layoutBuilder: (current, previous) =>
         Stack(alignment: alignment, children: [...previous, ?current]),
     transitionBuilder: (child, animation) {
@@ -119,13 +120,74 @@ class Swap extends StatelessWidget {
         clipper: const _LooseSides(),
         child: SlideTransition(
           position: animation.drive(
-            Tween(begin: Offset(0, dy), end: Offset.zero),
+            Tween(
+              begin: Offset(0, dy),
+              end: Offset.zero,
+            ).chain(CurveTween(curve: entering ? Motion.enter : Curves.easeIn)),
           ),
-          child: FadeTransition(opacity: animation, child: child),
+          child: FadeTransition(
+            // The one that leaves runs from 1 back to 0.
+            opacity: animation.drive(
+              CurveTween(
+                curve: entering
+                    ? const Interval(.2, .7)
+                    : const Interval(.65, 1),
+              ),
+            ),
+            child: child,
+          ),
         ),
       );
     },
     child: KeyedSubtree(key: ValueKey(value), child: child),
+  );
+}
+
+/// Fades a list in as one piece, from a little lower, whenever [value] changes:
+/// a different filter, and so different rows.
+class FreshSliver extends StatefulWidget {
+  const FreshSliver({super.key, required this.value, required this.sliver});
+
+  final Object? value;
+  final Widget sliver;
+
+  @override
+  State<FreshSliver> createState() => _FreshSliverState();
+}
+
+class _FreshSliverState extends State<FreshSliver>
+    with SingleTickerProviderStateMixin {
+  late final _t = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(FreshSliver old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value && !context.calm) _t.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SliverFadeTransition(
+    opacity: _t,
+    sliver: AnimatedBuilder(
+      animation: _t,
+      builder: (context, sliver) => SliverPadding(
+        padding: EdgeInsets.only(
+          top: 8 * (1 - Motion.enter.transform(_t.value)),
+        ),
+        sliver: sliver,
+      ),
+      child: widget.sliver,
+    ),
   );
 }
 

@@ -432,7 +432,9 @@ class _StripDay extends StatelessWidget {
                       height: 8,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: p.sun,
+                        // The pale tile of a chosen day in the dark would
+                        // swallow the sun.
+                        color: selected && p.isDark ? p.onAccent : p.sun,
                         shape: BoxShape.circle,
                       ),
                     )

@@ -5,6 +5,34 @@ import 'package:material_ui/material_ui.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 
+/// How far apart two colours look, from 0. Below about 10 they are easily
+/// taken for each other.
+double difference(Color a, Color b) {
+  List<double> seen(Color c) {
+    final [r, g, b] = [
+      for (final v in [c.r, c.g, c.b])
+        v <= .04045 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble(),
+    ];
+    double root(double r1, double g1, double b1) =>
+        math.pow(r1 * r + g1 * g + b1 * b, 1 / 3).toDouble();
+    final l = root(.4122214708, .5363325363, .0514459929);
+    final m = root(.2119034982, .6806995451, .1073969566);
+    final s = root(.0883024619, .2817188376, .6299787005);
+    return [
+      .2104542553 * l + .7936177850 * m - .0040720468 * s,
+      1.9779984951 * l - 2.4285922050 * m + .4505937099 * s,
+      .0259040371 * l + .7827717662 * m - .8086757660 * s,
+    ];
+  }
+
+  final x = seen(a), y = seen(b);
+  return 100 *
+      math.sqrt(
+        [for (var i = 0; i < 3; i++) math.pow(x[i] - y[i], 2)]
+            .fold(0.0, (sum, v) => sum + v),
+      );
+}
+
 double contrast(Color a, Color b) {
   final x = a.computeLuminance(), y = b.computeLuminance();
   return (math.max(x, y) + .05) / (math.min(x, y) + .05);
@@ -54,6 +82,19 @@ void main() {
       });
     }
   }
+
+  test('only what happens now is the colour of the sun', () {
+    for (final brightness in Brightness.values) {
+      for (final role in Role.values) {
+        final p = Palette.of(role, brightness);
+        expect(
+          difference(p.accent, p.sun),
+          greaterThan(12),
+          reason: '${role.name} ${brightness.name}',
+        );
+      }
+    }
+  });
 
   test('subject and house marks show a white icon clearly', () {
     for (final s in DirectoryStore.subjects) {

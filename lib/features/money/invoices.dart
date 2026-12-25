@@ -154,24 +154,27 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ),
             ),
       slivers: [
-        PageFrame.gutter(
-          context,
-          sliver: SliverList.separated(
-            itemCount: shown.length,
-            separatorBuilder: (context, _) =>
-                Divider(indent: 58, height: 1, color: context.colors.line),
-            itemBuilder: (context, i) {
-              final bill = shown[i];
-              return _BillRow(
-                bill,
-                key: ValueKey(bill.id),
-                picked: picked?.contains(bill.id),
-                onTap: () => picked == null
-                    ? context.push<void>(BillPage(bill.id))
-                    : _toggle(bill.id),
-                onLongPress: bill.isPaid ? null : () => _toggle(bill.id),
-              );
-            },
+        FreshSliver(
+          value: _filter,
+          sliver: PageFrame.gutter(
+            context,
+            sliver: SliverList.separated(
+              itemCount: shown.length,
+              separatorBuilder: (context, _) =>
+                  Divider(indent: 58, height: 1, color: context.colors.line),
+              itemBuilder: (context, i) {
+                final bill = shown[i];
+                return _BillRow(
+                  bill,
+                  key: ValueKey(bill.id),
+                  picked: picked?.contains(bill.id),
+                  onTap: () => picked == null
+                      ? context.push<void>(BillPage(bill.id))
+                      : _toggle(bill.id),
+                  onLongPress: bill.isPaid ? null : () => _toggle(bill.id),
+                );
+              },
+            ),
           ),
         ),
       ],

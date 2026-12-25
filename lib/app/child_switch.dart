@@ -50,7 +50,6 @@ class _ChildPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    final ink = selected ? p.onAccent : p.ink;
     return Pressable(
       onTap: onTap,
       selected: selected,
@@ -60,9 +59,15 @@ class _ChildPill extends StatelessWidget {
         duration: context.motion(Motion.base),
         curve: Motion.enter,
         padding: const EdgeInsetsDirectional.fromSTEB(5, 5, 16, 5),
+        // An outline, so that the solid colour is left for what the page itself
+        // asks.
         decoration: BoxDecoration(
-          color: selected ? p.accent : p.surface,
+          color: selected ? p.wash : p.surface,
           borderRadius: BorderRadius.circular(26),
+          border: Border.all(
+            color: selected ? p.accent : p.accent.withValues(alpha: 0),
+            width: 2,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -71,7 +76,10 @@ class _ChildPill extends StatelessWidget {
             const SizedBox(width: 9),
             Text(
               child.firstName,
-              style: context.type.label.copyWith(color: ink, fontSize: 15.5),
+              style: context.type.label.copyWith(
+                color: selected ? p.ink : p.inkSoft,
+                fontSize: 15.5,
+              ),
             ),
           ],
         ),

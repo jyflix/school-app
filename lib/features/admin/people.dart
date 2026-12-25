@@ -92,7 +92,12 @@ class _PeoplePageState extends State<PeoplePage> {
                   context,
                   sliver: SliverToBoxAdapter(child: _JustAdded(person)),
                 ),
-              ..._byLetter(context, _shown(directory)),
+              FreshSliver(
+                value: (_kind, _classId),
+                sliver: SliverMainAxisGroup(
+                  slivers: _byLetter(context, _shown(directory)),
+                ),
+              ),
             ],
       children: [
         if (!searching)

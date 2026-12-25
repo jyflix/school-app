@@ -36,35 +36,55 @@ class InboxPage extends StatelessWidget {
           ),
       ],
       children: [
-        if (alerts.isEmpty)
-          const EmptyState(
-            title: 'Nothing new',
-            message: 'When something needs you, it will show up here.',
-          ),
-        for (final MapEntry(key: day, value: list) in days.entries)
-          Section(
-            title: day,
-            top: day == days.keys.first ? 4 : 26,
-            child: Column(
-              children: [
-                for (final a in list) _AlertTile(a, key: ValueKey(a.id)),
-              ],
-            ),
-          ),
-        if (alerts.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          Text('Swipe one sideways to remove it.', style: context.type.small),
-        ],
-        if (read > 0) ...[
-          const SizedBox(height: 12),
-          AppButton(
-            'Clear $read read',
-            wide: true,
-            kind: ButtonKind.soft,
-            icon: Symbols.delete_sweep_rounded,
-            onPressed: () => _removed(context, inbox, inbox.clearRead(me.id)),
-          ),
-        ],
+        // One child, so a day that empties never disturbs its neighbours.
+        FoldingColumn(
+          children: [
+            if (alerts.isEmpty)
+              const EmptyState(
+                key: ValueKey('none'),
+                title: 'Nothing new',
+                message: 'When something needs you, it will show up here.',
+              ),
+            for (final (i, MapEntry(key: day, value: list))
+                in days.entries.indexed)
+              Reveal(
+                key: ValueKey(day),
+                order: i,
+                child: Section(
+                  title: day,
+                  top: 4,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 22),
+                    child: FoldingColumn(
+                      children: [
+                        for (final a in list)
+                          _AlertTile(a, key: ValueKey(a.id)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (alerts.isNotEmpty)
+              Text(
+                'Swipe one sideways to remove it.',
+                key: const ValueKey('hint'),
+                style: context.type.small,
+              ),
+            if (read > 0)
+              Padding(
+                key: const ValueKey('clear'),
+                padding: const EdgeInsets.only(top: 12),
+                child: AppButton(
+                  'Clear $read read',
+                  wide: true,
+                  kind: ButtonKind.soft,
+                  icon: Symbols.delete_sweep_rounded,
+                  onPressed: () =>
+                      _removed(context, inbox, inbox.clearRead(me.id)),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -101,6 +121,8 @@ class _AlertTile extends StatelessWidget {
       key: ValueKey(alert.id),
       background: const _Bin(end: false),
       secondaryBackground: const _Bin(end: true),
+      // The column closes the gap.
+      resizeDuration: null,
       onDismissed: (_) => remove(),
       child: MergeSemantics(
         child: Semantics(
