@@ -23,7 +23,7 @@ void main() {
       audience: const Audience(roles: {Role.student}, classIds: {'8B'}),
     );
     bool sees(String person) => s.community
-        .eventsOn(person, tuesday)
+        .eventsFor(person)
         .any((e) => e.title == 'Science club night');
 
     test('stays in the calendar of whoever added it', () {

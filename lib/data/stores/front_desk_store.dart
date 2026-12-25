@@ -60,8 +60,6 @@ class FrontDeskStore extends SchoolStore {
   List<Visitor> get visitors =>
       [..._visitors]..sort((a, b) => b.arrivedAt.compareTo(a.arrivedAt));
   List<Visitor> get inside => visitors.where((v) => v.isInside).toList();
-  List<Visitor> visitorsOn(DateTime date) =>
-      visitors.where((v) => sameDay(v.arrivedAt, date)).toList();
 
   Visitor signIn({
     required String name,

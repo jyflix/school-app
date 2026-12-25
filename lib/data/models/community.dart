@@ -128,9 +128,6 @@ final class SchoolEvent {
   final String? createdBy;
 
   int count(Rsvp reply) => rsvps.values.where((r) => r == reply).length;
-  bool covers(DateTime date) =>
-      !dayOf(date).isBefore(dayOf(startsAt)) &&
-      !dayOf(date).isAfter(dayOf(endsAt));
 
   SchoolEvent copyWith({Map<String, Rsvp>? rsvps}) => SchoolEvent(
     id: id,

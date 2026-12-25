@@ -268,17 +268,13 @@ class TimetableStore extends SchoolStore {
   DayLesson? currentForTeacher(String teacherId) =>
       _current(teacherDay(teacherId, clock.today));
 
-  DayLesson? nextForClass(String classId) =>
-      _next(classDay(classId, clock.today));
-
-  DayLesson? nextForTeacher(String teacherId) =>
-      _next(teacherDay(teacherId, clock.today));
+  DayLesson? nextForTeacher(String teacherId) => teacherDay(
+    teacherId,
+    clock.today,
+  ).where((l) => l.period.start > clock.minuteOfDay).firstOrNull;
 
   DayLesson? _current(List<DayLesson> day) =>
       day.where((l) => l.period.contains(clock.minuteOfDay)).firstOrNull;
-
-  DayLesson? _next(List<DayLesson> day) =>
-      day.where((l) => l.period.start > clock.minuteOfDay).firstOrNull;
 
   /// The class ids and subjects a teacher takes each week, without repeats.
   List<({String classId, String subjectId})> teachingLoad(String teacherId) => {

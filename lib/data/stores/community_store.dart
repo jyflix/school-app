@@ -142,9 +142,6 @@ class CommunityStore extends SchoolStore with ClubRecords {
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   }
 
-  List<SchoolEvent> eventsOn(String personId, DateTime date) =>
-      eventsFor(personId).where((e) => e.covers(date)).toList();
-
   SchoolEvent createEvent({
     required String title,
     required String about,

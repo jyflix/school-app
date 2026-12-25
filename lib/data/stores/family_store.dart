@@ -264,10 +264,6 @@ class FamilyStore extends SchoolStore {
       ..sort((a, b) => a.dueOn.compareTo(b.dueOn));
   }
 
-  List<ConsentForm> formsBy(String staffId) =>
-      _forms.where((f) => f.createdBy == staffId).toList()
-        ..sort((a, b) => b.dueOn.compareTo(a.dueOn));
-
   /// Forms still waiting for an answer about one student.
   List<ConsentForm> unsigned(String studentId) => formsFor(studentId)
       .where(
