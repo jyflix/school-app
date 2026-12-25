@@ -16,6 +16,7 @@ import '../motion/reveal.dart';
 import '../theme/theme.dart';
 import '../utils/format.dart';
 import '../widgets/fit_text.dart';
+import '../widgets/page_frame.dart';
 import 'sky_colors.dart';
 import 'sky_painter.dart';
 
@@ -323,6 +324,7 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     }
     final p = context.colors;
     final type = context.type;
+    final side = PageFrame.margin(context);
     final s = widget.shrink;
 
     return LayoutBuilder(
@@ -419,8 +421,8 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                       ),
                   ],
                   Positioned(
-                    left: Layout.margin,
-                    right: 12,
+                    left: side,
+                    right: side - 8,
                     top: widget.inset + 6,
                     height: widget.compact - 12,
                     child: Row(
@@ -451,8 +453,8 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                   ),
                   if (block > 0)
                     Positioned(
-                      left: Layout.margin,
-                      right: Layout.margin,
+                      left: side,
+                      right: side,
                       bottom: 18,
                       child: Opacity(
                         opacity: block,
@@ -552,28 +554,33 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     ],
   );
 
-  Widget _compactRow(AppType type, DayMoment moment) => Row(
-    children: [
-      if (moment.live) ...[const LiveDot(), const SizedBox(width: 10)],
-      Flexible(
-        child: Text(
-          moment.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: type.heading.copyWith(color: Colors.white),
-        ),
-      ),
-      if (moment.badge != null) ...[
-        const SizedBox(width: 10),
-        Text(
-          moment.badge!,
-          maxLines: 1,
-          style: type.small.copyWith(
-            color: Colors.white.withValues(alpha: .86),
-          ),
-        ),
-      ],
-    ],
+  /// The lesson and how much of it is left. Without room for both, the name
+  /// stays whole and the time goes.
+  Widget _compactRow(AppType type, DayMoment moment) => LayoutBuilder(
+    builder: (context, box) {
+      final title = type.heading.copyWith(color: Colors.white);
+      final small = type.small.copyWith(
+        color: Colors.white.withValues(alpha: .86),
+      );
+      final badge = moment.badge;
+      final roomy =
+          badge != null &&
+          (moment.live ? 19 : 0) +
+                  lineWidth(context, moment.title, title) +
+                  10 +
+                  lineWidth(context, badge, small) <=
+              box.maxWidth;
+      return Row(
+        children: [
+          if (moment.live) ...[const LiveDot(), const SizedBox(width: 10)],
+          Flexible(child: FitText(moment.title, style: title)),
+          if (roomy) ...[
+            const SizedBox(width: 10),
+            Text(badge, maxLines: 1, style: small),
+          ],
+        ],
+      );
+    },
   );
 
   Widget _momentBlock(
@@ -612,6 +619,8 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
         Expanded(
           child: Swap(
             value: key,
+            // Keeps up with the finger.
+            duration: _dragging ? Motion.quick : Motion.base,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,

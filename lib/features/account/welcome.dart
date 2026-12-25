@@ -128,13 +128,16 @@ class _WelcomePageState extends State<WelcomePage>
       builder: (context, box) {
         final size = box.biggest;
         final top = media.padding.top;
-        // The hill needs a fixed amount of room for its words and button.
-        final need =
-            306 * media.textScaler.scale(16) / 16 + media.padding.bottom;
-        final double horizon = (size.height - need).clamp(
-          math.min<double>(size.height * .3, 230),
-          size.height * .56,
+        final words = _HillWords.fit(
+          context,
+          width: size.width - 2 * _side(context),
+          room: size.height - _skyAtLeast(size) - media.padding.bottom,
         );
+        final double horizon =
+            (size.height - words.height - media.padding.bottom).clamp(
+              _skyAtLeast(size),
+              size.height * .56,
+            );
         final arc = SunArc(
           width: size.width,
           top: math.min(top + 108, horizon - 70),
@@ -199,13 +202,16 @@ class _WelcomePageState extends State<WelcomePage>
                     Positioned(
                       left: 0,
                       right: 0,
-                      top: horizon + 30,
+                      top: horizon + _HillWords.above,
                       bottom: 0,
                       child: Opacity(
                         opacity: ready,
                         child: Transform.translate(
                           offset: Offset(0, 40 * (1 - ready)),
-                          child: _onTheHill(context, hill, size),
+                          child: MediaQuery(
+                            data: media.copyWith(textScaler: words.scaler),
+                            child: _onTheHill(context, hill, words),
+                          ),
                         ),
                       ),
                     ),
@@ -304,9 +310,14 @@ class _WelcomePageState extends State<WelcomePage>
     curve: Motion.move,
   );
 
-  Widget _onTheHill(BuildContext context, Color hill, Size size) {
+  static double _side(BuildContext context) => PageFrame.margin(context) + 4;
+
+  /// Enough sky for the sun to stand clear of the name.
+  static double _skyAtLeast(Size size) => math.min(size.height * .3, 230);
+
+  Widget _onTheHill(BuildContext context, Color hill, _HillWords words) {
     final type = context.type;
-    final side = PageFrame.margin(context) + 4;
+    final side = _side(context);
     return SafeArea(
       top: false,
       child: Column(
@@ -317,7 +328,11 @@ class _WelcomePageState extends State<WelcomePage>
               controller: _pages,
               children: [
                 for (final role in Role.values)
-                  _RolePanel(role, index: role.index, page: () => _page),
+                  _RolePanel(
+                    role,
+                    page: () => _page,
+                    showPerson: words.showPerson,
+                  ),
               ],
             ),
           ),
@@ -337,12 +352,8 @@ class _WelcomePageState extends State<WelcomePage>
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Text(
-                  'Continue',
-                  style: type.label.copyWith(
-                    fontSize: 17.5,
-                    fontWeight: FontWeight.w700,
-                    color: hill,
-                  ),
+                  _HillWords.go,
+                  style: _HillWords.goStyle(type).copyWith(color: hill),
                 ),
               ),
             ),
@@ -350,7 +361,7 @@ class _WelcomePageState extends State<WelcomePage>
           Padding(
             padding: EdgeInsets.fromLTRB(side, 12, side, 14),
             child: Text(
-              'A demo school. What you change stays on this phone.',
+              _HillWords.note,
               textAlign: TextAlign.center,
               style: type.caption.copyWith(color: Colors.white),
             ),
@@ -380,39 +391,135 @@ class _WelcomePageState extends State<WelcomePage>
   }
 }
 
+/// How the words on the hill fit this phone. They come first and the sky takes
+/// the rest, so that nobody meets the app through a cut-off line.
+class _HillWords {
+  const _HillWords({
+    required this.height,
+    required this.scaler,
+    required this.showPerson,
+  });
+
+  /// As large as the phone asks for if there is room. If not, the person goes
+  /// first, whose name also comes with the next step, and then some of the size.
+  factory _HillWords.fit(
+    BuildContext context, {
+    required double width,
+    required double room,
+  }) {
+    final own = MediaQuery.textScalerOf(context);
+    _HillWords at(TextScaler scaler, {required bool person}) => _HillWords(
+      height: _measure(context, width, scaler, person: person),
+      scaler: scaler,
+      showPerson: person,
+    );
+    var words = at(own, person: true);
+    if (words.height <= room) return words;
+    words = at(own, person: false);
+    for (
+      var scale = own.scale(16) / 16 - .05;
+      words.height > room && scale > .95;
+      scale -= .05
+    ) {
+      words = at(TextScaler.linear(scale), person: false);
+    }
+    return words;
+  }
+
+  /// From the edge of the hill to the bottom of the screen.
+  final double height;
+  final TextScaler scaler;
+  final bool showPerson;
+
+  static const above = 30.0;
+  static const intro = 'Look around as';
+  static const go = 'Continue';
+  static const note = 'A demo school. What you change stays on this phone.';
+
+  static TextStyle introStyle(AppType type) =>
+      type.label.copyWith(color: Colors.white, fontSize: 15);
+  static TextStyle roleStyle(AppType type) =>
+      type.hero.copyWith(color: Colors.white, fontSize: 50);
+  static TextStyle goStyle(AppType type) =>
+      type.label.copyWith(fontSize: 17.5, fontWeight: FontWeight.w700);
+
+  static double _measure(
+    BuildContext context,
+    double width,
+    TextScaler scaler, {
+    required bool person,
+  }) {
+    final type = context.type;
+    Size text(String words, TextStyle style, {double max = double.infinity}) {
+      final painter = TextPainter(
+        text: TextSpan(text: words, style: style),
+        textScaler: scaler,
+        textDirection: Directionality.of(context),
+      )..layout(maxWidth: max);
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    var tallest = 0.0;
+    for (final role in Role.values) {
+      final name = text(role.label, roleStyle(type));
+      final shrunk = name.height * math.min(1, width / name.width);
+      final blurb = text(role.blurb, type.body, max: width).height;
+      tallest = math.max(tallest, shrunk + blurb);
+    }
+    final who = person
+        ? 20 +
+              math.max(
+                42,
+                text('Ag', type.row).height + text('Ag', type.small).height,
+              )
+        : 0;
+    return above +
+        text(intro, introStyle(type)).height +
+        4 +
+        tallest +
+        10 +
+        who +
+        12 +
+        math.max(58, text(go, goStyle(type)).height + 28) +
+        12 +
+        text(note, type.caption, max: width).height +
+        14 +
+        // Rounding.
+        1;
+  }
+}
+
 /// One role's words. They trail the swipe at different speeds.
 class _RolePanel extends StatelessWidget {
-  const _RolePanel(this.role, {required this.index, required this.page});
+  const _RolePanel(this.role, {required this.page, required this.showPerson});
 
   final Role role;
-  final int index;
   final double Function() page;
+  final bool showPerson;
 
   @override
   Widget build(BuildContext context) {
     final type = context.type;
     final person = demoAccount(context.read<DirectoryStore>(), role);
-    final away = context.calm ? 0.0 : index - page();
+    final away = context.calm ? 0.0 : role.index - page();
     Widget drift(double by, Widget child) =>
         Transform.translate(offset: Offset(away * by, 0), child: child);
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: PageFrame.margin(context) + 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: _WelcomePageState._side(context),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Look around as',
-            style: type.label.copyWith(color: Colors.white, fontSize: 15),
-          ),
+          Text(_HillWords.intro, style: _HillWords.introStyle(type)),
           const SizedBox(height: 4),
           drift(
             60,
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                role.label,
-                style: type.hero.copyWith(color: Colors.white, fontSize: 50),
-              ),
+              child: Text(role.label, style: _HillWords.roleStyle(type)),
             ),
           ),
           const SizedBox(height: 10),
@@ -420,35 +527,37 @@ class _RolePanel extends StatelessWidget {
             110,
             Text(role.blurb, style: type.body.copyWith(color: Colors.white)),
           ),
-          const SizedBox(height: 20),
-          drift(
-            170,
-            Row(
-              children: [
-                Avatar(person, size: 42),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        person.name,
-                        style: type.row.copyWith(color: Colors.white),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        describe(context, person),
-                        style: type.small.copyWith(color: Colors.white),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+          if (showPerson) ...[
+            const SizedBox(height: 20),
+            drift(
+              170,
+              Row(
+                children: [
+                  Avatar(person, size: 42),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          person.name,
+                          style: type.row.copyWith(color: Colors.white),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          describe(context, person),
+                          style: type.small.copyWith(color: Colors.white),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

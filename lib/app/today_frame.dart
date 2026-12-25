@@ -40,6 +40,8 @@ class TodayFrame extends StatelessWidget {
     final session = context.watch<SessionStore>();
     final me = session.me;
     final unread = context.watch<InboxStore>().unread(me.id);
+    // The greeting changes at noon, whoever is reading it.
+    context.select((SchoolClock c) => (c.today, c.now.hour));
     return Scaffold(
       body: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(
@@ -135,9 +137,28 @@ DayMoment bellMoment(BuildContext context, int minute, {String? after}) {
       live: false,
     );
   }
+  return periodMoment(context, period, minute);
+}
+
+/// A stretch of the school day by its name, such as a break: how much is left
+/// of it, or its hours when it is only the sun that has been dragged there.
+DayMoment periodMoment(
+  BuildContext context,
+  Period period,
+  int minute, {
+  String? title,
+}) {
+  final fmt = context.fmt;
+  final live = minute == context.read<SchoolClock>().minuteOfDay;
   return DayMoment(
-    title: period.label,
-    detail: 'Until ${fmt.minute(period.end)}',
-    badge: '${period.end - minute} min left',
+    eyebrow: live
+        ? 'Now'
+        : '${fmt.bell(period.start)} to ${fmt.minute(period.end)}',
+    title: title ?? period.label,
+    detail: live
+        ? 'Until ${fmt.minute(period.end)}'
+        : Fmt.minutes(period.end - period.start),
+    badge: live ? '${period.end - minute} min left' : null,
+    live: live,
   );
 }

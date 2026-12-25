@@ -22,12 +22,11 @@ DayMoment lessonMoment(
   final lesson = day.where((l) => l.period.contains(minute)).firstOrNull;
   if (lesson == null) {
     final period = TimetableStore.periodAt(minute);
-    if (free != null && period?.kind == PeriodKind.lesson) {
-      return DayMoment(
-        title: free,
-        detail: 'Until ${fmt.minute(period!.end)}',
-        badge: '${period.end - minute} min left',
-      );
+    if (free != null &&
+        period != null &&
+        period.kind == PeriodKind.lesson &&
+        isSchoolDay(fmt.now)) {
+      return periodMoment(context, period, minute, title: free);
     }
     return bellMoment(context, minute, after: after);
   }

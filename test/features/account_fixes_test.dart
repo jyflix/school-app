@@ -181,10 +181,15 @@ void main() {
           reason: 'Dentist',
         );
       });
-      expect(find.text('Rosa Fernandes is collecting you'), findsOneWidget);
+      expect(find.text('Leaving at 1:00 pm'), findsOneWidget);
+      expect(
+        find.text('Meet Rosa Fernandes at the front desk.'),
+        findsOneWidget,
+      );
       expect(find.textContaining(' bus'), findsNothing);
       s.frontDesk.release(pass.id);
       await settle(tester, 500);
+      expect(find.text('Leaving at 1:00 pm'), findsNothing);
       expect(find.text('Later today'), findsNothing);
     });
   });

@@ -2,6 +2,25 @@ import 'package:material_ui/material_ui.dart';
 
 import 'roomy.dart';
 
+/// How wide [text] is on one line, at the phone's text size unless [scaler] says
+/// otherwise.
+double lineWidth(
+  BuildContext context,
+  String text,
+  TextStyle style, {
+  TextScaler? scaler,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textScaler: scaler ?? MediaQuery.textScalerOf(context),
+    textDirection: Directionality.of(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width + 1;
+  painter.dispose();
+  return width;
+}
+
 /// One line of text that gets a little smaller to fit, and is only cut short
 /// when that is not enough.
 class FitText extends StatelessWidget {
@@ -29,14 +48,8 @@ class FitText extends StatelessWidget {
     builder: (context, box) {
       final scaler = textScaler ?? MediaQuery.textScalerOf(context);
       final full = DefaultTextStyle.of(context).style.merge(style);
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: full),
-        textScaler: scaler,
-        textDirection: Directionality.of(context),
-        maxLines: 1,
-      )..layout();
-      final fit = (box.maxWidth / (painter.width + 1)).clamp(smallest, 1.0);
-      painter.dispose();
+      final width = lineWidth(context, text, full, scaler: scaler);
+      final fit = (box.maxWidth / width).clamp(smallest, 1.0);
       return Text(
         text,
         maxLines: 1,
