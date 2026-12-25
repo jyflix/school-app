@@ -29,6 +29,7 @@ final class LeaveRequest {
     this.status = LeaveStatus.pending,
     this.reply = '',
     this.decidedAt,
+    this.backOn,
   });
 
   final String id;
@@ -48,17 +49,32 @@ final class LeaveRequest {
   final String reply;
   final DateTime? decidedAt;
 
+  /// The first day back, when the leave was cut short.
+  final DateTime? backOn;
+
+  /// The last school day away. It is before [from] for someone who was back the
+  /// same day.
+  DateTime get until {
+    final back = backOn;
+    if (back == null) return dayOf(to);
+    var day = addDays(back, -1);
+    while (!isSchoolDay(day)) {
+      day = addDays(day, -1);
+    }
+    return day;
+  }
+
   /// School days covered, counting both ends.
   int get schoolDays {
     var n = 0;
-    for (var d = dayOf(from); !d.isAfter(dayOf(to)); d = addDays(d, 1)) {
+    for (var d = dayOf(from); !d.isAfter(until); d = addDays(d, 1)) {
       if (isSchoolDay(d)) n++;
     }
     return n;
   }
 
   bool covers(DateTime date) =>
-      !dayOf(date).isBefore(dayOf(from)) && !dayOf(date).isAfter(dayOf(to));
+      !dayOf(date).isBefore(dayOf(from)) && !dayOf(date).isAfter(until);
 
   LeaveRequest decide(LeaveStatus status, String reply, DateTime at) =>
       _with(status: status, reply: reply, decidedAt: at);
@@ -66,11 +82,18 @@ final class LeaveRequest {
   /// The same request, waiting with someone else.
   LeaveRequest sendTo(String approverId) => _with(approverId: approverId);
 
+  /// The same request, waiting for an answer again.
+  LeaveRequest reopen() => _with(status: LeaveStatus.pending, reply: '');
+
+  /// The same request, cut short.
+  LeaveRequest comeBack(DateTime day) => _with(backOn: dayOf(day));
+
   LeaveRequest _with({
     String? approverId,
     LeaveStatus? status,
     String? reply,
     DateTime? decidedAt,
+    DateTime? backOn,
   }) => LeaveRequest(
     id: id,
     personId: personId,
@@ -83,7 +106,10 @@ final class LeaveRequest {
     requestedAt: requestedAt,
     status: status ?? this.status,
     reply: reply ?? this.reply,
-    decidedAt: decidedAt ?? this.decidedAt,
+    decidedAt: status == LeaveStatus.pending
+        ? null
+        : decidedAt ?? this.decidedAt,
+    backOn: backOn,
   );
 
   Json toJson() => {
@@ -99,6 +125,7 @@ final class LeaveRequest {
     'status': status.name,
     'reply': reply,
     'decidedAt': decidedAt?.toIso8601String(),
+    'backOn': backOn?.toIso8601String(),
   };
 
   factory LeaveRequest.fromJson(Json j) => LeaveRequest(
@@ -114,6 +141,7 @@ final class LeaveRequest {
     status: LeaveStatus.values.byName(j.str('status')),
     reply: j.str('reply'),
     decidedAt: j.dateOr('decidedAt'),
+    backOn: j.dateOr('backOn'),
   );
 }
 

@@ -71,6 +71,130 @@ void main() {
     expect(s.inbox.forPerson(Cast.maya), hasLength(told));
   });
 
+  test('a paper nobody has marked has no average', () {
+    expect(s.exams.average('ex-unit2-7A-science'), isNull);
+    expect(s.exams.classOverall('7A', 'ex-final'), isNull);
+    expect(s.exams.average('ex-unit2-8B-science'), isNotNull);
+  });
+
+  test('a student who was away does not hold a released paper open', () {
+    final paper = s.exams.paper('ex-unit2-8B-science');
+    bool away(Student x) =>
+        s.attendance.markFor(x.id, paper.startsAt) == AttendanceMark.absent ||
+        s.attendance.markFor(x.id, paper.startsAt) == AttendanceMark.excused;
+    for (final x in s.exams.sitting(paper)) {
+      if (s.exams.mark(paper.id, x.id) == null && !away(x)) {
+        s.exams.setMark(paper.id, x.id, 70);
+      }
+    }
+    expect(s.exams.sitting(paper).where(away), isNotEmpty);
+    expect(s.exams.needsMarks(paper), isTrue);
+    s.exams.publish(paper.examId);
+    expect(s.exams.needsMarks(paper), isFalse);
+    // The others would.
+    s.exams.setMark(paper.id, Cast.maya, null);
+    expect(s.exams.needsMarks(paper), isTrue);
+  });
+
+  group('an exam nobody has sat yet', () {
+    late School s;
+    late String id;
+    setUp(() {
+      s = demoSchool();
+      s.exams.schedule(
+        name: 'Spring check',
+        startsOn: DateTime(2026, 4, 8),
+        startMinute: 9 * 60,
+        minutes: 60,
+        classIds: ['8B'],
+        subjectIds: ['math', 'english', 'science'],
+      );
+      id = s.exams.exams.last.id;
+    });
+    List<String> news(String person) => [
+      for (final a in s.inbox.forPerson(person)) a.title,
+    ];
+    void read(String person) => s.inbox.markAllRead(person);
+
+    test('can be moved, and those who know of it hear the new dates', () {
+      read(Cast.maya);
+      final before = s.exams.papers(examId: id);
+      bool move(DateTime day) =>
+          s.exams.move(id, startsOn: day, startMinute: 10 * 60, minutes: 45);
+      // A Thursday, so the last paper is after the weekend.
+      expect(move(DateTime(2026, 4, 16)), isTrue);
+      expect(s.exams.exam(id).startsOn, DateTime(2026, 4, 16));
+      expect(s.exams.exam(id).endsOn, DateTime(2026, 4, 20));
+      final after = s.exams.papers(examId: id);
+      expect([for (final p in after) p.id], [for (final p in before) p.id]);
+      expect(after.last.startsAt, DateTime(2026, 4, 20, 10));
+      expect(after.last.minutes, 45);
+      expect(news(Cast.maya).first, 'New dates for Spring check');
+      // The first news says to check the timetable, which still holds.
+      expect(news(Cast.anita).first, 'Spring check dates are out');
+      expect(news(Cast.anita), isNot(contains('New dates for Spring check')));
+      move(DateTime(2026, 4, 17));
+      expect(
+        news(Cast.maya).where((t) => t == 'New dates for Spring check'),
+        hasLength(1),
+      );
+    });
+
+    test('goes without a word for those who have not read of it', () {
+      final before = news(Cast.anita).skip(1).toList();
+      read(Cast.maya);
+      s.exams.cancel(id);
+      expect(news(Cast.anita), before);
+      expect(news(Cast.maya).first, 'Spring check cancelled');
+      expect(news(Cast.maya), isNot(contains('Spring check dates are out')));
+      expect(s.exams.exams.where((e) => e.id == id), isEmpty);
+      expect(s.exams.papers(examId: id), isEmpty);
+      // A second tap finds nothing to do.
+      final told = news(Cast.maya).length;
+      s.exams.cancel(id);
+      expect(news(Cast.maya), hasLength(told));
+    });
+
+    test('is called off for those who only know its new dates', () {
+      read(Cast.maya);
+      s.exams
+        ..move(
+          id,
+          startsOn: DateTime(2026, 4, 16),
+          startMinute: 540,
+          minutes: 60,
+        )
+        ..cancel(id);
+      expect(news(Cast.maya).first, 'Spring check cancelled');
+      expect(news(Cast.maya), isNot(contains('New dates for Spring check')));
+    });
+
+    test('is known to everyone when it was set long ago', () {
+      s.exams.cancel('ex-final');
+      for (final who in [Cast.maya, Cast.anita, Cast.leo]) {
+        expect(news(who).first, 'Final exams cancelled');
+      }
+      expect(s.exams.upcoming('8B').map((p) => p.examId).toSet(), {id});
+    });
+
+    test('stays as it is once the first paper has begun', () {
+      final (s, wait) = tickingSchool();
+      wait(DateTime(2026, 3, 30, 9, 1).difference(tuesday));
+      expect(s.exams.isAhead('ex-final'), isFalse);
+      s.exams.cancel('ex-final');
+      expect(
+        s.exams.move(
+          'ex-final',
+          startsOn: DateTime(2026, 4, 16),
+          startMinute: 540,
+          minutes: 60,
+        ),
+        isFalse,
+      );
+      expect(s.exams.exam('ex-final').startsOn, DateTime(2026, 3, 30));
+    });
+  });
+
   group('a mark given after the results are out', () {
     late School s;
     setUp(() => s = demoSchool());

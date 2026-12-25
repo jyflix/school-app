@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 
 import '../models/models.dart';
@@ -17,6 +19,7 @@ class FinanceStore extends SchoolStore {
     required List<Payslip> payslips,
   }) : _invoices = {for (final i in invoices) i.id: i},
        _payments = [...payments],
+       _lastReceipt = _newestReceipt(payments),
        _expenses = [...expenses],
        _payslips = [...payslips];
 
@@ -25,10 +28,30 @@ class FinanceStore extends SchoolStore {
 
   Map<String, Invoice> _invoices;
   List<Payment> _payments;
+
+  /// The number on the last receipt given out. None is given out twice, not even
+  /// after its payment has been undone.
+  int _lastReceipt;
   List<Expense> _expenses;
   List<Payslip> _payslips;
 
+  static int _newestReceipt(List<Payment> payments) => payments.fold(
+    100000,
+    (top, p) => math.max(top, int.tryParse(p.id.substring(1)) ?? 0),
+  );
+
   String get _accountant => directory.firstWithRole(Role.accountant).id;
+
+  /// The parents who can sign in to read about a bill.
+  Set<String> _family(Invoice i) => {
+    for (final g in directory.guardiansOf(i.studentId)) g.id,
+  };
+
+  /// A bill in the middle of a sentence to its family.
+  String _nameOf(Invoice i) =>
+      '${i.title} for ${directory.student(i.studentId).firstName}';
+
+  void _put(Invoice i) => commit(() => _invoices = {..._invoices, i.id: i});
 
   // Invoices -----------------------------------------------------------------
 
@@ -54,14 +77,14 @@ class FinanceStore extends SchoolStore {
   /// Still owed across the school.
   int get outstanding =>
       _invoices.values.fold(0, (sum, i) => sum + (i.isPaid ? 0 : i.balance));
-  int get billed => _invoices.values.fold(0, (sum, i) => sum + i.total);
+  int get billed => _invoices.values.fold(0, (sum, i) => sum + i.asked);
 
-  /// What the bills sent since [start] add up to, and how much of that has come
-  /// in.
+  /// What the bills sent since [start] add up to, without anything written off,
+  /// and how much of that has come in.
   ({int billed, int paid}) billedSince(DateTime start) {
     final recent = _invoices.values.where((i) => !i.issuedOn.isBefore(start));
     return (
-      billed: recent.fold(0, (sum, i) => sum + i.total),
+      billed: recent.fold(0, (sum, i) => sum + i.asked),
       paid: recent.fold(0, (sum, i) => sum + i.paid),
     );
   }
@@ -116,7 +139,7 @@ class FinanceStore extends SchoolStore {
     final i = _invoices[invoiceId]!;
     final paying = amount.clamp(0, i.balance);
     final p = Payment(
-      id: 'R${(100000 + _payments.length * 7 + 13).toString()}',
+      id: 'R${_lastReceipt + 1}',
       invoiceId: invoiceId,
       amount: paying,
       method: method,
@@ -124,41 +147,74 @@ class FinanceStore extends SchoolStore {
       paidBy: by,
     );
     commit(() {
+      _lastReceipt++;
       _payments = [p, ..._payments];
       _invoices = {..._invoices, i.id: i.copyWith(paid: i.paid + paying)};
     });
-    final student = directory.student(i.studentId);
+    if (paying == i.balance) inbox.withdraw(_reminder(i.id));
     if (directory.person(by).role == Role.parent) {
       inbox.notify(
         [_accountant],
         kind: AlertKind.fee,
         title: '${directory.nameOf(by)} paid',
-        body: '${i.title} for ${student.name}.',
+        body: '${i.title} for ${directory.nameOf(i.studentId)}.',
         link: 'invoices:$invoiceId',
       );
     } else {
       inbox.notify(
-        student.guardianIds,
+        _family(i),
         kind: AlertKind.fee,
         title: 'Payment received',
-        body: '${i.title} for ${student.firstName}. Your receipt is ready.',
+        body: '${_nameOf(i)}. Your receipt is ready.',
         link: 'fees:$invoiceId',
+        about: p.id,
       );
     }
     return p;
+  }
+
+  /// Whether the office wrote a payment down and can take it back. What a parent
+  /// paid stays paid.
+  bool isByOffice(Payment p) => directory.find(p.paidBy) is Staff;
+
+  /// Takes back a payment that should not have been written down. The bill is
+  /// owed as it was before, along with anything written off since.
+  void undoPayment(String paymentId) {
+    final p = _payments.where((p) => p.id == paymentId).firstOrNull;
+    if (p == null || !isByOffice(p)) return;
+    final i = _invoices[p.invoiceId]!;
+    commit(() {
+      _payments = _payments.where((other) => other.id != p.id).toList();
+      _invoices = {
+        ..._invoices,
+        i.id: i.copyWith(paid: i.paid - p.amount, writtenOff: 0),
+      };
+    });
+    inbox.notify(
+      {...inbox.withdraw(p.id), ...inbox.withdraw(_writeOff(i.id))},
+      kind: AlertKind.fee,
+      title: 'Payment taken back',
+      body: 'It was written down by mistake. ${_nameOf(i)} is still owed.',
+      link: 'fees:${i.id}',
+    );
   }
 
   /// Whether a family has already been reminded of a bill today.
   bool wasReminded(Invoice i) =>
       i.remindedAt != null && sameDay(i.remindedAt!, now);
 
+  /// Whether a reminder would do anything: something is left to pay, somebody in
+  /// the family can sign in to read it, and none has gone out today.
+  bool canRemind(Invoice i) =>
+      !i.isPaid && !wasReminded(i) && _family(i).isNotEmpty;
+
+  static String _reminder(String invoiceId) => '$invoiceId/reminder';
+
   /// Reminds families of bills they still have to pay, once a day at most.
   void remind(Iterable<String> invoiceIds) {
     final targets = [
       for (final id in invoiceIds)
-        if (_invoices[id] case final Invoice i
-            when !i.isPaid && !wasReminded(i))
-          i,
+        if (_invoices[id] case final Invoice i when canRemind(i)) i,
     ];
     commit(
       () => _invoices = {
@@ -167,24 +223,25 @@ class FinanceStore extends SchoolStore {
       },
     );
     for (final i in targets) {
-      final student = directory.student(i.studentId);
       inbox.notify(
-        student.guardianIds,
+        _family(i),
         kind: AlertKind.fee,
-        title: 'Fee reminder for ${student.firstName}',
+        title: 'Fee reminder for ${directory.student(i.studentId).firstName}',
         body: '${i.title} is waiting to be paid.',
         link: 'fees:${i.id}',
+        about: _reminder(i.id),
       );
     }
   }
 
-  /// Bills every student in the given classes. Returns how many were issued.
-  int issue({
+  /// Bills every student in the given classes. Returns the bills.
+  List<Invoice> issue({
     required String title,
     required List<InvoiceLine> lines,
     required List<String> classIds,
     required DateTime dueOn,
   }) {
+    final batch = newId('batch');
     final fresh = [
       for (final c in classIds)
         for (final s in directory.studentsIn(c))
@@ -195,20 +252,89 @@ class FinanceStore extends SchoolStore {
             lines: lines,
             issuedOn: clock.today,
             dueOn: dueOn,
+            batch: batch,
           ),
     ];
     commit(() => _invoices = {..._invoices, for (final i in fresh) i.id: i});
     for (final i in fresh) {
-      final student = directory.student(i.studentId);
       inbox.notify(
-        student.guardianIds,
+        _family(i),
         kind: AlertKind.fee,
         title: 'New invoice: $title',
-        body: 'For ${student.firstName}.',
+        body: 'For ${directory.student(i.studentId).firstName}.',
         link: 'fees:${i.id}',
+        about: i.id,
       );
     }
-    return fresh.length;
+    return fresh;
+  }
+
+  /// The bills that went out together with one, itself included.
+  List<Invoice> sentWith(Invoice bill) => [
+    for (final i in _invoices.values)
+      if (i.id == bill.id || (i.batch != null && i.batch == bill.batch)) i,
+  ];
+
+  /// Takes back bills nothing has been paid on, as if they had never been sent.
+  /// Families who know of one hear that they do not have to pay it.
+  void takeBack(Iterable<String> invoiceIds) {
+    final gone = {
+      for (final id in invoiceIds)
+        if (_invoices[id] case final Invoice i when i.paid == 0) id: i,
+    };
+    if (gone.isEmpty) return;
+    commit(
+      () => _invoices = {
+        for (final i in _invoices.values)
+          if (!gone.containsKey(i.id)) i.id: i,
+      },
+    );
+    for (final i in gone.values) {
+      final unaware = inbox.unreadBy(i.id);
+      inbox
+        ..withdraw(i.id)
+        ..withdraw(_reminder(i.id))
+        ..notify(
+          _family(i).difference(unaware),
+          kind: AlertKind.fee,
+          title: 'Bill taken back',
+          body: '${_nameOf(i)} does not have to be paid any more.',
+          link: 'fees',
+        );
+    }
+  }
+
+  static String _writeOff(String invoiceId) => '$invoiceId/write-off';
+
+  /// Stops asking for what is left on a bill that was paid in part.
+  void writeOff(String invoiceId) {
+    final i = _invoices[invoiceId]!;
+    if (i.isPaid || i.paid == 0) return;
+    _put(i.copyWith(writtenOff: i.balance));
+    inbox
+      ..withdraw(_reminder(i.id))
+      ..notify(
+        _family(i),
+        kind: AlertKind.fee,
+        title: 'Nothing more to pay',
+        body: 'The school has written off the rest of ${_nameOf(i)}.',
+        link: 'fees:${i.id}',
+        about: _writeOff(i.id),
+      );
+  }
+
+  /// Asks for the rest of a bill after all.
+  void undoWriteOff(String invoiceId) {
+    final i = _invoices[invoiceId]!;
+    if (i.writtenOff == 0) return;
+    _put(i.copyWith(writtenOff: 0));
+    inbox.notify(
+      inbox.withdraw(_writeOff(i.id)),
+      kind: AlertKind.fee,
+      title: 'Not written off after all',
+      body: 'The rest of ${_nameOf(i)} still has to be paid.',
+      link: 'fees:${i.id}',
+    );
   }
 
   // Spending -----------------------------------------------------------------
@@ -282,13 +408,27 @@ class FinanceStore extends SchoolStore {
         p.month.month == month.month,
   );
 
-  /// Staff still to be paid for a month. Nobody is paid for a month before they
-  /// joined.
-  List<Staff> unpaidStaff(DateTime month) {
-    final after = DateTime(month.year, month.month + 1);
-    return directory.staffMembers
-        .where((s) => s.joined.isBefore(after) && !isPaid(s.id, month))
-        .toList();
+  /// Staff still to be paid for a month: everyone who worked here for some of
+  /// it, whether or not they have left since.
+  List<Staff> unpaidStaff(DateTime month) => [
+    for (final s in directory.people.whereType<Staff>())
+      if (daysHere(s, month) > 0 && !isPaid(s.id, month)) s,
+  ];
+
+  /// How many days there are in a month.
+  static int daysIn(DateTime month) =>
+      DateTime(month.year, month.month + 1, 0).day;
+
+  /// On how many days of a month someone belonged to the staff.
+  static int daysHere(Staff s, DateTime month) {
+    final first = DateTime(month.year, month.month);
+    final last = DateTime(month.year, month.month, daysIn(month));
+    final from = s.joined.isAfter(first) ? s.joined : first;
+    final to = switch (s.leftOn) {
+      final left? when left.isBefore(last) => left,
+      _ => last,
+    };
+    return math.max(0, daysBetween(from, to) + 1);
   }
 
   /// The first month anyone was paid for here, or this one before that.
@@ -307,13 +447,18 @@ class FinanceStore extends SchoolStore {
     ];
   }
 
-  Payslip preview(Staff s, DateTime month) => Payslip(
-    staffId: s.id,
-    month: DateTime(month.year, month.month),
-    gross: s.monthlyPay,
-    deductions: (s.monthlyPay * _deductionRate).round(),
-    paidAt: now,
-  );
+  /// What someone is owed for a month. Whoever joined or left during it is paid
+  /// for the days they were here.
+  Payslip preview(Staff s, DateTime month) {
+    final gross = (s.monthlyPay * daysHere(s, month) / daysIn(month)).round();
+    return Payslip(
+      staffId: s.id,
+      month: DateTime(month.year, month.month),
+      gross: gross,
+      deductions: (gross * _deductionRate).round(),
+      paidAt: now,
+    );
+  }
 
   /// Pays everyone who has not been paid for [month]. Returns the new payslips.
   List<Payslip> runPayroll(DateTime month) {
@@ -321,7 +466,10 @@ class FinanceStore extends SchoolStore {
     if (fresh.isEmpty) return fresh;
     commit(() => _payslips = [..._payslips, ...fresh]);
     inbox.notify(
-      [for (final p in fresh) p.staffId],
+      [
+        for (final p in fresh)
+          if (directory.person(p.staffId).active) p.staffId,
+      ],
       kind: AlertKind.fee,
       title: 'You have been paid',
       body: 'Your payslip for ${DateFormat('MMMM').format(month)} is ready.',
@@ -337,6 +485,7 @@ class FinanceStore extends SchoolStore {
   Json toJson() => {
     'invoices': [for (final i in _invoices.values) i.toJson()],
     'payments': [for (final p in _payments) p.toJson()],
+    'lastReceipt': _lastReceipt,
     'expenses': [for (final e in _expenses) e.toJson()],
     'payslips': [for (final p in _payslips) p.toJson()],
   };
@@ -347,6 +496,7 @@ class FinanceStore extends SchoolStore {
       for (final i in json.list('invoices', Invoice.fromJson)) i.id: i,
     };
     _payments = json.list('payments', Payment.fromJson);
+    _lastReceipt = json.integerOr('lastReceipt') ?? _newestReceipt(_payments);
     _expenses = json.list('expenses', Expense.fromJson);
     _payslips = json.list('payslips', Payslip.fromJson);
   });

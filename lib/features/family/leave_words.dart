@@ -40,6 +40,10 @@ class LeaveTag extends StatelessWidget implements Roomy {
   };
 }
 
+/// `2 days`, or less for someone who was back the same day.
+String daysAway(LeaveRequest r) =>
+    r.schoolDays == 0 ? 'Part of a day' : Fmt.count(r.schoolDays, 'day');
+
 /// One thing a request would affect.
 typedef LeaveEffect = ({IconData icon, String text, Tone tone});
 

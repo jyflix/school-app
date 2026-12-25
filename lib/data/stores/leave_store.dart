@@ -10,7 +10,8 @@ import 'timetable_store.dart';
 
 /// Time off. Approving a student's leave excuses them on the register and
 /// cancels their lunches; approving a teacher's leave opens cover for their
-/// lessons.
+/// lessons. All of it follows when the answer changes, or when someone is back
+/// early.
 ///
 /// A request waits with whoever looks after the class now. When that changes,
 /// the request moves on to them. While the person it is for has left, it waits
@@ -30,7 +31,12 @@ class LeaveStore extends SchoolStore {
       for (final r in _requests)
         if (r.status == LeaveStatus.approved)
           if (directory.find(r.personId) case Staff(active: true))
-            (teacherId: r.personId, from: r.from, to: r.to, note: r.kind.label),
+            (
+              teacherId: r.personId,
+              from: r.from,
+              to: r.until,
+              note: r.kind.label,
+            ),
     ];
   }
 
@@ -41,6 +47,10 @@ class LeaveStore extends SchoolStore {
   final CanteenStore canteen;
 
   List<LeaveRequest> _requests;
+
+  /// Lunches that were cancelled for a day off. They are ordered again when the
+  /// day is not off after all.
+  List<MealOrder> _lunches = [];
 
   Iterable<LeaveRequest> get _listed =>
       _requests.where((r) => r.approverId.isNotEmpty);
@@ -66,12 +76,19 @@ class LeaveStore extends SchoolStore {
           .where((r) => r.status == LeaveStatus.pending)
           .toList();
 
+  Iterable<LeaveRequest> _approvedOn(DateTime date) => _requests.where(
+    (r) => r.status == LeaveStatus.approved && r.covers(date),
+  );
+
   /// Staff with approved leave on a date.
   List<Staff> staffAway(DateTime date) => [
-    for (final r in _requests)
-      if (r.status == LeaveStatus.approved && r.covers(date))
-        if (directory.find(r.personId) case final Staff s when s.active) s,
+    for (final r in _approvedOn(date))
+      if (directory.find(r.personId) case final Staff s when s.active) s,
   ];
+
+  /// The approved leave someone has on a date.
+  LeaveRequest? leaveOn(String personId, DateTime date) =>
+      _approvedOn(date).where((r) => r.personId == personId).firstOrNull;
 
   /// Student leave goes to the class teacher; staff leave to the principal.
   Staff approverFor(Person person) => person is Student
@@ -142,60 +159,249 @@ class LeaveStore extends SchoolStore {
     }
   }
 
+  /// Whether the days off have started.
+  bool hasBegun(LeaveRequest r) =>
+      dayOf(r.from).isBefore(clock.today) ||
+      (sameDay(r.from, clock.today) &&
+          clock.minuteOfDay >= TimetableStore.dayStart);
+
+  /// How many days back someone can ask for, to explain an absence.
+  static const daysBack = 14;
+
+  /// Whether a request can be approved, or declined, as it is now. A yes can
+  /// become a no until the days off start; after that they can only end early. A
+  /// no can become a yes for as long as those days could be asked for.
+  bool canDecide(LeaveRequest r, {required bool approve}) => switch (r.status) {
+    LeaveStatus.pending => true,
+    LeaveStatus.approved => !approve && !hasBegun(r),
+    LeaveStatus.declined =>
+      approve && !r.to.isBefore(addDays(clock.today, -daysBack)),
+  };
+
+  /// Answers a request, or changes the answer it had.
   void decide(String requestId, {required bool approve, String reply = ''}) {
-    final r = _requests.firstWhere((r) => r.id == requestId);
-    if (r.status != LeaveStatus.pending) return;
-    final status = approve ? LeaveStatus.approved : LeaveStatus.declined;
-    commit(
-      () => _requests = replaceWhere(
-        _requests,
-        (r) => r.id == requestId,
-        (r) => r.decide(status, reply, now),
-      ),
+    final r = request(requestId)!;
+    if (!canDecide(r, approve: approve)) return;
+    final next = r.decide(
+      approve ? LeaveStatus.approved : LeaveStatus.declined,
+      reply,
+      now,
     );
-    final person = directory.person(r.personId);
-    var lunches = const <MealOrder>[];
-    if (approve && person is Student) {
-      attendance.excuse(person.id, r.from, r.to);
-      // Someone who came in after all still eats.
-      lunches = canteen.cancelAhead(
-        person.id,
-        on: (day) =>
-            r.covers(day) &&
-            attendance.standing(person.id, day) == AttendanceMark.excused,
-      );
-    }
-    if (approve && person.role == Role.teacher) {
-      timetable.realignCovers();
-    }
+    final ordered = _put(next);
+    final lunch = approve ? _cancelLunches(next) : ordered;
     inbox.markAbout(r.approverId, 'leave:$requestId');
     if (r.approverId == r.requestedBy) return;
     final approver = directory.nameOf(r.approverId);
+    // Whoever has read the first answer is told that this one is another.
+    final again = inbox.withdraw(_answer(r)).isEmpty ? '' : ' after all';
     inbox.notify(
       [r.requestedBy],
       kind: AlertKind.leave,
-      title: approve ? 'Leave approved' : 'Leave not approved',
+      title: '${approve ? 'Leave approved' : 'Leave not approved'}$again',
       body: [
         if (reply.isNotEmpty)
           reply
         else if (approve) ...[
-          if (person is Staff) '$approver said yes.',
-          ?effectOf(r),
+          if (directory.find(r.personId) is Staff) '$approver said yes.',
+          ?effectOf(next),
         ] else
           'Message $approver to talk it over.',
-        ?switch (lunches) {
-          [] => null,
-          [final one] =>
-            'Lunch on ${DateFormat('EEEE d MMMM').format(one.date)} is '
-                'cancelled, and the money is back in the wallet.',
-          _ =>
-            'The ${lunches.length} lunches for those days are cancelled, and '
-                'the money is back in the wallet.',
-        },
+        ?lunch,
       ].join(' '),
       link: 'leave:$requestId',
+      about: _answer(r),
     );
   }
+
+  static String _answer(LeaveRequest r) => '${r.id}/answer';
+
+  /// Whether an answer can be taken back as if it had never been given.
+  bool canReopen(LeaveRequest r) =>
+      r.status != LeaveStatus.pending && r.backOn == null;
+
+  /// Takes back an answer that was given a moment ago, so that the request waits
+  /// for one again.
+  void reopen(String requestId) {
+    final r = request(requestId);
+    if (r == null || !canReopen(r)) return;
+    final ordered = _put(r.reopen());
+    inbox.notify(
+      inbox.withdraw(_answer(r)),
+      kind: AlertKind.leave,
+      title: 'Your request is waiting again',
+      body: [
+        '${directory.nameOf(r.approverId)} answered it by mistake and will get '
+            'back to you.',
+        ?ordered,
+      ].join(' '),
+      link: 'leave:$requestId',
+      about: _answer(r),
+    );
+  }
+
+  /// The days on which someone who is off now could be back before their leave
+  /// ends. Today is one of them until school is over or, for a student, until
+  /// they have been marked.
+  List<DateTime> returnDays(LeaveRequest r) {
+    if (r.status != LeaveStatus.approved || !hasBegun(r)) return const [];
+    final today = clock.today;
+    final tooLate =
+        clock.minuteOfDay >= TimetableStore.dayEnd ||
+        (directory.find(r.personId) is Student &&
+            attendance.markFor(r.personId, today) != null);
+    return [
+      for (
+        var d = tooLate ? addDays(today, 1) : today;
+        !d.isAfter(r.until);
+        d = addDays(d, 1)
+      )
+        if (isSchoolDay(d)) d,
+    ];
+  }
+
+  /// Ends someone's leave early: [day] is their first day back, and the days
+  /// before it stay as they were. [by] says so, and the other side is told.
+  void comeBack(String requestId, DateTime day, {required String by}) {
+    final r = request(requestId);
+    if (r == null || !returnDays(r).any((d) => sameDay(d, day))) return;
+    final person = directory.person(r.personId);
+    final covered = hasCover(r, from: day);
+    final ordered = _put(r.comeBack(day));
+    final when = _date(day);
+    final about = '${r.id}/back';
+    inbox.withdraw(about);
+    if (r.requestedBy != by) {
+      inbox.notify(
+        [r.requestedBy],
+        kind: AlertKind.leave,
+        title: person is Student
+            ? '${person.firstName} is back on $when'
+            : 'You are back on $when',
+        body: [
+          '${directory.nameOf(by)} ended the time off early.',
+          if (covered) 'Your lessons from then on are yours again.',
+          ?ordered,
+        ].join(' '),
+        link: 'leave:${r.id}',
+        about: about,
+      );
+    }
+    final approver = approverFor(person).id;
+    if (approver != by && approver != r.requestedBy) {
+      inbox.notify(
+        [approver],
+        kind: AlertKind.leave,
+        title: '${directory.nameOf(person.id)} is back early',
+        body: [
+          'They are back on $when.',
+          if (covered) 'Their lessons need no cover from then on.',
+        ].join(' '),
+        link: approver == r.approverId ? 'leave:${r.id}' : null,
+        about: about,
+      );
+    }
+  }
+
+  /// Whether any lesson from a day of someone's leave on is with a stand-in, or
+  /// waiting for one.
+  bool hasCover(LeaveRequest r, {required DateTime from}) =>
+      timetable.covers.any(
+        (c) =>
+            c.absentTeacherId == r.personId &&
+            r.covers(c.date) &&
+            !c.date.isBefore(dayOf(from)),
+      );
+
+  /// `Tuesday 17 March`.
+  static String _date(DateTime day) => DateFormat('EEEE d MMMM').format(day);
+
+  /// Puts a request in place of what it was before. Returns what the family
+  /// should know about lunch.
+  String? _put(LeaveRequest next) {
+    commit(
+      () => _requests = replaceWhere(
+        _requests,
+        (r) => r.id == next.id,
+        (_) => next,
+      ),
+    );
+    return _follow(next);
+  }
+
+  /// Brings the register and lunch, or cover, in line with a request that has
+  /// changed. Returns what the family should know about lunch.
+  String? _follow(LeaveRequest r) {
+    switch (directory.person(r.personId)) {
+      case Student(:final id):
+        for (
+          var d = dayOf(r.from);
+          !d.isAfter(dayOf(r.to));
+          d = addDays(d, 1)
+        ) {
+          if (leaveOn(id, d) == null) {
+            attendance.unexcuse(id, d);
+          } else if (!attendance.isExcused(id, d)) {
+            attendance.excuse(id, d, d);
+          }
+        }
+        return _orderLunches(r);
+      case Staff(role: Role.teacher):
+        timetable.realignCovers();
+      case _:
+        break;
+    }
+    return null;
+  }
+
+  /// Cancels the lunches of a student's days off, and says so for the family.
+  String? _cancelLunches(LeaveRequest r) {
+    final cancelled = canteen.cancelAhead(
+      r.personId,
+      // Someone who came in after all still eats.
+      on: (day) =>
+          r.covers(day) &&
+          attendance.standing(r.personId, day) == AttendanceMark.excused,
+    );
+    if (cancelled.isEmpty) return null;
+    commit(() => _lunches = [..._lunches, ...cancelled]);
+    return '${_which(cancelled)} cancelled, and the money is back in the '
+        'wallet.';
+  }
+
+  /// The lunches cancelled for someone's days off that can still be cooked,
+  /// from a day on.
+  List<MealOrder> lunchesOff(LeaveRequest r, {required DateTime from}) => [
+    for (final o in _lunches)
+      if (o.studentId == r.personId &&
+          !o.date.isBefore(dayOf(from)) &&
+          canteen.isOpen(o.date) &&
+          canteen.orderFor(o.studentId, o.date) == null)
+        o,
+  ];
+
+  /// Orders lunch again for days that are not off after all, and says so for the
+  /// family.
+  String? _orderLunches(LeaveRequest r) {
+    bool off(MealOrder o) =>
+        o.studentId != r.personId || leaveOn(r.personId, o.date) != null;
+    final wanted = lunchesOff(r, from: now).where((o) => !off(o)).toList();
+    commit(() => _lunches = _lunches.where(off).toList());
+    final ordered = [
+      for (final o in wanted)
+        if (canteen.order(o.studentId, o.date, o.dishIds) == null) o,
+    ];
+    final not = wanted.where((o) => !ordered.contains(o)).toList();
+    if (wanted.isEmpty) return null;
+    return [
+      if (ordered.isNotEmpty) '${_which(ordered)} ordered again.',
+      if (not.isNotEmpty) '${_which(not)} still cancelled.',
+    ].join(' ');
+  }
+
+  static String _which(List<MealOrder> lunches) => switch (lunches) {
+    [final one] => 'Lunch on ${_date(one.date)} is',
+    _ => 'The ${lunches.length} lunches for those days are',
+  };
 
   /// What an approved request has set in motion, for whoever asked. True at the
   /// moment it is read: a child who comes in after all is not called excused.
@@ -203,7 +409,8 @@ class LeaveStore extends SchoolStore {
     switch (directory.person(r.personId)) {
       case Student s:
         final days = r.schoolDays;
-        final came = attendance.daysInSchool(s.id, r.from, r.to).length;
+        if (days == 0) return null;
+        final came = attendance.daysInSchool(s.id, r.from, r.until).length;
         final those = days == 1 ? 'that day' : 'those days';
         return switch (came) {
           0 => '${s.firstName} is marked as excused for $those.',
@@ -214,11 +421,7 @@ class LeaveStore extends SchoolStore {
             '${s.firstName} came in $those, so the register still has them in '
                 'school.',
         };
-      case Staff s
-          when !r.to.isBefore(dayOf(now)) &&
-              timetable.covers.any(
-                (c) => c.absentTeacherId == s.id && r.covers(c.date),
-              ):
+      case Staff _ when hasCover(r, from: now):
         return 'Your lessons are listed for cover.';
       case _:
         return null;
@@ -227,10 +430,35 @@ class LeaveStore extends SchoolStore {
 
   void withdraw(String requestId) {
     if (request(requestId)?.status != LeaveStatus.pending) return;
-    commit(
-      () => _requests = _requests.where((r) => r.id != requestId).toList(),
-    );
+    _remove(requestId);
     inbox.withdraw(requestId);
+  }
+
+  void _remove(String requestId) => commit(
+    () => _requests = _requests.where((r) => r.id != requestId).toList(),
+  );
+
+  /// Whether approved leave can still be called off: until it starts.
+  bool canCancel(LeaveRequest r) =>
+      r.status == LeaveStatus.approved && !hasBegun(r);
+
+  /// Calls approved leave off, for whoever asked for it.
+  void cancel(String requestId) {
+    final r = request(requestId);
+    if (r == null || !canCancel(r)) return;
+    _remove(requestId);
+    _follow(r);
+    final approver = approverFor(directory.person(r.personId)).id;
+    if (approver == r.requestedBy) return;
+    inbox.notify(
+      [approver],
+      kind: AlertKind.leave,
+      title: '${directory.nameOf(r.personId)} will be in after all',
+      body: sameDay(r.from, r.to)
+          ? 'Their time off on ${_date(r.from)} is cancelled.'
+          : 'Their time off from ${_date(r.from)} to ${_date(r.to)} is '
+                'cancelled.',
+    );
   }
 
   @override
@@ -239,9 +467,12 @@ class LeaveStore extends SchoolStore {
   @override
   Json toJson() => {
     'requests': [for (final r in _requests) r.toJson()],
+    'lunches': [for (final o in _lunches) o.toJson()],
   };
 
   @override
-  void restore(Json json) =>
-      commit(() => _requests = json.list('requests', LeaveRequest.fromJson));
+  void restore(Json json) => commit(() {
+    _requests = json.list('requests', LeaveRequest.fromJson);
+    _lunches = json.list('lunches', MealOrder.fromJson);
+  });
 }

@@ -7,6 +7,7 @@ import '../../data/data.dart';
 import 'approval_pile.dart';
 import 'day_range.dart';
 import 'family_bits.dart';
+import 'leave_changes.dart';
 import 'leave_letter.dart';
 import 'leave_page.dart';
 import 'leave_words.dart';
@@ -94,13 +95,11 @@ class _Decided extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final directory = context.watch<DirectoryStore>();
-    final range = (from: request.from, to: request.to);
     return RowTile(
       leading: Avatar(directory.find(request.personId)),
       title: directory.nameOf(request.personId),
       subtitle:
-          '${Fmt.count(request.schoolDays, 'day')}, '
-          '${rangeShort(context, range)}',
+          '${daysAway(request)}, ${rangeShort(context, daysOff(request))}',
       trailing: LeaveTag(request.status),
       onTap: () =>
           context.push(_DecidedPage(request.id), name: Feature.approvals.name),
@@ -162,6 +161,7 @@ class _DecidedPage extends StatelessWidget {
               onPressed: () => chatWith(context, asker.id),
             ),
           ),
+        LeaveChange(request),
       ],
     );
   }

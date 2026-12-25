@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../app/pdf.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'pay_details.dart';
 import 'receipt.dart';
 
 /// Opens the share sheet with a receipt as a PDF.
@@ -37,6 +38,8 @@ Future<bool> shareReceipt(BuildContext context, Payment payment) {
         ('Bill total', fmt.money(bill.total)),
         ('This payment', fmt.money(payment.amount)),
         ('Left to pay', fmt.money(leftAfter(finance, payment))),
+        if (bill.writtenOff > 0)
+          ('Written off later', fmt.money(bill.writtenOff)),
       ],
       footnote: 'Practice receipt from a demo school. No money has moved.',
     ),
@@ -58,7 +61,7 @@ Future<bool> sharePayslip(BuildContext context, Staff staff, Payslip slip) {
         ('Month', fmt.month(slip.month)),
         ('Paid on', fmt.longDate(slip.paidAt)),
       ],
-      lines: [('Gross pay', fmt.money(slip.gross))],
+      lines: [(grossLabel(staff, slip), fmt.money(slip.gross))],
       totals: [
         ('Deductions', fmt.money(-slip.deductions)),
         ('Net pay', fmt.money(slip.net)),

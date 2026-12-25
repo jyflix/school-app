@@ -203,13 +203,13 @@ void main() {
 
     test('issuing fees bills every student in the class', () {
       final before = s.finance.invoices(studentId: Cast.leo).length;
-      final count = s.finance.issue(
+      final sent = s.finance.issue(
         title: 'Swimming',
         lines: const [InvoiceLine('Pool', 4500)],
         classIds: const ['5A'],
         dueOn: addDays(s.clock.today, 10),
       );
-      expect(count, s.directory.studentsIn('5A').length);
+      expect(sent, hasLength(s.directory.studentsIn('5A').length));
       expect(s.finance.invoices(studentId: Cast.leo), hasLength(before + 1));
       expect(s.inbox.forPerson(Cast.anita).first.kind, AlertKind.fee);
     });

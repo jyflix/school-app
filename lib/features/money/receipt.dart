@@ -3,17 +3,19 @@ import 'package:provider/provider.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'bill_changes.dart';
 import 'bits.dart';
 import 'money_pdf.dart';
 import 'slip.dart';
 
-/// What was still owed on a bill straight after one of its payments.
+/// What was still owed on a bill straight after one of its payments. Anything
+/// written off was written off later.
 int leftAfter(FinanceStore finance, Payment payment) {
   final bill = finance.invoice(payment.invoiceId)!;
   final later = finance
       .payments(invoiceId: bill.id)
       .takeWhile((p) => p.id != payment.id);
-  return bill.balance + later.fold(0, (sum, p) => sum + p.amount);
+  return bill.total - bill.paid + later.fold(0, (sum, p) => sum + p.amount);
 }
 
 /// Who a payment came from: the parent who made it, or the person in the office
@@ -97,6 +99,8 @@ class Receipt extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         SlipLine('Left to pay', fmt.money(left)),
+        if (bill.writtenOff > 0)
+          SlipLine('Written off later', fmt.money(bill.writtenOff)),
         SlipLine('Paid by', payment.method.label),
         SlipLine('Receipt', payment.id),
         SlipLine(fmt.longDate(payment.paidAt), fmt.time(payment.paidAt)),
@@ -169,7 +173,7 @@ class ReceiptActions extends StatelessWidget {
   );
 }
 
-/// Opens an earlier receipt.
+/// Opens an earlier receipt. The office can take back what it wrote down.
 Future<void> showReceipt(BuildContext context, Payment payment) => showSheet(
   context,
   builder: (context) => Column(
@@ -186,6 +190,21 @@ Future<void> showReceipt(BuildContext context, Payment payment) => showSheet(
       ),
       const SizedBox(height: 18),
       ReceiptActions(payment),
+      if (context.read<SessionStore>().role.isStaff &&
+          context.read<FinanceStore>().isByOffice(payment)) ...[
+        const SizedBox(height: 14),
+        Center(
+          child: AppButton(
+            'Take this payment back',
+            kind: ButtonKind.danger,
+            small: true,
+            onPressed: () async {
+              final gone = await undoPayment(context, payment);
+              if (gone && context.mounted) Navigator.pop(context);
+            },
+          ),
+        ),
+      ],
     ],
   ),
 );

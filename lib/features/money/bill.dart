@@ -5,6 +5,7 @@ import '../../app/contact.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'bill_changes.dart';
 import 'bits.dart';
 import 'pay_sheet.dart';
 import 'receipt.dart';
@@ -44,7 +45,10 @@ class BillPage extends StatelessWidget {
     final receipts = finance.payments(invoiceId: bill.id);
     return PageFrame(
       title: bill.title,
-      subtitle: 'For ${student.name}, ${student.classId}',
+      subtitle: switch (student.leftOn) {
+        null => 'For ${student.name}, ${student.classId}',
+        final day => 'For ${student.name}, left ${context.fmt.dayInline(day)}',
+      },
       bottom: bill.isPaid
           ? null
           : office
@@ -71,7 +75,7 @@ class BillPage extends StatelessWidget {
                     children: [for (final r in receipts) _ReceiptRow(r)],
                   ),
                 ),
-              if (office) _Family(bill, student),
+              if (office) ...[_Family(bill, student), BillChange(bill)],
             ],
           ),
         ),
@@ -103,6 +107,13 @@ class _BillPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = context.fmt;
     final type = context.type;
+    final waived = bill.writtenOff > 0;
+    // Between the last lines and their amounts, or below them where it would
+    // cover the words.
+    final beside = textRoom(context) > (waived ? 340 : 270);
+    final stamp = ExcludeSemantics(
+      child: Stamp(waived ? 'SETTLED' : 'PAID', size: 27),
+    );
     return TornPaper(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
       radius: Corners.tile,
@@ -122,13 +133,19 @@ class _BillPaper extends StatelessWidget {
                 children: [
                   SlipLine('Total', fmt.money(bill.total), strong: true),
                   SlipLine('Paid so far', fmt.money(bill.paid)),
+                  if (waived)
+                    SlipLine('Written off', fmt.money(bill.writtenOff)),
                   SlipLine('Left to pay', fmt.money(bill.balance)),
                 ],
               ),
-              if (bill.isPaid)
-                const ExcludeSemantics(child: Stamp('PAID', size: 27)),
+              if (bill.isPaid && beside) stamp,
             ],
           ),
+          if (bill.isPaid && !beside)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Center(child: stamp),
+            ),
         ],
       ),
     );
@@ -162,21 +179,31 @@ class _OfficeActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final today = context.read<FinanceStore>().wasReminded(bill);
-    final family = context.read<DirectoryStore>().guardiansOf(bill.studentId);
+    final directory = context.watch<DirectoryStore>();
+    final family = directory.guardiansOf(bill.studentId);
+    final away = family.isEmpty
+        ? directory.contactsOf(bill.studentId).firstOrNull
+        : null;
     return ButtonPair(
       even: false,
-      quiet: AppButton(
-        today
-            ? 'Reminded today'
-            : 'Remind ${family.length == 1 ? family.first.firstName : 'family'}',
-        kind: ButtonKind.soft,
-        onPressed: today
-            ? null
-            : () {
-                Haptic.success(context);
-                context.read<FinanceStore>().remind([bill.id]);
-              },
-      ),
+      quiet: away != null
+          ? AppButton(
+              'Call ${away.firstName}',
+              kind: ButtonKind.soft,
+              onPressed: () => callNumber(context, away.phone),
+            )
+          : AppButton(
+              today
+                  ? 'Reminded today'
+                  : 'Remind ${family.length == 1 ? family.first.firstName : 'family'}',
+              kind: ButtonKind.soft,
+              onPressed: today
+                  ? null
+                  : () {
+                      Haptic.success(context);
+                      context.read<FinanceStore>().remind([bill.id]);
+                    },
+            ),
       main: AppButton(
         'Record a payment',
         wide: true,
@@ -198,14 +225,16 @@ class _Family extends StatelessWidget {
     final directory = context.watch<DirectoryStore>();
     final fmt = context.fmt;
     final about = '${bill.title} for ${student.name}';
+    final family = directory.contactsOf(student.id);
     return Section(
       title: 'Family',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final g in directory.guardiansOf(student.id))
+          for (final g in family)
             PersonTile(
               g,
+              subtitle: '${g.relation}, ${g.phone}',
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -228,13 +257,19 @@ class _Family extends StatelessWidget {
             ),
           if (!bill.isPaid) ...[
             const SizedBox(height: 6),
-            Swap(
-              value: bill.remindedAt,
-              child: StatusLine(switch (bill.remindedAt) {
-                null => 'No reminder sent yet',
-                final at => 'Last reminder: ${fmt.dayTimeInline(at)}',
-              }, icon: Symbols.notifications_rounded),
-            ),
+            if (family.any((g) => g.active))
+              Swap(
+                value: bill.remindedAt,
+                child: StatusLine(switch (bill.remindedAt) {
+                  null => 'No reminder sent yet',
+                  final at => 'Last reminder: ${fmt.dayTimeInline(at)}',
+                }, icon: Symbols.notifications_rounded),
+              )
+            else
+              const StatusLine(
+                'They have left and cannot sign in, so call or email them.',
+                icon: Symbols.door_open_rounded,
+              ),
           ],
         ],
       ),

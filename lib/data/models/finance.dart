@@ -68,7 +68,9 @@ final class Invoice {
     required this.lines,
     required this.issuedOn,
     required this.dueOn,
+    this.batch,
     this.paid = 0,
+    this.writtenOff = 0,
     this.remindedAt,
   });
 
@@ -78,11 +80,23 @@ final class Invoice {
   final List<InvoiceLine> lines;
   final DateTime issuedOn;
   final DateTime dueOn;
+
+  /// Shared by the bills that were sent out together.
+  final String? batch;
   final int paid;
+
+  /// What the school no longer asks for. Only ever all that was left once part
+  /// had been paid, so nothing is paid after it.
+  final int writtenOff;
   final DateTime? remindedAt;
 
   int get total => lines.fold(0, (sum, l) => sum + l.amount);
-  int get balance => total - paid;
+
+  /// What the family is asked for in all.
+  int get asked => total - writtenOff;
+  int get balance => asked - paid;
+
+  /// Whether nothing is left to pay.
   bool get isPaid => balance <= 0;
 
   InvoiceState stateAt(DateTime now) => switch (this) {
@@ -92,16 +106,19 @@ final class Invoice {
     _ => InvoiceState.due,
   };
 
-  Invoice copyWith({int? paid, DateTime? remindedAt}) => Invoice(
-    id: id,
-    studentId: studentId,
-    title: title,
-    lines: lines,
-    issuedOn: issuedOn,
-    dueOn: dueOn,
-    paid: paid ?? this.paid,
-    remindedAt: remindedAt ?? this.remindedAt,
-  );
+  Invoice copyWith({int? paid, int? writtenOff, DateTime? remindedAt}) =>
+      Invoice(
+        id: id,
+        studentId: studentId,
+        title: title,
+        lines: lines,
+        issuedOn: issuedOn,
+        dueOn: dueOn,
+        batch: batch,
+        paid: paid ?? this.paid,
+        writtenOff: writtenOff ?? this.writtenOff,
+        remindedAt: remindedAt ?? this.remindedAt,
+      );
 
   Json toJson() => {
     'id': id,
@@ -110,7 +127,9 @@ final class Invoice {
     'lines': [for (final l in lines) l.toJson()],
     'issuedOn': issuedOn.toIso8601String(),
     'dueOn': dueOn.toIso8601String(),
+    'batch': batch,
     'paid': paid,
+    'writtenOff': writtenOff,
     'remindedAt': remindedAt?.toIso8601String(),
   };
 
@@ -121,7 +140,9 @@ final class Invoice {
     lines: j.list('lines', InvoiceLine.fromJson),
     issuedOn: j.date('issuedOn'),
     dueOn: j.date('dueOn'),
+    batch: j.strOr('batch'),
     paid: j.integer('paid'),
+    writtenOff: j.integerOr('writtenOff') ?? 0,
     remindedAt: j.dateOr('remindedAt'),
   );
 }

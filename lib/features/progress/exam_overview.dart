@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/close_page.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'exam_facts.dart';
+import 'exam_form.dart';
 import 'exam_path.dart';
 import 'steady.dart';
+import 'still_marking.dart';
 
 /// One exam across the whole school: its days while it is coming, and how the
 /// classes did once it is released.
@@ -42,9 +45,72 @@ class ExamOverview extends StatelessWidget {
           _Averages(exam: exam, papers: papers)
         else
           _Days(papers),
+        if (!exam.published && store.isAhead(exam.id)) _Change(exam),
       ]),
     );
   }
+}
+
+/// Moves an exam nobody has sat yet, or calls it off.
+class _Change extends StatelessWidget {
+  const _Change(this.exam);
+
+  final Exam exam;
+
+  Future<void> _move(BuildContext context) async {
+    final said = await context.push<String>(
+      ExamForm(moving: exam),
+      name: 'move-exams',
+    );
+    if (said != null && context.mounted) Toast.show(context, said);
+  }
+
+  Future<void> _cancel(BuildContext context) async {
+    final store = context.read<ExamStore>();
+    final classes = {for (final p in store.papers(examId: exam.id)) p.classId};
+    final families = familiesOf([
+      for (final s in context.read<DirectoryStore>().students)
+        if (classes.contains(s.classId)) s,
+    ]);
+    final sure = await confirm(
+      context,
+      title: 'Cancel ${exam.name}?',
+      message:
+          'The papers go from the exam timetable of '
+          '${Fmt.count(families, 'family', 'families')}. Those who have read '
+          'about them are told.',
+      action: 'Cancel this exam',
+      cancel: 'Keep it',
+      danger: true,
+    );
+    if (!sure || !context.mounted) return;
+    Toast.show(context, '${exam.name} cancelled');
+    await closeThen(context, () => store.cancel(exam.id));
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 22),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppButton(
+          'Change the dates',
+          icon: Symbols.calendar_month_rounded,
+          kind: ButtonKind.soft,
+          wide: true,
+          onPressed: () => _move(context),
+        ),
+        const SizedBox(height: 22),
+        AppButton(
+          'Cancel this exam',
+          kind: ButtonKind.danger,
+          small: true,
+          onPressed: () => _cancel(context),
+        ),
+      ],
+    ),
+  );
 }
 
 /// The days of an exam that has not finished, as a path of flags and a list.
@@ -115,17 +181,23 @@ class _Averages extends StatelessWidget {
     final type = context.type;
     final store = context.watch<ExamStore>();
     final directory = context.watch<DirectoryStore>();
+    final school = store.schoolOverall(exam.id);
+    final open = [
+      for (final p in papers)
+        if (store.needsMarks(p)) store.marking(p),
+    ];
     final byClass = [
       for (final c in directory.classes)
-        if (papers.any((p) => p.classId == c.id))
-          (c.label, store.classOverall(c.id, exam.id) / 100),
+        if (store.classOverall(c.id, exam.id) case final double average)
+          (c.label, average / 100),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
     final bySubject = [
       for (final s in DirectoryStore.examSubjects)
         if ([
               for (final p in papers)
-                if (p.subjectId == s && store.marksFor(p.id).isNotEmpty)
-                  store.average(p.id) / p.maxMarks,
+                if (p.subjectId == s)
+                  if (store.average(p.id) case final double marks)
+                    marks / p.maxMarks,
             ]
             case final shares when shares.isNotEmpty)
           (
@@ -133,34 +205,58 @@ class _Averages extends StatelessWidget {
             shares.reduce((a, b) => a + b) / shares.length,
           ),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
-    final school = byClass.isEmpty
-        ? 0.0
-        : byClass.fold(0.0, (sum, c) => sum + c.$2) / byClass.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CountUp(
-                school * 100,
-                format: (v) => '${v.round()}%',
-                style: type.figure.copyWith(fontSize: 60),
-              ),
-              const SizedBox(height: 2),
-              Text('average across the school', style: type.body),
-            ],
+        if (school == null)
+          const EmptyState(
+            title: 'No marks yet',
+            message: 'The averages show up here as marks come in.',
+            compact: true,
+          )
+        else
+          MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CountUp(
+                  school,
+                  format: (v) => '${v.round()}%',
+                  style: type.figure.copyWith(fontSize: 60),
+                ),
+                const SizedBox(height: 2),
+                Text('average across the school', style: type.body),
+              ],
+            ),
           ),
-        ),
-        Section(
-          title: 'By class',
-          child: RankedBars(items: byClass, max: 1, format: Fmt.percent),
-        ),
-        Section(
-          title: 'By subject',
-          child: RankedBars(items: bySubject, max: 1, format: Fmt.percent),
-        ),
+        if (open.isNotEmpty)
+          Section(
+            title: 'Still marking',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${Fmt.count(open.length, 'paper')} '
+                  '${open.length == 1 ? 'has' : 'have'} marks missing, so the '
+                  'averages can still change. A family is told when a mark of '
+                  'theirs comes in.',
+                  style: type.small,
+                ),
+                const SizedBox(height: 6),
+                StillMarking(open),
+              ],
+            ),
+          ),
+        if (school != null) ...[
+          Section(
+            title: 'By class',
+            child: RankedBars(items: byClass, max: 1, format: Fmt.percent),
+          ),
+          Section(
+            title: 'By subject',
+            child: RankedBars(items: bySubject, max: 1, format: Fmt.percent),
+          ),
+        ],
       ],
     );
   }

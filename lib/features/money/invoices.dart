@@ -22,14 +22,20 @@ class InvoicesPage extends StatefulWidget {
 
 class _InvoicesPageState extends State<InvoicesPage> {
   late final _search = TextEditingController(text: widget.search);
-  late InvoiceState _filter = context.read<FinanceStore>().overdue.isEmpty
+
+  /// Which bills are on show. Null is every one still to be paid, which is what
+  /// a link to someone's bills is after.
+  late InvoiceState? _filter = widget.search.isNotEmpty
+      ? null
+      : context.read<FinanceStore>().overdue.isEmpty
       ? InvoiceState.due
       : InvoiceState.overdue;
 
   /// Bills ticked to be reminded together, or null when nobody is choosing.
   Set<String>? _picked;
 
-  static const _filters = [
+  static const _filters = <(InvoiceState?, String)>[
+    (null, 'Unpaid'),
     (InvoiceState.overdue, 'Overdue'),
     (InvoiceState.due, 'Due'),
     (InvoiceState.partial, 'Part paid'),
@@ -82,7 +88,9 @@ class _InvoicesPageState extends State<InvoicesPage> {
     context.select((SchoolClock c) => c.today);
     final byState = {for (final (s, _) in _filters) s: <Invoice>[]};
     for (final bill in finance.invoices()) {
-      if (_matches(bill, directory)) byState[finance.stateOf(bill)]!.add(bill);
+      if (!_matches(bill, directory)) continue;
+      byState[finance.stateOf(bill)]!.add(bill);
+      if (!bill.isPaid) byState[null]!.add(bill);
     }
     var shown = byState[_filter]!;
     if (_filter == InvoiceState.paid) shown = shown.reversed.toList();
@@ -94,10 +102,10 @@ class _InvoicesPageState extends State<InvoicesPage> {
     // Nobody is reminded of the same bill twice in a day.
     final fresh = [
       for (final b in chosen)
-        if (!finance.wasReminded(b)) b,
+        if (finance.canRemind(b)) b,
     ];
-    final families = {
-      for (final b in fresh) ...directory.student(b.studentId).guardianIds,
+    final parents = {
+      for (final b in fresh) ...directory.guardiansOf(b.studentId),
     }.length;
     final canRemind = _filter != InvoiceState.paid && shown.isNotEmpty;
 
@@ -146,9 +154,11 @@ class _InvoicesPageState extends State<InvoicesPage> {
               main: AppButton(
                 chosen.isEmpty
                     ? 'Remind'
-                    : fresh.isEmpty
+                    : fresh.isNotEmpty
+                    ? 'Remind ${Fmt.count(parents, 'parent')}'
+                    : chosen.any(finance.wasReminded)
                     ? 'Reminded today'
-                    : 'Remind ${Fmt.count(families, 'parent')}',
+                    : 'They cannot sign in',
                 wide: true,
                 onPressed: fresh.isEmpty ? null : () => _remind(fresh),
               ),
@@ -195,12 +205,12 @@ class _InvoicesPageState extends State<InvoicesPage> {
           }),
         ),
         const SizedBox(height: 10),
-        if (shown.isEmpty) _nothing(byState),
+        if (shown.isEmpty) _nothing(),
       ],
     );
   }
 
-  Widget _nothing(Map<InvoiceState, List<Invoice>> byState) {
+  Widget _nothing() {
     final searching = _search.text.trim().isNotEmpty;
     final name = _filters.firstWhere((f) => f.$1 == _filter).$2.toLowerCase();
     return EmptyState(
@@ -209,6 +219,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
           ? 'No $name bill matches "${_search.text.trim()}". Try another '
                 'filter, or part of a name.'
           : switch (_filter) {
+              null => 'Every bill sent so far has been paid.',
               InvoiceState.overdue => 'Every bill due so far has been paid.',
               InvoiceState.due => 'New bills show up here until they are paid.',
               InvoiceState.partial => 'Bills paid in parts show up here.',
@@ -318,7 +329,7 @@ class _BillRow extends StatelessWidget {
     final student = context.read<DirectoryStore>().student(bill.studentId);
     return RowTile(
       leading: PickMark(picked: picked, child: Avatar(student)),
-      title: '${student.name}, ${student.classId}',
+      title: '${student.name}, ${student.active ? student.classId : 'left'}',
       subtitleWidget: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -331,7 +342,7 @@ class _BillRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            fmt.money(bill.isPaid ? bill.total : bill.balance),
+            fmt.money(bill.isPaid ? bill.paid : bill.balance),
             style: type.number,
           ),
           if (bill.remindedAt case final at? when !bill.isPaid)

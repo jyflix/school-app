@@ -41,22 +41,23 @@ class _GradebookPageState extends State<GradebookPage> {
       ...exams.papers(classId: l.classId, subjectId: l.subjectId),
   ];
 
-  /// The paper that needs marks most: sat, not released, and already begun.
+  /// The paper that needs marks most: sat, not released yet, and already begun.
   String? _startWith() {
     final exams = context.read<ExamStore>();
     final now = context.read<SchoolClock>().now;
     final mine = _papers(exams, context.read<TimetableStore>())
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
     final sat = mine.where((x) => !x.startsAt.isAfter(now)).toList();
+    int released(ExamPaper x) => exams.exam(x.examId).published ? 1 : 0;
+    int marked(ExamPaper x) => exams.marksFor(x.id).length;
     final open =
         [
           for (final x in sat)
-            if (!exams.exam(x.examId).published && _left(exams, x) > 0) x,
+            if (exams.needsMarks(x)) x,
         ]..sort(
-          (a, b) => exams
-              .marksFor(b.id)
-              .length
-              .compareTo(exams.marksFor(a.id).length),
+          (a, b) => released(a) != released(b)
+              ? released(a).compareTo(released(b))
+              : marked(b).compareTo(marked(a)),
         );
     return (open.firstOrNull ?? sat.lastOrNull ?? mine.firstOrNull)?.id;
   }
@@ -116,7 +117,7 @@ class _GradebookPageState extends State<GradebookPage> {
                 onAbsent: () => _land(null),
                 onNext: _next,
               )
-            : sat && left > 0 && !exam.published
+            : sat && left > 0
             ? AppButton(
                 marks.isEmpty
                     ? 'Enter marks for ${paper.classId}'
@@ -154,11 +155,12 @@ class _GradebookPageState extends State<GradebookPage> {
           else ...[
             MarksSummary(average: average, marked: marks.length, left: left),
             if (exam.published)
-              const Padding(
-                padding: EdgeInsets.only(top: 18),
+              Padding(
+                padding: const EdgeInsets.only(top: 18),
                 child: Note(
                   'Released. Students and parents can see these marks, so '
-                  'changing one asks first.',
+                  'changing one asks first.'
+                  '${left > 0 ? ' A mark you add goes to them at once.' : ''}',
                   icon: Symbols.visibility_rounded,
                 ),
               ),
@@ -248,7 +250,7 @@ class _GradebookPageState extends State<GradebookPage> {
 
   Future<void> _tapRow(Student s, Exam exam) async {
     if (s.id == _studentId) return _putAway();
-    if (exam.published) {
+    if (exam.published && _exams.mark(_paperId!, s.id) != null) {
       final go = await confirm(
         context,
         title: 'Change a released mark?',
@@ -356,7 +358,7 @@ class _GradebookPageState extends State<GradebookPage> {
   /// the next student. A released mark is changed one at a time.
   void _moveOn({required bool hadMark}) {
     final rest = _students.skipWhile((s) => s.id != _studentId).skip(1);
-    final next = _released
+    final next = _released && hadMark
         ? null
         : rest
               .where((s) => hadMark || _exams.mark(_paperId!, s.id) == null)

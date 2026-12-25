@@ -33,10 +33,7 @@ class _TeacherTodayState extends State<TeacherToday> {
     final today = context.select((SchoolClock c) => c.today);
     final timetable = context.watch<TimetableStore>();
     final lessons = timetable.teacherDay(me.id, today);
-    final off = context
-        .watch<LeaveStore>()
-        .staffAway(today)
-        .any((s) => s.id == me.id);
+    final off = context.watch<LeaveStore>().leaveOn(me.id, today);
     final next = nextLesson(timetable, me.id);
     final soon = next == null || next.live
         ? null
@@ -54,7 +51,7 @@ class _TeacherTodayState extends State<TeacherToday> {
       child: TodayFrame(
         scrubbing: _sun,
         momentAt: (minute) {
-          if (off) {
+          if (off != null) {
             return DayMoment(
               eyebrow: 'Today',
               title: 'You have time off',
@@ -89,8 +86,8 @@ class _TeacherTodayState extends State<TeacherToday> {
         },
         children: [
           for (final section in [
-            if (off)
-              _WhoHasThem(me)
+            if (off != null)
+              _WhoHasThem(me, leave: off)
             else ...[
               _RegisterPrompt(me),
               Section(
@@ -129,9 +126,10 @@ class _TeacherTodayState extends State<TeacherToday> {
 
 /// For a teacher who is off today: who takes each of their lessons.
 class _WhoHasThem extends StatelessWidget {
-  const _WhoHasThem(this.me);
+  const _WhoHasThem(this.me, {required this.leave});
 
   final Person me;
+  final LeaveRequest leave;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +144,8 @@ class _WhoHasThem extends StatelessWidget {
     return Section(
       title: 'Your lessons today',
       top: 26,
+      action: Feature.leave.title,
+      onAction: () => context.open(Feature.leave, arg: leave.id),
       child: covers.isEmpty
           ? const EmptyState(
               title: 'Nothing to cover',

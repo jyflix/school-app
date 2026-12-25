@@ -7,11 +7,15 @@ import 'exam_facts.dart';
 import 'exam_path.dart';
 import 'steady.dart';
 
-/// Sets the dates of a new exam: one subject a day, for the classes chosen.
+/// Sets the dates of an exam: one subject a day, for the classes chosen.
 ///
-/// Closes with a line that says what happened, or null when nothing did.
+/// Closes with a line that says what happened, or null when nothing did or the
+/// page below shows it.
 class ExamForm extends StatefulWidget {
-  const ExamForm({super.key});
+  const ExamForm({super.key, this.moving});
+
+  /// An exam that gets other dates, or null to set up a new one.
+  final Exam? moving;
 
   @override
   State<ExamForm> createState() => _ExamFormState();
@@ -27,11 +31,22 @@ class _ExamFormState extends State<ExamForm> {
     subjects: GlobalKey(),
   );
 
-  DateTime? _day;
-  int _start = 9 * 60;
-  int _minutes = 60;
-  Set<String> _classes = {};
-  Set<String> _subjects = {...DirectoryStore.examSubjects};
+  /// The papers of the exam that is moving, as they are now.
+  late final List<ExamPaper> _papers = switch (widget.moving) {
+    null => const [],
+    final exam => context.read<ExamStore>().papers(examId: exam.id),
+  };
+
+  late DateTime? _day = widget.moving?.startsOn;
+  late int _start = switch (_papers.firstOrNull?.startsAt) {
+    null => 9 * 60,
+    final at => at.hour * 60 + at.minute,
+  };
+  late int _minutes = _papers.firstOrNull?.minutes ?? 60;
+  late Set<String> _classes = {for (final p in _papers) p.classId};
+  late Set<String> _subjects = _papers.isEmpty
+      ? {...DirectoryStore.examSubjects}
+      : {for (final p in _papers) p.subjectId};
 
   /// Shows what is missing. Off until they first try to save.
   bool _tried = false;
@@ -60,6 +75,7 @@ class _ExamFormState extends State<ExamForm> {
   // What is wrong with each part, or null.
 
   String? _nameProblem(ExamStore store) {
+    if (widget.moving != null) return null;
     final name = _name.text.trim();
     if (name.isEmpty) return 'Give it a name, such as Summer exams.';
     final taken = store.exams.any(
@@ -72,7 +88,9 @@ class _ExamFormState extends State<ExamForm> {
     if (_day == null) return 'Pick the first day.';
     final days = {for (final f in _flags) dayKey(f.date)};
     for (final p in store.papers()) {
-      if (_classes.contains(p.classId) && days.contains(dayKey(p.startsAt))) {
+      if (p.examId != widget.moving?.id &&
+          _classes.contains(p.classId) &&
+          days.contains(dayKey(p.startsAt))) {
         final last = store.exam(p.examId).endsOn;
         return '${p.classId} already has '
             '${DirectoryStore.subject(p.subjectId).name} on '
@@ -91,8 +109,14 @@ class _ExamFormState extends State<ExamForm> {
     if (_start + _minutes > TimetableStore.dayEnd) {
       return 'That would finish at ${fmt.minute(_start + _minutes)}, and $ends';
     }
+    if (_firstPaper case final at? when !at.isAfter(fmt.now)) {
+      return 'That time has passed. Choose a later one.';
+    }
     return null;
   }
+
+  DateTime? get _firstPaper =>
+      _flags.firstOrNull?.date.add(Duration(minutes: _start));
 
   Future<void> _save() async {
     final store = context.read<ExamStore>();
@@ -119,7 +143,13 @@ class _ExamFormState extends State<ExamForm> {
       );
       return;
     }
-    final name = _name.text.trim();
+    final moving = widget.moving;
+    if (moving != null &&
+        _firstPaper == _papers.first.startsAt &&
+        _minutes == _papers.first.minutes) {
+      return Navigator.pop(context);
+    }
+    final name = moving?.name ?? _name.text.trim();
     final flags = _flags;
     final families = Fmt.count(
       familiesOf([
@@ -131,14 +161,28 @@ class _ExamFormState extends State<ExamForm> {
     );
     final sure = await confirm(
       context,
-      title: 'Schedule $name?',
+      title: moving == null ? 'Schedule $name?' : 'Move $name?',
       message:
           '${Fmt.count(flags.length, 'paper')} for each class, from '
           '${fmt.weekday(flags.first.date)} to '
-          '${fmt.weekday(flags.last.date)}. $families will be told the dates.',
-      action: 'Schedule exams',
+          '${fmt.weekday(flags.last.date)}. $families will be told the '
+          '${moving == null ? 'dates' : 'new dates'}.',
+      action: moving == null ? 'Schedule exams' : 'Change the dates',
     );
     if (!sure || !mounted) return;
+    if (moving != null) {
+      final moved = store.move(
+        moving.id,
+        startsOn: flags.first.date,
+        startMinute: _start,
+        minutes: _minutes,
+      );
+      if (moved) Haptic.success(context);
+      return Navigator.pop(
+        context,
+        moved ? null : 'Too late. The first paper of $name has begun.',
+      );
+    }
     store.schedule(
       name: name,
       startsOn: flags.first.date,
@@ -162,28 +206,38 @@ class _ExamFormState extends State<ExamForm> {
     final classes = context.watch<DirectoryStore>().classes;
     final flags = _flags;
     String? shown(String? problem) => _tried ? problem : null;
+    final moving = widget.moving;
     return KeepWriting(
       fields: [_name],
       child: PageFrame(
-        title: 'Schedule exams',
-        subtitle: 'One subject each school day',
+        title: moving == null ? 'Schedule exams' : 'Change the dates',
+        subtitle: moving == null
+            ? 'One subject each school day'
+            : '${moving.name}, one subject each school day',
         bottom: Shake(
           trigger: _refused,
-          child: AppButton('Schedule exams', wide: true, onPressed: _save),
+          child: AppButton(
+            moving == null ? 'Schedule exams' : 'Change the dates',
+            wide: true,
+            onPressed: _save,
+          ),
         ),
         children: steady(context, [
-          ListenableBuilder(
-            listenable: _name,
-            builder: (context, _) => AppField(
-              key: _keys.name,
-              label: 'Name',
-              controller: _name,
-              hint: 'Summer exams',
-              error: shown(_nameProblem(store)),
-              maxLength: 40,
+          if (moving == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: ListenableBuilder(
+                listenable: _name,
+                builder: (context, _) => AppField(
+                  key: _keys.name,
+                  label: 'Name',
+                  controller: _name,
+                  hint: 'Summer exams',
+                  error: shown(_nameProblem(store)),
+                  maxLength: 40,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 18),
           DateField(
             key: _keys.day,
             label: 'First day',
@@ -222,46 +276,48 @@ class _ExamFormState extends State<ExamForm> {
               ],
             ),
           ),
-          const SizedBox(height: 22),
-          Row(
-            key: _keys.classes,
-            children: [
-              const Expanded(child: FieldLabel('Classes')),
-              AppButton(
-                _classes.length == classes.length ? 'Clear' : 'Choose all',
-                small: true,
-                kind: ButtonKind.plain,
-                onPressed: () => setState(
-                  () => _classes = _classes.length == classes.length
-                      ? {}
-                      : {for (final c in classes) c.id},
+          if (moving == null) ...[
+            const SizedBox(height: 22),
+            Row(
+              key: _keys.classes,
+              children: [
+                const Expanded(child: FieldLabel('Classes')),
+                AppButton(
+                  _classes.length == classes.length ? 'Clear' : 'Choose all',
+                  small: true,
+                  kind: ButtonKind.plain,
+                  onPressed: () => setState(
+                    () => _classes = _classes.length == classes.length
+                        ? {}
+                        : {for (final c in classes) c.id},
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          MultiChoices<String>(
-            options: [for (final c in classes) (c.id, c.id)],
-            values: _classes,
-            onChanged: (v) => setState(() => _classes = v),
-          ),
-          _Problem(
-            shown(_classes.isEmpty ? 'Choose at least one class.' : null),
-          ),
-          const SizedBox(height: 24),
-          FieldLabel('Subjects', key: _keys.subjects),
-          const SizedBox(height: 10),
-          MultiChoices<String>(
-            options: [
-              for (final s in DirectoryStore.examSubjects)
-                (s, DirectoryStore.subject(s).name),
-            ],
-            values: _subjects,
-            onChanged: (v) => setState(() => _subjects = v),
-          ),
-          _Problem(
-            shown(_subjects.isEmpty ? 'Choose at least one subject.' : null),
-          ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            MultiChoices<String>(
+              options: [for (final c in classes) (c.id, c.id)],
+              values: _classes,
+              onChanged: (v) => setState(() => _classes = v),
+            ),
+            _Problem(
+              shown(_classes.isEmpty ? 'Choose at least one class.' : null),
+            ),
+            const SizedBox(height: 24),
+            FieldLabel('Subjects', key: _keys.subjects),
+            const SizedBox(height: 10),
+            MultiChoices<String>(
+              options: [
+                for (final s in DirectoryStore.examSubjects)
+                  (s, DirectoryStore.subject(s).name),
+              ],
+              values: _subjects,
+              onChanged: (v) => setState(() => _subjects = v),
+            ),
+            _Problem(
+              shown(_subjects.isEmpty ? 'Choose at least one subject.' : null),
+            ),
+          ],
           Unfold(
             open: flags.isNotEmpty,
             child: Padding(

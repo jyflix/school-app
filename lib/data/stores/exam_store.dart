@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import 'attendance_store.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
@@ -8,6 +9,7 @@ class ExamStore extends SchoolStore {
     super.clock, {
     required this.directory,
     required this.inbox,
+    required this.attendance,
     required List<Exam> exams,
     required List<ExamPaper> papers,
     required Map<String, Map<String, double>> marks,
@@ -17,6 +19,7 @@ class ExamStore extends SchoolStore {
 
   final DirectoryStore directory;
   final InboxStore inbox;
+  final AttendanceStore attendance;
 
   List<Exam> _exams;
   List<ExamPaper> _papers;
@@ -48,6 +51,13 @@ class ExamStore extends SchoolStore {
           .toList()
         ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
+  /// Whether nobody has sat an exam yet, so that it can still be moved or
+  /// called off.
+  bool isAhead(String examId) {
+    final first = papers(examId: examId).firstOrNull;
+    return first != null && first.startsAt.isAfter(now);
+  }
+
   /// Papers a class has not sat yet, soonest first.
   List<ExamPaper> upcoming(String classId) =>
       papers(classId: classId).where((p) => p.startsAt.isAfter(now)).toList();
@@ -56,11 +66,8 @@ class ExamStore extends SchoolStore {
   Map<String, double> marksFor(String paperId) =>
       Map.unmodifiable(_marks[paperId] ?? const {});
 
-  double average(String paperId) {
-    final scores = _marks[paperId]?.values ?? const <double>[];
-    if (scores.isEmpty) return 0;
-    return scores.reduce((a, b) => a + b) / scores.length;
-  }
+  /// The average mark on a paper, or null while nobody has one.
+  double? average(String paperId) => _mean([...marksFor(paperId).values]);
 
   /// Who a paper is for: everyone with a mark on it, and everyone in the class
   /// who should have one. That leaves out students who sat the subject with
@@ -80,6 +87,20 @@ class ExamStore extends SchoolStore {
       for (final s in directory.students)
         if (s.classId != paper.classId && marked.contains(s.id)) s,
     ];
+  }
+
+  /// Whether a paper is waiting for marks. Once the results are out, students
+  /// who were away that day no longer count: they may never sit it.
+  bool needsMarks(ExamPaper paper) {
+    final released = exam(paper.examId).published;
+    return sitting(paper).any(
+      (s) =>
+          mark(paper.id, s.id) == null &&
+          switch (attendance.markFor(s.id, paper.startsAt)) {
+            AttendanceMark.absent || AttendanceMark.excused => !released,
+            _ => true,
+          },
+    );
   }
 
   /// The papers of one exam that a student has a mark for. The marks are
@@ -115,7 +136,7 @@ class ExamStore extends SchoolStore {
         ReportLine(
           paper: p,
           score: score,
-          classAverage: average(p.id),
+          classAverage: average(p.id)!,
           rank: 1 + _marks[p.id]!.values.where((v) => v > score).length,
           outOf: _marks[p.id]!.length,
         ),
@@ -134,16 +155,19 @@ class ExamStore extends SchoolStore {
   static double? _mean(List<double> values) =>
       values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length;
 
-  /// Average overall percentage for a class.
-  double classOverall(String classId, String examId) {
-    final ps = papers(
-      examId: examId,
-      classId: classId,
-    ).where((p) => (_marks[p.id] ?? const {}).isNotEmpty).toList();
-    if (ps.isEmpty) return 0;
-    return ps.fold(0.0, (sum, p) => sum + average(p.id) / p.maxMarks * 100) /
-        ps.length;
-  }
+  /// Average overall percentage for a class, from the papers that have marks,
+  /// or null while none has.
+  double? classOverall(String classId, String examId) => _mean([
+    for (final p in papers(examId: examId, classId: classId))
+      if (average(p.id) case final double marks) marks / p.maxMarks * 100,
+  ]);
+
+  /// Average overall percentage for the school, from the classes that have
+  /// marks, or null while none has.
+  double? schoolOverall(String examId) => _mean([
+    for (final classId in {for (final p in papers(examId: examId)) p.classId})
+      ?classOverall(classId, examId),
+  ]);
 
   // Actions ------------------------------------------------------------------
 
@@ -194,6 +218,35 @@ class ExamStore extends SchoolStore {
       );
   }
 
+  /// One subject each school day, all at the same time of day.
+  static Map<String, DateTime> _oneADay(
+    Iterable<String> subjectIds,
+    DateTime startsOn,
+    int startMinute,
+  ) {
+    var day = isSchoolDay(startsOn) ? dayOf(startsOn) : nextSchoolDay(startsOn);
+    final out = <String, DateTime>{};
+    for (final subject in subjectIds) {
+      out[subject] = day.add(Duration(minutes: startMinute));
+      day = nextSchoolDay(day);
+    }
+    return out;
+  }
+
+  /// The students of some classes and their parents.
+  Set<String> _families(Iterable<String> classIds) => {
+    for (final p in directory.reach(Audience(classIds: classIds.toSet())))
+      if (!p.role.isStaff) p.id,
+  };
+
+  /// The families of an exam who know of it: all but those whose first news of
+  /// it is still unread.
+  Set<String> _aware(String examId) =>
+      _families([for (final p in papers(examId: examId)) p.classId])
+          .difference(inbox.unreadBy(examId));
+
+  static String _newDates(String examId) => '$examId/dates';
+
   void schedule({
     required String name,
     required DateTime startsOn,
@@ -203,44 +256,101 @@ class ExamStore extends SchoolStore {
     List<String> subjectIds = DirectoryStore.examSubjects,
   }) {
     final id = newId('exam');
-    final papers = <ExamPaper>[];
-    var date = isSchoolDay(startsOn)
-        ? dayOf(startsOn)
-        : nextSchoolDay(startsOn);
-    var last = date;
-    for (final subject in subjectIds) {
-      for (final classId in classIds) {
-        papers.add(
-          ExamPaper(
-            id: '$id-$classId-$subject',
-            examId: id,
-            classId: classId,
-            subjectId: subject,
-            startsAt: date.add(Duration(minutes: startMinute)),
-            minutes: minutes,
-            room: directory.classById(classId).room,
-            topics: const [],
-          ),
-        );
-      }
-      last = date;
-      date = nextSchoolDay(date);
-    }
+    final times = _oneADay(subjectIds, startsOn, startMinute);
     commit(() {
       _exams = [
         ..._exams,
-        Exam(id: id, name: name, startsOn: dayOf(startsOn), endsOn: last),
+        Exam(
+          id: id,
+          name: name,
+          startsOn: dayOf(times.values.first),
+          endsOn: dayOf(times.values.last),
+        ),
       ];
-      _papers = [..._papers, ...papers];
+      _papers = [
+        ..._papers,
+        for (final MapEntry(key: subject, value: startsAt) in times.entries)
+          for (final classId in classIds)
+            ExamPaper(
+              id: '$id-$classId-$subject',
+              examId: id,
+              classId: classId,
+              subjectId: subject,
+              startsAt: startsAt,
+              minutes: minutes,
+              room: directory.classById(classId).room,
+              topics: const [],
+            ),
+      ];
     });
     inbox.notify(
-      [
-        for (final p in directory.reach(Audience(classIds: classIds.toSet())))
-          if (!p.role.isStaff) p.id,
-      ],
+      _families(classIds),
       kind: AlertKind.event,
       title: '$name dates are out',
       body: '${subjectIds.length} papers. Check the exam timetable.',
+      link: 'exams',
+      about: id,
+    );
+  }
+
+  /// Gives an exam nobody has sat yet other days, one subject each in the order
+  /// they were in, and tells the families who know of it. False when it has
+  /// already begun.
+  bool move(
+    String examId, {
+    required DateTime startsOn,
+    required int startMinute,
+    required int minutes,
+  }) {
+    if (!isAhead(examId)) return false;
+    final times = _oneADay(
+      {for (final p in papers(examId: examId)) p.subjectId},
+      startsOn,
+      startMinute,
+    );
+    commit(() {
+      _exams = replaceWhere(
+        _exams,
+        (e) => e.id == examId,
+        (e) => e.copyWith(
+          startsOn: dayOf(times.values.first),
+          endsOn: dayOf(times.values.last),
+        ),
+      );
+      _papers = replaceWhere(
+        _papers,
+        (p) => p.examId == examId,
+        (p) => p.at(times[p.subjectId]!, minutes: minutes),
+      );
+    });
+    inbox
+      ..withdraw(_newDates(examId))
+      ..notify(
+        _aware(examId),
+        kind: AlertKind.event,
+        title: 'New dates for ${exam(examId).name}',
+        body: 'Check the exam timetable.',
+        link: 'exams',
+        about: _newDates(examId),
+      );
+    return true;
+  }
+
+  /// Calls off an exam nobody has sat yet, and tells everyone who knows of it.
+  void cancel(String examId) {
+    if (!isAhead(examId)) return;
+    final name = exam(examId).name;
+    final aware = _aware(examId);
+    commit(() {
+      _exams = _exams.where((e) => e.id != examId).toList();
+      _papers = _papers.where((p) => p.examId != examId).toList();
+    });
+    inbox.withdraw(_newDates(examId));
+    inbox.notify(
+      {...aware, ...inbox.withdraw(examId)},
+      kind: AlertKind.event,
+      title: '$name cancelled',
+      body: 'Its papers are off the exam timetable.',
       link: 'exams',
     );
   }
