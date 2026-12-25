@@ -54,6 +54,9 @@ class PageFrame extends StatelessWidget {
   final Widget? floating;
   final ScrollController? controller;
 
+  /// How softly the page fades out above Android's buttons.
+  static const _haze = 14.0;
+
   static const _titleLines = 3;
   static const _subtitleLines = 4;
 
@@ -176,6 +179,30 @@ class PageFrame extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // Android's three buttons stay in sight over whatever scrolls
+                  // behind them. A thin bar to swipe on needs no help.
+                  if (bottom == null && inset.bottom > 40)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: inset.bottom + _haze,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                p.canvas.withValues(alpha: 0),
+                                p.canvas.withValues(alpha: .9),
+                              ],
+                              stops: [0, _haze / (inset.bottom + _haze)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   PositionedDirectional(
                     start: side,
                     end: side - FloatingAction.ring,

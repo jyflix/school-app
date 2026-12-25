@@ -21,12 +21,16 @@ Future<void> showPin(BuildContext context, Award award, Student student) {
       transitionDuration: calm ? Motion.quick : Motion.slow,
       reverseTransitionDuration: calm ? Motion.quick : Motion.base,
       opaque: false,
-      pageBuilder: (_, _, _) => HeroMode(
-        enabled: !calm,
-        child: PinViewer(
-          award,
-          student: student,
-          mine: context.read<SessionStore>().me.id == student.id,
+      pageBuilder: (_, _, _) => AnnotatedRegion(
+        // The hill is a deep colour in both looks.
+        value: overlayFor(Brightness.dark),
+        child: HeroMode(
+          enabled: !calm,
+          child: PinViewer(
+            award,
+            student: student,
+            mine: context.read<SessionStore>().me.id == student.id,
+          ),
         ),
       ),
       // The colour covers the page before any words arrive, so the two are

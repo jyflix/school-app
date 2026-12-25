@@ -385,57 +385,64 @@ class _Sheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.colors;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 5,
-                margin: const EdgeInsets.only(top: 10, bottom: 6),
-                decoration: BoxDecoration(
-                  color: p.line,
-                  borderRadius: BorderRadius.circular(3),
+    return AnnotatedRegion(
+      // The sheet reaches down behind Android's buttons, over a page that may
+      // have asked for the other kind.
+      value: overlayFor(p.brightness),
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 5,
+                  margin: const EdgeInsets.only(top: 10, bottom: 6),
+                  decoration: BoxDecoration(
+                    color: p.line,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
                 ),
               ),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  Layout.margin,
-                  8,
-                  Layout.margin,
-                  20,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (title != null)
-                      Semantics(
-                        header: true,
-                        child: Text(title!, style: context.type.title),
-                      ),
-                    if (message != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        message!,
-                        style: context.type.body.copyWith(color: p.inkSoft),
-                      ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    Layout.margin,
+                    8,
+                    Layout.margin,
+                    20,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (title != null)
+                        Semantics(
+                          header: true,
+                          child: Text(title!, style: context.type.title),
+                        ),
+                      if (message != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          message!,
+                          style: context.type.body.copyWith(color: p.inkSoft),
+                        ),
+                      ],
+                      if (title != null || message != null)
+                        const SizedBox(height: 18),
+                      child,
                     ],
-                    if (title != null || message != null)
-                      const SizedBox(height: 18),
-                    child,
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
