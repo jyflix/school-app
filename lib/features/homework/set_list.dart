@@ -144,14 +144,15 @@ class _SetRow extends StatelessWidget {
                 Text(
                   homework.title,
                   style: type.row,
-                  maxLines: 2,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 1),
                 Text(
                   '${DirectoryStore.subject(homework.subjectId).name}, '
                   '${past ? 'was due' : 'due'} '
-                  '${context.fmt.dayInline(due)}, ${context.fmt.time(due)}',
+                  '${context.fmt.dayInline(due)}, '
+                  '${unbroken(context.fmt.time(due))}',
                   style: type.small,
                 ),
                 const SizedBox(height: 10),
@@ -161,7 +162,7 @@ class _SetRow extends StatelessWidget {
                   [
                     '${work.length} of $size handed in',
                     if (waiting > 0)
-                      '$waiting to mark'
+                      unbroken('$waiting to mark')
                     else if (work.isNotEmpty)
                       'all marked',
                   ].join(', '),

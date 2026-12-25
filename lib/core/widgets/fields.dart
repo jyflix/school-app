@@ -8,6 +8,7 @@ import '../theme/theme.dart';
 import '../utils/format.dart';
 import 'fit_text.dart';
 import 'pickers.dart';
+import 'roomy.dart';
 
 /// A text field with its label above it.
 class AppField extends StatelessWidget {
@@ -340,7 +341,7 @@ class ChoicePill extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: context.type.label.copyWith(color: ink, fontSize: 15),
               ),
@@ -423,6 +424,7 @@ class Segments<T> extends StatelessWidget {
                         child: FitText(
                           text,
                           smallest: .65,
+                          beside: [for (final (_, other) in options) other],
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -639,17 +641,30 @@ class CountField extends StatelessWidget {
       );
     }
 
-    return Row(
+    final counter = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(child: FieldLabel(label)),
         button(Symbols.remove_rounded, value - step, 'Less'),
-        ConstrainedBox(
+        Container(
           constraints: const BoxConstraints(minWidth: 76),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Center(child: Text(text, style: context.type.number)),
         ),
         button(Symbols.add_rounded, value + step, 'More'),
       ],
     );
+    return context.cramped
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 7,
+            children: [FieldLabel(label), counter],
+          )
+        : Row(
+            children: [
+              Expanded(child: FieldLabel(label)),
+              counter,
+            ],
+          );
   }
 }
 

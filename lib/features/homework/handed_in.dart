@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'bits.dart';
 import 'paper_look.dart';
 import 'paper_plane.dart';
 import 'photo_print.dart';
@@ -76,7 +77,7 @@ class HandedIn extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             [
-              context.fmt.dayTime(work.submittedAt!),
+              handedInAt(context, work),
               if (work.isLate(homework)) 'after it was due',
             ].join(', '),
             style: type.row.copyWith(fontWeight: FontWeight.w500),

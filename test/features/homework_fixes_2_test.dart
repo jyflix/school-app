@@ -263,10 +263,13 @@ void main() {
     for (final (who, of) in [(Cast.maya, ''), (Cast.anita, '/stu-maya')]) {
       if (who != Cast.maya) await _signIn(tester, school, who);
       await _open(tester, 'homework:${late.id}$of');
-      expect(find.text('Today, 10:24 am, after it was due'), findsOneWidget);
+      expect(
+        find.text('Today, 10:24\u00A0am, after it was due'),
+        findsOneWidget,
+      );
       await shot(tester, 'late-$who');
       await _open(tester, 'homework:${punctual.id}$of');
-      expect(find.text('Today, 10:24 am'), findsOneWidget);
+      expect(find.text('Today, 10:24\u00A0am'), findsOneWidget);
     }
 
     await _signIn(tester, school, Cast.okafor);

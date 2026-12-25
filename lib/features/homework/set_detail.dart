@@ -109,7 +109,7 @@ class SetDetail extends StatelessWidget {
                   RowTile(
                     leading: Avatar(student, size: 42),
                     title: student.name,
-                    subtitle: context.fmt.dayTime(work.submittedAt!),
+                    subtitle: handedInAt(context, work),
                     trailing: work.isLate(homework) ? _late : null,
                     onTap: own
                         ? () => context.open(
@@ -268,7 +268,7 @@ class _Count extends StatelessWidget {
             child: Text(
               [
                 'of $size handed in',
-                if (marked > 0) '$marked marked',
+                if (marked > 0) unbroken('$marked marked'),
               ].join(', '),
               style: type.row.copyWith(fontWeight: FontWeight.w500),
             ),
