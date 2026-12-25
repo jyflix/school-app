@@ -37,8 +37,10 @@ class CalendarPage extends StatefulWidget {
 }
 
 class _CalendarPageState extends State<CalendarPage> {
-  late DateTime _day = dayOf(context.read<SchoolClock>().now);
-  late DateTime _month = _day;
+  /// Null until someone picks one. Until then the page follows the day, even
+  /// when it is left open overnight.
+  DateTime? _picked;
+  DateTime? _month;
 
   List<_Entry> _entries(BuildContext context) {
     final p = context.colors;
@@ -103,13 +105,14 @@ class _CalendarPageState extends State<CalendarPage> {
     final today = dayOf(fmt.now);
     final role = context.watch<SessionStore>().role;
     final entries = _entries(context);
+    final day = _picked ?? today;
     final onDay = [
       for (final e in entries)
-        if (_covers(e, _day)) e,
+        if (_covers(e, day)) e,
     ];
     final ahead = [
       for (final e in entries)
-        if (dayOf(e.start).isAfter(_day.isAfter(today) ? _day : today)) e,
+        if (dayOf(e.start).isAfter(day.isAfter(today) ? day : today)) e,
     ].take(6).toList();
     return PageFrame(
       title: 'Calendar',
@@ -117,12 +120,12 @@ class _CalendarPageState extends State<CalendarPage> {
           ? FloatingAction(
               'New event',
               icon: Symbols.add_rounded,
-              onTap: () => context.push<void>(NewEventPage(day: _day)),
+              onTap: () => context.push<void>(NewEventPage(day: day)),
             )
           : null,
       children: [
         MonthGrid(
-          month: _month,
+          month: _month ?? day,
           first: addDays(today, -200),
           last: addDays(today, 365),
           onMonth: (m) => setState(() => _month = m),
@@ -134,7 +137,7 @@ class _CalendarPageState extends State<CalendarPage> {
             return MonthDay(
               date,
               today: sameDay(date, today),
-              selected: sameDay(date, _day),
+              selected: sameDay(date, day),
               quiet: date.weekday > DateTime.friday,
               dots: [for (final e in found) e.color],
               label: found.isEmpty
@@ -142,15 +145,15 @@ class _CalendarPageState extends State<CalendarPage> {
                   : Fmt.list([for (final e in found) e.title]),
               onTap: () {
                 Haptic.tick(context);
-                setState(() => _day = date);
+                setState(() => _picked = date);
               },
             );
           },
         ),
         Section(
-          title: fmt.day(_day) == fmt.shortDate(_day)
-              ? fmt.weekday(_day)
-              : fmt.day(_day),
+          title: fmt.day(day) == fmt.shortDate(day)
+              ? fmt.weekday(day)
+              : fmt.day(day),
           top: 18,
           child: AnimatedSwitcher(
             duration: context.motion(Motion.base),
@@ -158,12 +161,12 @@ class _CalendarPageState extends State<CalendarPage> {
             layoutBuilder: (current, previous) =>
                 Stack(alignment: Alignment.topCenter, children: [?current]),
             child: KeyedSubtree(
-              key: ValueKey(_day),
+              key: ValueKey(day),
               child: onDay.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Text(
-                        _day.weekday > DateTime.friday
+                        day.weekday > DateTime.friday
                             ? 'No school. Nothing planned.'
                             : 'Nothing planned.',
                         style: context.type.body.copyWith(color: p.inkSoft),

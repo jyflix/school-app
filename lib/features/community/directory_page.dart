@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/nav.dart';
+import '../../app/on_time.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
@@ -27,8 +28,8 @@ class _DirectoryPageState extends State<DirectoryPage> {
     final directory = context.watch<DirectoryStore>();
     final timetable = context.watch<TimetableStore>();
     final session = context.watch<SessionStore>();
-    // Read the clock so the dots move when the bell goes.
-    context.select((SchoolClock c) => c.now.minute);
+    // So that the dots move when the bell goes.
+    watchMinute(context);
     final me = session.me;
     final groups = switch (me) {
       Student() => const [

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/nav.dart';
+import '../../app/on_time.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'helpers.dart';
@@ -88,7 +89,7 @@ class _RegisterPageState extends State<RegisterPage>
 
     final attendance = context.watch<AttendanceStore>();
     final timetable = context.watch<TimetableStore>();
-    final today = context.select((SchoolClock c) => c.today);
+    final today = watchMinute(context).today;
     final me = context.watch<SessionStore>().me;
 
     // At a weekend, the week just gone is the one worth looking at.

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/on_time.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'on_hill.dart';
@@ -133,11 +134,11 @@ class FocusHill extends StatelessWidget {
         Swap(
           value: stage == FocusStage.paused,
           alignment: Alignment.center,
-          child: Text(
-            stage == FocusStage.paused
-                ? 'Paused'
-                : 'Sunset at ${context.fmt.time(endsAt())}',
+          child: DefaultTextStyle.merge(
             style: type.row.copyWith(color: Colors.white),
+            child: stage == FocusStage.paused
+                ? const Text('Paused')
+                : _Sunset(endsAt),
           ),
         ),
         const SizedBox(height: 22),
@@ -260,6 +261,20 @@ class FocusHill extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// When the session ends. While someone is still choosing, that is later by
+/// every minute they take.
+class _Sunset extends StatelessWidget {
+  const _Sunset(this.endsAt);
+
+  final DateTime Function() endsAt;
+
+  @override
+  Widget build(BuildContext context) {
+    watchMinute(context);
+    return Text('Sunset at ${context.fmt.time(endsAt())}');
   }
 }
 

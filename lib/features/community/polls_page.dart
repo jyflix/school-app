@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/nav.dart';
+import '../../app/on_time.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'looks.dart';
@@ -19,8 +20,8 @@ class PollsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final community = context.watch<CommunityStore>();
     final me = context.watch<SessionStore>().me;
-    // Follow the clock, so a poll closes when it says it does.
-    context.select((SchoolClock c) => c.now.minute);
+    // So that a poll closes when it says it does.
+    watchMinute(context);
     final polls = community.pollsFor(me.id);
     final open = [
       for (final p in polls)

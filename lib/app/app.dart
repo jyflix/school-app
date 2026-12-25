@@ -8,6 +8,7 @@ import '../data/data.dart';
 import '../data/storage.dart';
 import '../features/account/welcome.dart';
 import 'nav.dart';
+import 'on_time.dart';
 import 'pages.dart';
 import 'shell.dart';
 import 'sun_reveal.dart';
@@ -94,7 +95,7 @@ class _SundialAppState extends State<SundialApp> {
         Provider.value(value: appPages),
         Provider.value(value: AppControls(resetDemo: _resetDemo)),
       ],
-      child: const _Themed(),
+      child: const NewDay(child: _Themed()),
     ),
   );
 }

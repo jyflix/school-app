@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/contact.dart';
 import '../../app/nav.dart';
+import '../../app/on_time.dart';
 import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
@@ -161,8 +162,8 @@ class PersonPage extends StatelessWidget {
     Person person,
     Person me,
   ) {
-    // Follow the clock, so this changes with the bell.
-    context.select((SchoolClock c) => c.now.minute);
+    // So that this changes with the bell.
+    watchMinute(context);
     final timetable = context.watch<TimetableStore>();
     final fmt = context.fmt;
     final directory = context.read<DirectoryStore>();

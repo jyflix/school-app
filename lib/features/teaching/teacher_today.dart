@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/lessons.dart';
 import '../../app/nav.dart';
+import '../../app/on_time.dart';
 import '../../app/today_frame.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
@@ -30,7 +31,7 @@ class _TeacherTodayState extends State<TeacherToday> {
   @override
   Widget build(BuildContext context) {
     final me = context.watch<SessionStore>().me;
-    final today = context.select((SchoolClock c) => c.today);
+    final today = watchMinute(context).today;
     final timetable = context.watch<TimetableStore>();
     final lessons = timetable.teacherDay(me.id, today);
     final off = context.watch<LeaveStore>().leaveOn(me.id, today);
@@ -189,17 +190,17 @@ class _RegisterPrompt extends StatelessWidget {
     final timetable = context.watch<TimetableStore>();
     final directory = context.watch<DirectoryStore>();
     final attendance = context.watch<AttendanceStore>();
-    final started = context.select(
-      (SchoolClock c) => c.minuteOfDay >= TimetableStore.dayStart,
-    );
+    final clock = watchMinute(context);
     final id = registerDue(timetable, attendance, directory, me.id);
-    if (id == null || !started) return const SizedBox.shrink();
+    if (id == null || clock.minuteOfDay < TimetableStore.dayStart) {
+      return const SizedBox.shrink();
+    }
 
     final type = context.type;
     final now = timetable.currentForTeacher(me.id)?.lesson;
     final room = now?.classId == id ? now!.room : directory.classById(id).room;
     final students = directory.studentsIn(id);
-    final suggested = attendance.suggested(id, timetable.clock.today);
+    final suggested = attendance.suggested(id, clock.today);
     final wide = MediaQuery.textScalerOf(context).scale(1) < 1.35;
     return Padding(
       padding: const EdgeInsets.only(top: 22),

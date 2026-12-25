@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/nav.dart';
+import '../../app/on_time.dart';
 import '../../app/people.dart';
 import '../../app/today_frame.dart';
 import '../../core/core.dart';
@@ -328,7 +329,7 @@ class _Away extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = context.select((SchoolClock c) => c.today);
+    final today = watchMinute(context).today;
     final leave = context.watch<LeaveStore>();
     final timetable = context.watch<TimetableStore>();
     final away = leave.staffAway(today);

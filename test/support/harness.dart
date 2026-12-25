@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:school_app/app/app.dart';
 import 'package:school_app/app/nav.dart';
+import 'package:school_app/app/on_time.dart';
 import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
@@ -61,20 +62,22 @@ Future<void> pumpPage(
         Provider.value(value: AppControls(resetDemo: () async {})),
         ChangeNotifierProvider(create: (_) => CurrentTab()),
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(school.session.role, brightness),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(textScale),
-            disableAnimations: calm,
+      child: NewDay(
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(school.session.role, brightness),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: calm,
+            ),
+            child: DefaultTextStyle(
+              style: context.type.body,
+              child: TapGuard(child: ToastHost(child: child!)),
+            ),
           ),
-          child: DefaultTextStyle(
-            style: context.type.body,
-            child: TapGuard(child: ToastHost(child: child!)),
-          ),
+          home: page,
         ),
-        home: page,
       ),
     ),
   );

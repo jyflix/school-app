@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/nav.dart';
+import '../../app/on_time.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'new_chat_page.dart';
@@ -81,6 +82,8 @@ class _ThreadTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // For "5 min ago".
+    watchMinute(context);
     final p = context.colors;
     final type = context.type;
     final chat = context.read<ChatStore>();
