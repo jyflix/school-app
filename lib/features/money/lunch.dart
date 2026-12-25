@@ -64,9 +64,8 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
   int _turns = 0;
 
   /// Where each dish stands on the menu of a day, and on the tray. Two menus are
-  /// on screen for a moment when the student or the day changes, even two of the
-  /// same day for someone who goes there and back, so every menu has keys of its
-  /// own.
+  /// on screen for a moment when the day changes, even two of the same day for
+  /// someone who goes there and back, so every menu has keys of its own.
   final _onMenu = <(String, DateTime, int, String), GlobalKey>{};
   final _onTray = <String, GlobalKey>{};
   final _hops = <_Hop>[];
@@ -290,6 +289,9 @@ class _OrderLunchPageState extends State<OrderLunchPage> {
               open: can,
             ),
             AnimatedSwitcher(
+              // The page slides over to another child, and their menu with it.
+              // Only the menus of two days fade into each other.
+              key: ValueKey(student.id),
               duration: context.motion(Motion.base),
               switchInCurve: Motion.enter,
               switchOutCurve: Motion.exit,

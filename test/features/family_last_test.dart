@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/money/lunch_menu.dart';
 import 'package:school_app/features/teaching/register_seat.dart';
 
 import '../support/harness.dart';
@@ -422,6 +423,96 @@ void main() {
     await openPage(tester, s, Feature.today, as: Cast.anita);
     expect(find.textContaining('joined the class'), findsNothing);
     expect(find.text('Came in at 10:24 am.'), findsOne);
+  });
+
+  group('a lunch that is only changed', () {
+    final thursday = DateTime(2026, 3, 19);
+    final money = Fmt(now: _tuesday, use24Hour: false, currency: r'$').money;
+    late School s;
+    late Dish first, second;
+
+    Future<void> tap(WidgetTester tester, String text) =>
+        press(tester, find.text(text), 900);
+
+    /// Lunch for Maya, who has one dish ordered for tomorrow and now has two on
+    /// the tray. The page is turned to the day after.
+    Future<void> open(WidgetTester tester) async {
+      s = demoSchool();
+      first = safe(s, Cast.maya, _wednesday);
+      second = safe(s, Cast.maya, _wednesday, 1);
+      expect(s.canteen.order(Cast.maya, _wednesday, [first.id]), isNull);
+      await openPage(
+        tester,
+        s,
+        Feature.canteen,
+        as: Cast.anita,
+        arg: Cast.maya,
+      );
+      await tap(tester, '18');
+      await tap(tester, second.name);
+      await tap(tester, '19');
+    }
+
+    testWidgets('is not offered as a new one from another day', (tester) async {
+      await open(tester);
+      final price = money(first.price + second.price);
+      await press(tester, find.text('Change lunch for tomorrow to $price'));
+      expect(s.canteen.orderFor(Cast.maya, _wednesday)!.dishIds, [
+        first.id,
+        second.id,
+      ]);
+    });
+
+    testWidgets('comes with others for what is still to pay', (tester) async {
+      await open(tester);
+      final before = s.canteen.balance(Cast.maya);
+      final dish = safe(s, Cast.maya, thursday);
+      await tap(tester, dish.name);
+      final cost = second.price + dish.price;
+      await press(tester, find.text('Order 2 lunches for ${money(cost)}'));
+      expect(s.canteen.balance(Cast.maya), before - cost);
+    });
+
+    testWidgets('may give money back', (tester) async {
+      await open(tester);
+      // Tacos and corn for $5.90, and then without the tacos.
+      expect(
+        s.canteen.order(Cast.maya, thursday, ['d-taco', 'd-corn']),
+        isNull,
+      );
+      await settle(tester, 600);
+      final before = s.canteen.balance(Cast.maya);
+      await tap(tester, s.canteen.dish('d-taco').name);
+      await press(tester, find.text('Change 2 lunches'));
+      expect(
+        s.canteen.balance(Cast.maya),
+        before - second.price + s.canteen.dish('d-taco').price,
+      );
+    });
+  });
+
+  testWidgets('the menu of one child never lies on that of the other', (
+    tester,
+  ) async {
+    await openPage(
+      tester,
+      demoSchool(),
+      Feature.canteen,
+      as: Cast.anita,
+      arg: Cast.leo,
+    );
+    await tester.tap(find.text('Maya'));
+    for (var ms = 0; ms < 400; ms += 40) {
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(find.byType(LunchMenu), findsOne, reason: '$ms ms');
+    }
+    // Days still fade into each other.
+    await tester.tap(find.text('18'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(find.byType(LunchMenu), findsExactly(2));
+    await settle(tester, 600);
+    expect(find.byType(LunchMenu), findsOne);
   });
 
   group('a lunch that is not ordered when orders close', () {
