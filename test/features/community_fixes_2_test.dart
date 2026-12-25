@@ -359,6 +359,73 @@ void main() {
     expect(find.text('Start a club'), findsOneWidget);
   });
 
+  testWidgets('a poll closes on the page, and a late vote is not dropped', (
+    tester,
+  ) async {
+    final (school, wait) = tickingSchool();
+    final ask = school.community.createPoll(
+      question: 'Trip to the coast or the hills?',
+      options: const ['Coast', 'Hills'],
+      authorId: Cast.okafor,
+      closesAt: tuesday.add(const Duration(minutes: 1)),
+    );
+    await _open(tester, school, Feature.polls, as: Cast.maya);
+    expect(find.text('Closes today. For everyone.'), findsOneWidget);
+
+    // Its time comes, and the page has not noticed yet.
+    wait(const Duration(minutes: 1));
+    await tester.tap(find.text('Hills'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('This poll has just closed.'), findsOneWidget);
+    expect(
+      school.community.pollsFor(Cast.maya).firstWhere((p) => p.id == ask.id),
+      isA<Poll>().having((p) => p.votes, 'votes', isEmpty),
+    );
+
+    // Nobody has to touch the page for it to show.
+    school.clock.wake();
+    await settle(tester);
+    expect(find.text('Closed today.'), findsOneWidget);
+  });
+
+  testWidgets('whoever asked can take a poll back', (tester) async {
+    await _open(tester, s, Feature.polls, as: Cast.okafor);
+    final ask = s.community.createPoll(
+      question: 'Trip to the coast or the hills?',
+      options: const ['Coast', 'Hills'],
+      authorId: Cast.okafor,
+      closesAt: DateTime(2026, 3, 20, 15),
+    );
+    s.community.vote(ask.id, Cast.maya, 1);
+    for (final (who, offered) in [
+      (Cast.maya, false),
+      (Cast.zhang, false),
+      (Cast.okafor, true),
+      (Cast.cho, true),
+    ]) {
+      await _open(tester, s, Feature.polls, as: who);
+      final card = find.ancestor(
+        of: find.text(ask.question),
+        matching: find.byWidgetPredicate(
+          (w) => '${w.runtimeType}' == 'PollView',
+        ),
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Take the poll back')),
+        offered ? findsOneWidget : findsNothing,
+        reason: who,
+      );
+    }
+    await _look(tester, s, 'poll-mine', Feature.polls, as: Cast.okafor);
+    await _tap(tester, find.text('Take the poll back'));
+    await shot(tester, 'poll-back');
+    expect(find.textContaining('1 vote'), findsWidgets);
+    await _tap(tester, find.text('Take the poll back').last);
+    expect(find.text(ask.question), findsNothing);
+    expect(find.text('Poll taken back'), findsOneWidget);
+    expect(s.inbox.forPerson(Cast.maya).first.title, 'A poll was taken back');
+  });
+
   group('writing begun in a sheet is not lost', () {
     // The page, what opens the sheet, and its title.
     final sheets = <String, (Feature, String, String?, String, String)>{
