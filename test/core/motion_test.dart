@@ -217,12 +217,8 @@ void main() {
     await tester.tap(clear);
     await tester.pump();
     final heights = <double>[];
-    double extent() => tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .maxScrollExtent;
     for (var i = 0; i < 12; i++) {
-      heights.add(extent());
+      heights.add(tester.getSize(find.byType(FoldingColumn).first).height);
       await tester.pump(const Duration(milliseconds: 30));
     }
     expect(

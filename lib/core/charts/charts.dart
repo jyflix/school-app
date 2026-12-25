@@ -189,27 +189,24 @@ class ChartLegend extends StatelessWidget {
   );
 }
 
-/// Rounds an axis to friendly steps that cover [low] to [high].
+/// Rounds an axis to friendly steps that cover [low] to [high]. A chart of
+/// things that are counted takes [whole] steps: there is no half a student.
 ({double low, double high, double step}) niceAxis(
   double low,
   double high, {
   int ticks = 4,
+  bool whole = false,
 }) {
   if (high <= low) high = low + 1;
   final rough = (high - low) / ticks;
   final power = math.pow(10, (math.log(rough) / math.ln10).floor()).toDouble();
-  final unit = rough / power;
   final step =
-      (unit <= 1
-          ? 1
-          : unit <= 2
-          ? 2
-          : unit <= 2.5
-          ? 2.5
-          : unit <= 5
-          ? 5
-          : 10) *
-      power;
+      [
+        for (final unit in const [1, 2, 2.5, 5, 10, 20]) unit * power,
+      ].firstWhere(
+        (s) => s >= rough * .999 && (!whole || s % 1 == 0),
+        orElse: () => 1,
+      );
   return (
     low: (low / step).floorToDouble() * step,
     high: (high / step).ceilToDouble() * step,
@@ -276,6 +273,7 @@ class _PlotState extends State<_Plot> {
     final axis = niceAxis(
       widget.low ?? (widget.kind == _Kind.bars ? math.min(0, bottom) : bottom),
       widget.high ?? top,
+      whole: values.every((v) => v % 1 == 0),
     );
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
     final axisStyle = type.caption.copyWith(fontSize: 12, height: 1.2);
