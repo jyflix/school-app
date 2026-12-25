@@ -6,21 +6,24 @@ import 'bus_times.dart';
 import 'directory_store.dart';
 import 'front_desk_store.dart';
 import 'inbox_store.dart';
+import 'route_drivers.dart';
 import 'store.dart';
 
 /// Bus routes, live trips, calls for help and vehicle checks.
-class TransportStore extends SchoolStore with AlarmRecords {
+class TransportStore extends SchoolStore with RouteDrivers, AlarmRecords {
   TransportStore(
     super.clock, {
     required this.directory,
     required this.inbox,
     required this.attendance,
     required this.frontDesk,
-    required this.routes,
+    required List<BusRoute> routes,
     required List<Trip> trips,
     required List<VehicleCheck> checks,
   }) : _trips = {for (final t in trips) t.id: t},
-       _checks = [...checks];
+       _checks = [...checks] {
+    openRoutes(routes);
+  }
 
   @override
   final DirectoryStore directory;
@@ -28,7 +31,6 @@ class TransportStore extends SchoolStore with AlarmRecords {
   final InboxStore inbox;
   final AttendanceStore attendance;
   final FrontDeskStore frontDesk;
-  final List<BusRoute> routes;
 
   /// The demo has no GPS, so a bus drives itself to the next stop in this many
   /// seconds. With a real tracker, replace [legProgress] with its position.
@@ -56,11 +58,6 @@ class TransportStore extends SchoolStore with AlarmRecords {
   /// somebody is known to have heard news. See [tickOn], [timeAt] and [_news].
   Map<String, DateTime> _ticks = {};
 
-  @override
-  BusRoute route(String id) => routes.firstWhere((r) => r.id == id);
-
-  BusRoute? routeOfDriver(String driverId) =>
-      routes.where((r) => r.driverId == driverId).firstOrNull;
   BusRoute? routeOfStudent(String studentId) {
     final id = directory.student(studentId).routeId;
     return id == null ? null : routes.where((r) => r.id == id).firstOrNull;
@@ -114,6 +111,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
   BusStop currentStop(Trip trip) => stopsFor(trip)[trip.stopIndex];
   bool isLastStop(Trip trip) => trip.stopIndex >= stopsFor(trip).length - 1;
 
+  @override
   List<Student> riders(String routeId, {String? stopId}) =>
       directory.students
           .where(
@@ -319,7 +317,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
       link: link,
       about: about,
     );
-    tell([route(t.routeId).driverId], '${s.name} is', 'riders');
+    tell([?driverOf(route(t.routeId))?.id], '${s.name} is', 'riders');
     tell(s.guardianIds, '${s.firstName} is', 'bus:${t.routeId}');
     tell([studentId], 'You are', 'bus:${t.routeId}');
   }
@@ -514,6 +512,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
     'trips': [for (final t in _trips.values) t.toJson()],
     'checks': [for (final c in _checks) c.toJson()],
     'alarms': alarmsToJson(),
+    'drivers': driversToJson(),
     'ticks': {for (final e in _ticks.entries) e.key: e.value.toIso8601String()},
   };
 
@@ -522,6 +521,7 @@ class TransportStore extends SchoolStore with AlarmRecords {
     _trips = {for (final t in json.list('trips', Trip.fromJson)) t.id: t};
     _checks = json.list('checks', VehicleCheck.fromJson);
     restoreAlarms(json);
+    restoreDrivers(json);
     final ticks = json.object('ticks');
     _ticks = {for (final id in ticks.keys) id: ticks.date(id)};
   });

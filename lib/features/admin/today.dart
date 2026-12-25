@@ -107,6 +107,11 @@ class _Decisions extends StatelessWidget {
       for (final c in community.clubs)
         if (community.leaderOf(c) == null) c,
     ];
+    final transport = context.watch<TransportStore>();
+    final buses = [
+      for (final r in transport.routes)
+        if (transport.driverOf(r) == null) r,
+    ];
     final leave = [...context.watch<LeaveStore>().pendingFor(me.id)]
       ..sort((a, b) => a.from.compareTo(b.from));
     final waitingFamilies = [
@@ -155,6 +160,18 @@ class _Decisions extends StatelessWidget {
               '${_left(directory, {for (final c in alone) c.homeroomTeacherId})}',
           feature: Feature.school,
           arg: 'classes',
+        ),
+      if (buses.isNotEmpty)
+        _Decision(
+          count: buses.length,
+          title: buses.length == 1
+              ? 'bus has no driver'
+              : 'buses have no driver',
+          detail:
+              '${Fmt.list([for (final r in buses) r.name])}. '
+              '${_left(directory, {for (final r in buses) r.driverId})}',
+          feature: Feature.transport,
+          arg: buses.length == 1 ? buses.single.id : null,
         ),
       if (clubs.isNotEmpty)
         _Decision(

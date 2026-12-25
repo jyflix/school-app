@@ -56,6 +56,7 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
     for (final c in context.read<CommunityStore>().clubs)
       if (c.leadId == person.id) c.name,
   ];
+  final route = context.read<TransportStore>().routeOfDriver(person.id);
   final sure = await confirm(
     context,
     title: 'Mark ${person.displayName} as left?',
@@ -73,6 +74,7 @@ Future<bool> markAsLeft(BuildContext context, Person person) async {
       if (clubs.isNotEmpty)
         '${Fmt.list(clubs)} will need someone to run '
             '${clubs.length == 1 ? 'it' : 'them'}.',
+      if (route != null) 'The ${route.name} will need a new driver.',
       if (lessons > 0)
         'Their ${Fmt.count(lessons, 'lesson')} a week '
             '${lessons == 1 ? 'needs' : 'need'} cover until you give '

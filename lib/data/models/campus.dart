@@ -243,6 +243,15 @@ final class BusRoute {
     return null;
   }
 
+  BusRoute copyWith({String? driverId}) => BusRoute(
+    id: id,
+    name: name,
+    plate: plate,
+    driverId: driverId ?? this.driverId,
+    capacity: capacity,
+    stops: stops,
+  );
+
   Json toJson() => {
     'id': id,
     'name': name,

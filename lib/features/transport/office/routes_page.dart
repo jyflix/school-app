@@ -22,6 +22,7 @@ class RoutesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     watchAway(context);
+    context.watch<DirectoryStore>();
     final transport = context.watch<TransportStore>();
     final now = context.watch<SchoolClock>().now;
     final trips = [
@@ -188,7 +189,7 @@ class _RouteTile extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final color = routeColor(context, transport, route.id);
-    final driver = context.read<DirectoryStore>().find(route.driverId)!;
+    final driver = transport.driverOf(route);
     final live = trip.state == TripState.running;
     final riders = transport.riders(route.id).length;
     final seats = live
@@ -219,7 +220,10 @@ class _RouteTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 2),
-            Text('${driver.displayName}, ${route.plate}', style: type.small),
+            Text(
+              [?driver?.displayName, route.plate].join(', '),
+              style: type.small,
+            ),
             const SizedBox(height: 8),
             RouteStrip(
               trip: trip,
@@ -258,6 +262,12 @@ class _RouteTile extends StatelessWidget {
     final check = transport.checkToday(route.id);
     final today = sameDay(trip.date, transport.now);
     return [
+      if (transport.driverOf(route) == null)
+        const FullTag(
+          'No driver yet',
+          icon: Symbols.person_off_rounded,
+          tone: Tone.warn,
+        ),
       if (delayWords(trip) case final late?)
         FullTag(late, icon: Symbols.schedule_rounded, tone: Tone.warn),
       if (check != null && !check.allClear)

@@ -5,7 +5,7 @@ import '../../../app/child_switch.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../map/bus_tracker.dart';
-import '../shared/contact_row.dart';
+import '../shared/driver_row.dart';
 import '../shared/plate.dart';
 import '../shared/route_map.dart';
 import '../shared/stop_line.dart';
@@ -116,10 +116,7 @@ class _BusPageState extends State<BusPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ContactRow(
-                context.read<DirectoryStore>().find(ride.route.driverId)!,
-                detail: 'Drives the ${ride.route.name}',
-              ),
+              DriverRow(ride.route, detail: 'Drives the ${ride.route.name}'),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 12,
@@ -261,7 +258,9 @@ class _Travelling extends StatelessWidget {
       padding: const EdgeInsets.only(top: 10),
       child: SwitchRow(
         title: '${rider.firstName} takes the bus $when',
-        subtitle: skipped
+        subtitle: ride.transport.driverOf(ride.route) == null
+            ? null
+            : skipped
             ? 'The driver knows not to wait.'
             : 'Turn this off and the driver is told.',
         value: !skipped,

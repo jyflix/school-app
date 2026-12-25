@@ -110,37 +110,35 @@ class ClubPage extends StatelessWidget {
             ],
           ),
         ),
-        if (lead != null)
-          Section(
-            title: 'Run by',
-            child: PersonTile(
-              lead,
-              onTap: lead.id == me.id
-                  ? null
-                  : () => context.open(Feature.directory, arg: lead.id),
-            ),
-          )
-        else
-          Section(
-            title: 'Needs someone to run it',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        Section(
+          title: lead == null ? 'Needs someone to run it' : 'Run by',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (lead == null)
                 Text(
                   '${directory.nameOf(club.leadId)} has left the school.',
                   style: context.type.body,
+                )
+              else
+                PersonTile(
+                  lead,
+                  onTap: lead.id == me.id
+                      ? null
+                      : () => context.open(Feature.directory, arg: lead.id),
                 ),
-                if (principal) ...[
-                  const SizedBox(height: 14),
-                  AppButton(
-                    'Choose someone',
-                    kind: ButtonKind.soft,
-                    onPressed: () => _choose(context, club),
-                  ),
-                ],
+              if (principal) ...[
+                SizedBox(height: lead == null ? 14 : 4),
+                AppButton(
+                  lead == null ? 'Choose someone' : 'Choose someone else',
+                  kind: lead == null ? ButtonKind.soft : ButtonKind.plain,
+                  small: lead != null,
+                  onPressed: () => _choose(context, club),
+                ),
               ],
-            ),
+            ],
           ),
+        ),
         if (!family)
           Section(
             title: Fmt.count(taken, 'member'),
@@ -180,7 +178,7 @@ class ClubPage extends StatelessWidget {
       title: 'Who runs ${club.name}?',
       from: [
         for (final s in byLastName(context.read<DirectoryStore>().staffMembers))
-          if (runsClubs(s.role)) s,
+          if (runsClubs(s.role) && s.id != club.leadId) s,
       ],
     );
     if (person == null || !context.mounted) return;
@@ -191,7 +189,7 @@ class ClubPage extends StatelessWidget {
     Toast.show(
       context,
       '${person.id == me ? 'You run' : '${person.displayName} runs'} '
-      '${club.name} now',
+      '${club.name}',
       action: 'Undo',
       onAction: () => community.giveClub(club.id, club.leadId, by: me),
     );

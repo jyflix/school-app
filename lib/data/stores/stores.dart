@@ -4,7 +4,6 @@ export 'bus_riders.dart';
 export 'bus_times.dart';
 export 'canteen_store.dart';
 export 'chat_store.dart';
-export 'clubs.dart';
 export 'community_store.dart';
 export 'directory_store.dart';
 export 'exam_store.dart';
