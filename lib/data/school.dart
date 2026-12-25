@@ -95,6 +95,7 @@ class School {
       clock,
       directory: directory,
       inbox: inbox,
+      attendance: attendance,
       exams: tests.exams,
       papers: tests.papers,
       marks: tests.marks,

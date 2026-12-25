@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import 'attendance_store.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
@@ -8,6 +9,7 @@ class ExamStore extends SchoolStore {
     super.clock, {
     required this.directory,
     required this.inbox,
+    required this.attendance,
     required List<Exam> exams,
     required List<ExamPaper> papers,
     required Map<String, Map<String, double>> marks,
@@ -17,6 +19,7 @@ class ExamStore extends SchoolStore {
 
   final DirectoryStore directory;
   final InboxStore inbox;
+  final AttendanceStore attendance;
 
   List<Exam> _exams;
   List<ExamPaper> _papers;
@@ -56,11 +59,8 @@ class ExamStore extends SchoolStore {
   Map<String, double> marksFor(String paperId) =>
       Map.unmodifiable(_marks[paperId] ?? const {});
 
-  double average(String paperId) {
-    final scores = _marks[paperId]?.values ?? const <double>[];
-    if (scores.isEmpty) return 0;
-    return scores.reduce((a, b) => a + b) / scores.length;
-  }
+  /// The average mark on a paper, or null while nobody has one.
+  double? average(String paperId) => _mean([...marksFor(paperId).values]);
 
   /// Who a paper is for: everyone with a mark on it, and everyone in the class
   /// who should have one. That leaves out students who sat the subject with
@@ -80,6 +80,20 @@ class ExamStore extends SchoolStore {
       for (final s in directory.students)
         if (s.classId != paper.classId && marked.contains(s.id)) s,
     ];
+  }
+
+  /// Whether a paper is waiting for marks. Once the results are out, students
+  /// who were away that day no longer count: they may never sit it.
+  bool needsMarks(ExamPaper paper) {
+    final released = exam(paper.examId).published;
+    return sitting(paper).any(
+      (s) =>
+          mark(paper.id, s.id) == null &&
+          switch (attendance.markFor(s.id, paper.startsAt)) {
+            AttendanceMark.absent || AttendanceMark.excused => !released,
+            _ => true,
+          },
+    );
   }
 
   /// The papers of one exam that a student has a mark for. The marks are
@@ -115,7 +129,7 @@ class ExamStore extends SchoolStore {
         ReportLine(
           paper: p,
           score: score,
-          classAverage: average(p.id),
+          classAverage: average(p.id)!,
           rank: 1 + _marks[p.id]!.values.where((v) => v > score).length,
           outOf: _marks[p.id]!.length,
         ),
@@ -134,16 +148,19 @@ class ExamStore extends SchoolStore {
   static double? _mean(List<double> values) =>
       values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length;
 
-  /// Average overall percentage for a class.
-  double classOverall(String classId, String examId) {
-    final ps = papers(
-      examId: examId,
-      classId: classId,
-    ).where((p) => (_marks[p.id] ?? const {}).isNotEmpty).toList();
-    if (ps.isEmpty) return 0;
-    return ps.fold(0.0, (sum, p) => sum + average(p.id) / p.maxMarks * 100) /
-        ps.length;
-  }
+  /// Average overall percentage for a class, from the papers that have marks,
+  /// or null while none has.
+  double? classOverall(String classId, String examId) => _mean([
+    for (final p in papers(examId: examId, classId: classId))
+      if (average(p.id) case final double marks) marks / p.maxMarks * 100,
+  ]);
+
+  /// Average overall percentage for the school, from the classes that have
+  /// marks, or null while none has.
+  double? schoolOverall(String examId) => _mean([
+    for (final classId in {for (final p in papers(examId: examId)) p.classId})
+      ?classOverall(classId, examId),
+  ]);
 
   // Actions ------------------------------------------------------------------
 

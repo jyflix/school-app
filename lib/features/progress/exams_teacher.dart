@@ -42,11 +42,21 @@ class TeacherExams extends StatelessWidget {
         ],
       );
     }
-    // A paper can be marked from the day it is sat.
+    // A paper can be marked from the day it is sat, and stays here until the
+    // marks are in, even when the results have gone out before that.
     bool sat(Marking m) => !dayOf(m.paper.startsAt).isAfter(today);
     final toMark = [
+      for (final (:exam, :papers) in exams)
+        if ([
+              for (final m in papers)
+                if (!exam.published || sat(m) && store.needsMarks(m.paper)) m,
+            ]
+            case final open when open.any(sat))
+          (exam: exam, papers: open),
+    ];
+    final coming = [
       for (final e in exams)
-        if (!e.exam.published && e.papers.any(sat)) e,
+        if (!e.exam.published && !e.papers.any(sat)) e,
     ];
     final left = [
       for (final e in toMark)
@@ -57,21 +67,34 @@ class TeacherExams extends StatelessWidget {
     return PageFrame(
       title: Feature.exams.title,
       children: steady(context, [
-        _Lead(left: left, sat: toMark.isNotEmpty),
+        _Lead(left: left, sat: toMark.isNotEmpty, more: coming.isNotEmpty),
         for (final (:exam, :papers) in toMark)
           Section(
             title: exam.name,
-            child: Rows(
-              indent: 58,
-              children: [for (final m in papers) _ToMark(m)],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (exam.published)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      'The results are out, so a mark goes to the family as '
+                      'soon as you enter it.',
+                      style: context.type.small,
+                    ),
+                  ),
+                Rows(
+                  indent: 58,
+                  children: [for (final m in papers) _ToMark(m)],
+                ),
+              ],
             ),
           ),
-        for (final (:exam, :papers) in exams)
-          if (!exam.published && !papers.any(sat))
-            Section(
-              title: exam.name,
-              child: _Coming([for (final m in papers) m.paper]),
-            ),
+        for (final (:exam, :papers) in coming)
+          Section(
+            title: exam.name,
+            child: _Coming([for (final m in papers) m.paper]),
+          ),
         if (released.isNotEmpty)
           Section(
             title: 'Released',
@@ -99,12 +122,15 @@ void _gradebook(BuildContext context, ExamPaper paper) =>
     context.open(Feature.gradebook, arg: paper.id);
 
 class _Lead extends StatelessWidget {
-  const _Lead({required this.left, required this.sat});
+  const _Lead({required this.left, required this.sat, required this.more});
 
   final int left;
 
   /// Whether any of their papers are waiting to be released.
   final bool sat;
+
+  /// Whether any are still to be sat.
+  final bool more;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +139,7 @@ class _Lead extends StatelessWidget {
       return Note(
         sat
             ? 'Every mark is in. The school office releases the results.'
-            : 'Nothing to mark. Your next papers are below.',
+            : 'Nothing to mark.${more ? ' Your next papers are below.' : ''}',
         icon: Symbols.check_circle_rounded,
         tone: Tone.good,
       );
@@ -371,6 +397,10 @@ class _ReleasedState extends State<_Released> {
     final type = context.type;
     final store = context.watch<ExamStore>();
     final papers = widget.papers;
+    final marked = [
+      for (final p in papers)
+        if (store.average(p.id) case final double average) (p, average),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -407,14 +437,41 @@ class _ReleasedState extends State<_Released> {
           open: _open,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: RankedBars(
-              items: [
+            child: Column(
+              children: [
+                RankedBars(
+                  items: [
+                    for (final (paper, average) in marked)
+                      (_title(paper), average / paper.maxMarks),
+                  ],
+                  max: 1,
+                  format: Fmt.percent,
+                  onTap: (i) => _gradebook(context, marked[i].$1),
+                ),
                 for (final p in papers)
-                  (_title(p), store.average(p.id) / p.maxMarks),
+                  if (store.average(p.id) == null)
+                    Pressable(
+                      onTap: () => _gradebook(context, p),
+                      dip: .985,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _title(p),
+                                style: type.small.copyWith(
+                                  color: context.colors.ink,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Text('No marks yet', style: type.small),
+                          ],
+                        ),
+                      ),
+                    ),
               ],
-              max: 1,
-              format: Fmt.percent,
-              onTap: (i) => _gradebook(context, papers[i]),
             ),
           ),
         ),

@@ -7,6 +7,7 @@ import '../../data/data.dart';
 import 'exam_facts.dart';
 import 'exam_path.dart';
 import 'steady.dart';
+import 'still_marking.dart';
 
 /// One exam across the whole school: its days while it is coming, and how the
 /// classes did once it is released.
@@ -115,17 +116,23 @@ class _Averages extends StatelessWidget {
     final type = context.type;
     final store = context.watch<ExamStore>();
     final directory = context.watch<DirectoryStore>();
+    final school = store.schoolOverall(exam.id);
+    final open = [
+      for (final p in papers)
+        if (store.needsMarks(p)) store.marking(p),
+    ];
     final byClass = [
       for (final c in directory.classes)
-        if (papers.any((p) => p.classId == c.id))
-          (c.label, store.classOverall(c.id, exam.id) / 100),
+        if (store.classOverall(c.id, exam.id) case final double average)
+          (c.label, average / 100),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
     final bySubject = [
       for (final s in DirectoryStore.examSubjects)
         if ([
               for (final p in papers)
-                if (p.subjectId == s && store.marksFor(p.id).isNotEmpty)
-                  store.average(p.id) / p.maxMarks,
+                if (p.subjectId == s)
+                  if (store.average(p.id) case final double marks)
+                    marks / p.maxMarks,
             ]
             case final shares when shares.isNotEmpty)
           (
@@ -133,34 +140,58 @@ class _Averages extends StatelessWidget {
             shares.reduce((a, b) => a + b) / shares.length,
           ),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
-    final school = byClass.isEmpty
-        ? 0.0
-        : byClass.fold(0.0, (sum, c) => sum + c.$2) / byClass.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CountUp(
-                school * 100,
-                format: (v) => '${v.round()}%',
-                style: type.figure.copyWith(fontSize: 60),
-              ),
-              const SizedBox(height: 2),
-              Text('average across the school', style: type.body),
-            ],
+        if (school == null)
+          const EmptyState(
+            title: 'No marks yet',
+            message: 'The averages show up here as marks come in.',
+            compact: true,
+          )
+        else
+          MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CountUp(
+                  school,
+                  format: (v) => '${v.round()}%',
+                  style: type.figure.copyWith(fontSize: 60),
+                ),
+                const SizedBox(height: 2),
+                Text('average across the school', style: type.body),
+              ],
+            ),
           ),
-        ),
-        Section(
-          title: 'By class',
-          child: RankedBars(items: byClass, max: 1, format: Fmt.percent),
-        ),
-        Section(
-          title: 'By subject',
-          child: RankedBars(items: bySubject, max: 1, format: Fmt.percent),
-        ),
+        if (open.isNotEmpty)
+          Section(
+            title: 'Still marking',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${Fmt.count(open.length, 'paper')} '
+                  '${open.length == 1 ? 'has' : 'have'} marks missing, so the '
+                  'averages can still change. A family is told when a mark of '
+                  'theirs comes in.',
+                  style: type.small,
+                ),
+                const SizedBox(height: 6),
+                StillMarking(open),
+              ],
+            ),
+          ),
+        if (school != null) ...[
+          Section(
+            title: 'By class',
+            child: RankedBars(items: byClass, max: 1, format: Fmt.percent),
+          ),
+          Section(
+            title: 'By subject',
+            child: RankedBars(items: bySubject, max: 1, format: Fmt.percent),
+          ),
+        ],
       ],
     );
   }

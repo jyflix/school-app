@@ -27,8 +27,8 @@ class ClassAverage extends StatelessWidget {
       final paper = store
           .papers(examId: examId, classId: classId, subjectId: subjectId)
           .firstOrNull;
-      if (paper == null || store.marksFor(paper.id).isEmpty) return null;
-      return store.average(paper.id) / paper.maxMarks * 100;
+      final marks = paper == null ? null : store.average(paper.id);
+      return marks == null ? null : marks / paper!.maxMarks * 100;
     }
 
     final series = subjects.isEmpty

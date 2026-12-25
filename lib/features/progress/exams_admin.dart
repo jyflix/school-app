@@ -4,12 +4,12 @@ import 'package:provider/provider.dart';
 import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'ask_row.dart';
 import 'exam_facts.dart';
 import 'exam_form.dart';
 import 'exam_overview.dart';
 import 'marking_board.dart';
 import 'steady.dart';
+import 'still_marking.dart';
 
 /// Every exam in the school: what can be released, what is coming, and what is
 /// already out.
@@ -137,15 +137,26 @@ class _AdminExamsState extends State<AdminExams> {
                 for (final e in released)
                   RowTile(
                     title: e.exam.name,
-                    subtitle: e.exam.span(context.fmt),
+                    subtitle: [
+                      e.exam.span(context.fmt),
+                      if (e.papers
+                              .where((m) => store.needsMarks(m.paper))
+                              .length
+                          case final open when open > 0)
+                        '${Fmt.count(open, 'paper')} still to be marked',
+                    ].join(', '),
+                    maxSubtitleLines: 3,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          '${_average(store, e.papers).round()}%',
-                          style: context.type.number,
-                        ),
-                        const SizedBox(width: 6),
+                        if (store.schoolOverall(e.exam.id)
+                            case final double average) ...[
+                          Text(
+                            '${average.round()}%',
+                            style: context.type.number,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                         Icon(
                           Symbols.chevron_right_rounded,
                           size: 22,
@@ -160,15 +171,6 @@ class _AdminExamsState extends State<AdminExams> {
           ),
       ]),
     );
-  }
-
-  static double _average(ExamStore store, List<Marking> papers) {
-    final classes = {for (final m in papers) m.paper.classId};
-    return classes.fold(
-          0.0,
-          (sum, c) => sum + store.classOverall(c, papers.first.paper.examId),
-        ) /
-        classes.length;
   }
 
   static void _open(BuildContext context, Exam exam) =>
@@ -194,9 +196,11 @@ class _Ready extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    final done = papers.where((m) => m.complete).length;
     context.watch<DirectoryStore>();
-    final families = familiesOf(context.watch<ExamStore>().reported(exam.id));
+    final store = context.watch<ExamStore>();
+    final done = papers.where((m) => m.complete).length;
+    final open = papers.where((m) => store.needsMarks(m.paper)).toList();
+    final families = familiesOf(store.reported(exam.id));
     return Padding(
       padding: EdgeInsets.only(top: top),
       child: Column(
@@ -247,103 +251,40 @@ class _Ready extends StatelessWidget {
               style: type.body,
             ),
             const SizedBox(height: 14),
+          ],
+          // Whoever still has marks to enter can be asked after the release
+          // too.
+          if (open.isNotEmpty) ...[
+            Text('Still marking', style: type.heading),
+            const SizedBox(height: 4),
+            StillMarking(open),
+            const SizedBox(height: 16),
+          ] else if (!exam.published) ...[
+            const Note(
+              'Every mark is in.',
+              icon: Symbols.check_circle_rounded,
+              tone: Tone.good,
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (exam.published)
             AppButton(
               // Its own button, not the one below in another shape.
               key: const ValueKey('results'),
               'See the results',
               kind: ButtonKind.soft,
               onPressed: () => _AdminExamsState._open(context, exam),
-            ),
-          ] else ...[
-            _StillMarking(papers.where((m) => !m.complete).toList()),
-            const SizedBox(height: 16),
+            )
+          else
             AppButton(
               'Release results',
               icon: Symbols.send_rounded,
               wide: true,
-              kind: done == papers.length
-                  ? ButtonKind.primary
-                  : ButtonKind.soft,
+              kind: open.isEmpty ? ButtonKind.primary : ButtonKind.soft,
               onPressed: onRelease,
             ),
-          ],
         ],
       ),
-    );
-  }
-}
-
-/// Teachers with marks still to enter, and a way to ask each of them.
-class _StillMarking extends StatefulWidget {
-  const _StillMarking(this.papers);
-
-  final List<Marking> papers;
-
-  @override
-  State<_StillMarking> createState() => _StillMarkingState();
-}
-
-class _StillMarkingState extends State<_StillMarking> {
-  static const _few = 3;
-  bool _all = false;
-
-  /// `Science for 5A, 5B and 6A`, and the same for any other subject.
-  static String _bySubject(List<Marking> papers) {
-    final classes = <String, List<String>>{};
-    for (final m in papers) {
-      classes
-          .putIfAbsent(DirectoryStore.subject(m.paper.subjectId).name, () => [])
-          .add(m.paper.classId);
-    }
-    return [
-      for (final MapEntry(key: name, value: ids) in classes.entries)
-        '$name for ${Fmt.list(ids..sort())}',
-    ].join('. ');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.papers.isEmpty) {
-      return const Note(
-        'Every mark is in.',
-        icon: Symbols.check_circle_rounded,
-        tone: Tone.good,
-      );
-    }
-    final timetable = context.watch<TimetableStore>();
-    final directory = context.watch<DirectoryStore>();
-    final left = <String?, List<Marking>>{};
-    for (final m in widget.papers) {
-      final teacher = timetable.teacherFor(m.paper.classId, m.paper.subjectId);
-      left.putIfAbsent(teacher, () => []).add(m);
-    }
-    final teachers = left.entries.toList()
-      ..sort((a, b) => b.value.length.compareTo(a.value.length));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Still marking', style: context.type.heading),
-        const SizedBox(height: 4),
-        Rows(
-          indent: 58,
-          children: [
-            for (final MapEntry(key: id, value: papers)
-                in _all ? teachers : teachers.take(_few))
-              AskRow(
-                person: directory.find(id),
-                title: directory.find(id)?.displayName ?? 'No teacher',
-                subtitle: _bySubject(papers),
-              ),
-          ],
-        ),
-        if (teachers.length > _few)
-          AppButton(
-            _all ? 'Show fewer' : 'Show all ${teachers.length} teachers',
-            small: true,
-            kind: ButtonKind.plain,
-            onPressed: () => setState(() => _all = !_all),
-          ),
-      ],
     );
   }
 }

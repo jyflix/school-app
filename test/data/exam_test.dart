@@ -71,6 +71,31 @@ void main() {
     expect(s.inbox.forPerson(Cast.maya), hasLength(told));
   });
 
+  test('a paper nobody has marked has no average', () {
+    expect(s.exams.average('ex-unit2-7A-science'), isNull);
+    expect(s.exams.classOverall('7A', 'ex-final'), isNull);
+    expect(s.exams.average('ex-unit2-8B-science'), isNotNull);
+  });
+
+  test('a student who was away does not hold a released paper open', () {
+    final paper = s.exams.paper('ex-unit2-8B-science');
+    bool away(Student x) =>
+        s.attendance.markFor(x.id, paper.startsAt) == AttendanceMark.absent ||
+        s.attendance.markFor(x.id, paper.startsAt) == AttendanceMark.excused;
+    for (final x in s.exams.sitting(paper)) {
+      if (s.exams.mark(paper.id, x.id) == null && !away(x)) {
+        s.exams.setMark(paper.id, x.id, 70);
+      }
+    }
+    expect(s.exams.sitting(paper).where(away), isNotEmpty);
+    expect(s.exams.needsMarks(paper), isTrue);
+    s.exams.publish(paper.examId);
+    expect(s.exams.needsMarks(paper), isFalse);
+    // The others would.
+    s.exams.setMark(paper.id, Cast.maya, null);
+    expect(s.exams.needsMarks(paper), isTrue);
+  });
+
   group('a mark given after the results are out', () {
     late School s;
     setUp(() => s = demoSchool());

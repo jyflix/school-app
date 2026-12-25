@@ -69,7 +69,7 @@ Finding attendanceFinding(List<Week> weeks, DateTime today) {
 /// subject.
 List<ClassResult> classResults(ExamStore exams, String examId) => [
   for (final c in exams.directory.classes)
-    if (exams.classOverall(c.id, examId) case final average when average > 0)
+    if (exams.classOverall(c.id, examId) case final double average)
       (
         classId: c.id,
         average: average,
@@ -84,10 +84,10 @@ List<({String name, double average})> subjectResults(
   String classId,
 ) => [
   for (final paper in exams.papers(examId: examId, classId: classId))
-    if (exams.marksFor(paper.id).isNotEmpty)
+    if (exams.average(paper.id) case final double marks)
       (
         name: DirectoryStore.subject(paper.subjectId).name,
-        average: exams.average(paper.id) / paper.maxMarks * 100,
+        average: marks / paper.maxMarks * 100,
       ),
 ]..sort((a, b) => a.average.compareTo(b.average));
 
@@ -128,8 +128,7 @@ Map<int, List<double?>> gradeResults(ExamStore exams, List<Exam> published) {
   double? of(int grade, Exam exam) {
     final scores = [
       for (final c in exams.directory.classes)
-        if (c.grade == grade)
-          if (exams.classOverall(c.id, exam.id) case final v when v > 0) v,
+        if (c.grade == grade) ?exams.classOverall(c.id, exam.id),
     ];
     return scores.isEmpty
         ? null
