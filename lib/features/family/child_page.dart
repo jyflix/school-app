@@ -14,49 +14,48 @@ import 'leave_form.dart';
 /// Everything about one child: who they are at school, how they are doing, and
 /// the people who teach them.
 class ChildPage extends StatelessWidget {
-  const ChildPage({super.key});
+  const ChildPage({super.key, this.id});
+
+  /// The child a link is about.
+  final String? id;
 
   @override
-  Widget build(BuildContext context) {
-    final child = context.watch<SessionStore>().focusStudent;
+  Widget build(BuildContext context) =>
+      StudentScope(id: id, title: Feature.child.title, builder: _page);
+
+  Widget _page(BuildContext context, Student child) {
     final directory = context.watch<DirectoryStore>();
     final teacher = directory.homeroomTeacherOf(child.id);
     final own = classTeacher(directory, directory.classById(child.classId));
     return PageFrame(
       title: child.name,
-      children: [
+      children: slideToChild(child, [
         const ChildSwitch(),
-        SlideOnChange(
-          value: child.id,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ChildPortrait(child),
-              const SizedBox(height: 6),
-              _TeacherRow(
-                teacher,
-                leading: Avatar(teacher),
-                title: teacher.displayName,
-                subtitle: own == null
-                    ? 'Looks after ${child.classId} for now'
-                    : 'Class teacher of ${child.classId}',
-              ),
-            ],
-          ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ChildPortrait(child),
+            const SizedBox(height: 6),
+            _TeacherRow(
+              teacher,
+              leading: Avatar(teacher),
+              title: teacher.displayName,
+              subtitle: own == null
+                  ? 'Looks after ${child.classId} for now'
+                  : 'Class teacher of ${child.classId}',
+            ),
+          ],
         ),
-        SlideOnChange(value: child.id, child: _Figures(child)),
+        _Figures(child),
         _Shortcuts(child),
         Section(
           title: 'Recent merits',
           action: 'All',
           onAction: () => context.open(Feature.achievements, arg: child.id),
-          child: SlideOnChange(value: child.id, child: RecentMerits(child)),
+          child: RecentMerits(child),
         ),
-        Section(
-          title: 'Teachers',
-          child: SlideOnChange(value: child.id, child: _Teachers(child)),
-        ),
-      ],
+        Section(title: 'Teachers', child: _Teachers(child)),
+      ]),
     );
   }
 }
@@ -107,6 +106,8 @@ class _Figures extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final fmt = context.fmt;
+    // Homework becomes late on its own.
+    context.select((SchoolClock c) => c.minuteOfDay);
     final summary = context.watch<AttendanceStore>().summary(child.id);
     final exams = context.watch<ExamStore>();
     final homework = context.watch<HomeworkStore>();

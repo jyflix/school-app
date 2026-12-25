@@ -11,8 +11,6 @@ import 'fit.dart';
 import 'merit_list.dart';
 import 'pin.dart';
 import 'pin_viewer.dart';
-import 'steady.dart';
-import 'student_scope.dart';
 
 /// A student's badges, pinned to a felt board, with the ones still being made
 /// and the merit points below.
@@ -51,7 +49,7 @@ class _Badges extends StatelessWidget {
     return PageFrame(
       title: Feature.achievements.title,
       subtitle: session.role.isStaff ? student.name : null,
-      children: steady(context, [
+      children: slideToChild(student, [
         if (session.role == Role.parent) const ChildSwitch(),
         PinBoard(
           key: ValueKey(student.id),

@@ -27,6 +27,9 @@ Color paperEdge(Palette p) =>
 DateTime atMinute(DateTime day, int minute) =>
     DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
 
+/// The minute of the day a moment is in.
+int minuteOf(DateTime at) => at.hour * 60 + at.minute;
+
 /// A row with one button. The button drops below the text when text is large.
 class ActionRow extends StatelessWidget {
   const ActionRow({
@@ -176,57 +179,6 @@ class DateLeaf extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Slides its child in from the side when [value] changes, so that it is plain
-/// the page is now about someone else. It does nothing the first time.
-class SlideOnChange extends StatefulWidget {
-  const SlideOnChange({super.key, required this.value, required this.child});
-
-  final Object value;
-  final Widget child;
-
-  @override
-  State<SlideOnChange> createState() => _SlideOnChangeState();
-}
-
-class _SlideOnChangeState extends State<SlideOnChange>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: Motion.slow,
-    value: 1,
-  );
-
-  @override
-  void didUpdateWidget(SlideOnChange old) {
-    super.didUpdateWidget(old);
-    if (old.value != widget.value && !context.calm) {
-      _controller.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    child: widget.child,
-    builder: (context, child) {
-      final t = Motion.enter.transform(_controller.value);
-      return Opacity(
-        opacity: t.clamp(0, 1),
-        child: Transform.translate(
-          offset: Offset(28 * (1 - t), 0),
-          child: child,
-        ),
-      );
-    },
-  );
 }
 
 /// What is wrong and how to fix it, next to a control that is not a text field.

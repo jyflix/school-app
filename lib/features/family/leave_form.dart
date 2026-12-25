@@ -99,7 +99,8 @@ class _LeaveFormState extends State<LeaveForm> {
     final directory = context.watch<DirectoryStore>();
     final today = context.select((SchoolClock c) => c.today);
     final me = session.me;
-    final Person who = me is Guardian ? session.focusStudent : me;
+    final child = me is Guardian ? session.focusStudent : null;
+    final who = child ?? me;
     final asked = [
       for (final r in context.watch<LeaveStore>().madeBy(me.id))
         if (r.personId == who.id) r,
@@ -140,7 +141,7 @@ class _LeaveFormState extends State<LeaveForm> {
           icon: Symbols.send_rounded,
           onPressed: () => _send(who, asked),
         ),
-        children: [
+        children: slideToChild(child, [
           const ChildSwitch(padding: EdgeInsets.only(bottom: 6)),
           Section(
             title: 'What for',
@@ -245,7 +246,7 @@ class _LeaveFormState extends State<LeaveForm> {
               ],
             ),
           ),
-        ],
+        ]),
       ),
     );
   }

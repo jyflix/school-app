@@ -6,7 +6,6 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'attendance_facts.dart';
-import 'steady.dart';
 
 /// One student's term: how often they were in, and every day of it.
 class StudentAttendance extends StatelessWidget {
@@ -36,7 +35,7 @@ class StudentAttendance extends StatelessWidget {
               onPressed: () => context.open(Feature.leave),
             )
           : null,
-      children: steady(context, [
+      children: slideToChild(student, [
         if (role == Role.parent) const ChildSwitch(),
         _TodayMark(
           name: role == Role.student ? null : student.firstName,

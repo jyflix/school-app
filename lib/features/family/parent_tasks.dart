@@ -38,7 +38,10 @@ class ParentTask {
   /// What a child needs from their parent now, most pressing first.
   static List<ParentTask> of(BuildContext context, Student child) {
     final fmt = context.fmt;
-    final today = context.select((SchoolClock c) => c.today);
+    // Homework is late from its hour, not from the next day.
+    final (today, _) = context.select(
+      (SchoolClock c) => (c.today, c.minuteOfDay),
+    );
     final attendance = context.watch<AttendanceStore>();
     final leave = context.watch<LeaveStore>();
     final family = context.watch<FamilyStore>();
@@ -96,7 +99,9 @@ class ParentTask {
           ParentTask(
             icon: Feature.homework.icon,
             title: h.title,
-            detail: 'Homework, ${dueIn(h.dueOn)}',
+            detail:
+                'Homework, was due '
+                '${sameDay(h.dueOn, today) ? 'at ${fmt.time(h.dueOn)}' : fmt.dayInline(h.dueOn)}',
             action: 'See it',
             kind: TaskKind.homework,
             late: true,

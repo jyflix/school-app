@@ -18,10 +18,11 @@ import 'rider_status.dart';
 /// The school bus as a family sees it: when it comes, where it is, and whether
 /// their child is on it.
 class BusPage extends StatefulWidget {
-  const BusPage({super.key, this.routeId});
+  const BusPage({super.key, this.link});
 
-  /// The route a message was about.
-  final String? routeId;
+  /// What a message was about: `<route>`, or `<route>/<student>` when it is
+  /// about one rider.
+  final String? link;
 
   @override
   State<BusPage> createState() => _BusPageState();
@@ -29,39 +30,26 @@ class BusPage extends StatefulWidget {
 
 class _BusPageState extends State<BusPage> {
   /// Null once the reader has asked for their own bus instead.
-  late String? _asked = widget.routeId;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showWhoItIsAbout());
-  }
-
-  /// A message about a route is about the child who rides it.
-  void _showWhoItIsAbout() {
-    if (!mounted || _asked == null) return;
-    final session = context.read<SessionStore>();
-    if (session.role != Role.parent) return;
-    if (session.focusStudent.routeId == _asked) return;
-    final rides = context
-        .read<DirectoryStore>()
-        .childrenOf(session.me.id)
-        .where((c) => c.routeId == _asked)
-        .firstOrNull;
-    if (rides != null) session.pickChild(rides.id);
-  }
+  late String? _asked = widget.link;
 
   @override
   Widget build(BuildContext context) {
-    watchAway(context);
-    final session = context.watch<SessionStore>();
-    final rider = session.focusStudent;
-    final self = session.role == Role.student;
-    final transport = context.watch<TransportStore>();
+    final link = _asked?.split('/');
+    final route = link?.first;
+    return StudentScope(
+      id: link?.elementAtOrNull(1),
+      // A message about a route is about whoever rides it.
+      where: route == null ? null : (c) => c.routeId == route,
+      title: 'School bus',
+      otherwise: route == null ? null : (context) => _notMine(context, route),
+      builder: _page,
+    );
+  }
 
-    if (_asked case final asked? when asked != rider.routeId) {
-      return _notMine(context, transport, asked, rider, self: self);
-    }
+  Widget _page(BuildContext context, Student rider) {
+    watchAway(context);
+    final self = context.watch<SessionStore>().role == Role.student;
+    final transport = context.watch<TransportStore>();
     final ride = Ride.of(context, rider);
     if (ride == null) return NoBusPage(rider: rider, self: self);
 
@@ -72,7 +60,7 @@ class _BusPageState extends State<BusPage> {
     return PageFrame(
       title: 'School bus',
       subtitle: ride.route.name,
-      children: [
+      children: slideToChild(rider, [
         const ChildSwitch(),
         // When the bus comes is not what matters about a child who is not on it.
         if (away)
@@ -136,22 +124,23 @@ class _BusPageState extends State<BusPage> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 
-  Widget _notMine(
-    BuildContext context,
-    TransportStore transport,
-    String asked,
-    Student rider, {
-    required bool self,
-  }) {
-    final route = transport.routes.where((r) => r.id == asked).firstOrNull;
+  Widget _notMine(BuildContext context, String asked) {
+    final session = context.watch<SessionStore>();
+    final rider = session.focusStudent;
+    final self = session.role == Role.student;
+    final route = context
+        .watch<TransportStore>()
+        .routes
+        .where((r) => r.id == asked)
+        .firstOrNull;
     final who = self ? 'You are' : '${rider.firstName} is';
     return PageFrame(
       title: 'School bus',
-      children: [
+      children: slideToChild(rider, [
         const ChildSwitch(),
         EmptyState(
           title: route == null
@@ -164,7 +153,7 @@ class _BusPageState extends State<BusPage> {
           action: self ? 'Show my bus' : 'Show ${rider.firstName}’s bus',
           onAction: () => setState(() => _asked = null),
         ),
-      ],
+      ]),
     );
   }
 }

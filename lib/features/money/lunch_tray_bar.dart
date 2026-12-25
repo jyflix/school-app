@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +7,26 @@ import '../../data/data.dart';
 import 'bits.dart';
 import 'lunch_menu.dart' show clashLine;
 import 'wallet.dart';
+
+/// One student's lunch for a day as it stands on the tray, beside what is
+/// ordered.
+typedef LunchTray = ({
+  String studentId,
+  DateTime day,
+  List<Dish> dishes,
+  MealOrder? order,
+});
+
+extension TraySums on LunchTray {
+  bool get isChanged =>
+      !setEquals({for (final d in dishes) d.id}, {...?order?.dishIds});
+
+  int get price => dishes.fold(0, (sum, d) => sum + d.price);
+
+  /// What it takes out of the wallet. Less than nothing when it is cheaper than
+  /// what was ordered before.
+  int get cost => price - (order?.total ?? 0);
+}
 
 /// The bottom of the lunch page: the tray, what it comes to, and the one thing
 /// to do next with it.
@@ -18,6 +39,7 @@ class LunchTrayBar extends StatelessWidget {
     required this.canChange,
     required this.closed,
     required this.dishes,
+    required this.others,
     required this.tray,
     required this.onDone,
   });
@@ -34,18 +56,16 @@ class LunchTrayBar extends StatelessWidget {
 
   /// What is on the tray now.
   final List<Dish> dishes;
+
+  /// Trays filled for other days and not ordered yet. They go with this one.
+  final List<LunchTray> others;
   final Widget tray;
 
-  /// Called once the order matches the tray, or has been cancelled.
-  final VoidCallback onDone;
+  /// Called once the order for a day matches its tray, or has been cancelled.
+  final ValueChanged<DateTime> onDone;
 
-  int get _total => dishes.fold(0, (sum, d) => sum + d.price);
-
-  bool get _changed {
-    final ids = {for (final d in dishes) d.id};
-    final ordered = {...?order?.dishIds};
-    return ids.length != ordered.length || !ids.containsAll(ordered);
-  }
+  LunchTray get _this =>
+      (studentId: student.id, day: day, dishes: dishes, order: order);
 
   @override
   Widget build(BuildContext context) => Column(
@@ -71,7 +91,7 @@ class LunchTrayBar extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerEnd,
                   child: Odometer(
-                    context.fmt.money(_total),
+                    context.fmt.money(_this.price),
                     style: context.type.figure.copyWith(fontSize: 26),
                   ),
                 ),
@@ -91,9 +111,10 @@ class LunchTrayBar extends StatelessWidget {
     final canteen = context.watch<CanteenStore>();
     final on = fmt.dayInline(day);
     final order = this.order;
-    final past = day.isBefore(dayOf(fmt.now));
+    final past = canteen.isOver(day);
+    final changed = _this.isChanged;
     final unsafe = order == null ? const <DishClash>[] : canteen.clashes(order);
-    if (order != null && unsafe.isNotEmpty && !past && !_changed) {
+    if (order != null && unsafe.isNotEmpty && !past && !changed) {
       return _Unsafe(
         student,
         unsafe,
@@ -117,7 +138,7 @@ class LunchTrayBar extends StatelessWidget {
         tone: order == null || unsafe.isNotEmpty ? Tone.plain : Tone.good,
       );
     }
-    if (order != null && !_changed) {
+    if (order != null && !changed) {
       final placed = _Placed('Ordered for $on');
       final cancel = AppButton(
         'Cancel lunch',
@@ -145,26 +166,52 @@ class LunchTrayBar extends StatelessWidget {
         onPressed: () => _cancel(context, order),
       );
     }
-    final spare = canteen.balance(student.id) + (order?.total ?? 0);
-    if (_total > spare) return _TooMuch(student, short: _total - spare);
+    // Someone who fills the whole week orders it in one go.
+    final trays = [if (dishes.isNotEmpty) _this, ...others];
+    final balance = canteen.balance(student.id);
+    final short = trays.fold(0, (sum, t) => sum + t.cost) - balance;
+    if (short > 0) {
+      return _TooMuch(
+        student,
+        short: short,
+        lunches: trays.length,
+        // The money may still be enough for the one in front of them.
+        only: trays.length > 1 && dishes.isNotEmpty && _this.cost <= balance
+            ? AppButton(
+                'Order only $on',
+                kind: ButtonKind.soft,
+                wide: true,
+                onPressed: () => _order(context, [_this]),
+              )
+            : null,
+      );
+    }
+    final price = fmt.money(trays.fold(0, (sum, t) => sum + t.price));
     return AppButton(
-      dishes.isEmpty
-          ? 'Order lunch'
-          : order == null
-          ? 'Order lunch for ${fmt.money(_total)}'
-          : 'Change order to ${fmt.money(_total)}',
+      switch (trays) {
+        [] => 'Order lunch',
+        [final t] when t.day != day =>
+          'Order lunch for ${fmt.dayInline(t.day)}, $price',
+        [LunchTray(order: null)] => 'Order lunch for $price',
+        [_] => 'Change order to $price',
+        _ => 'Order ${trays.length} lunches for $price',
+      },
       wide: true,
-      onPressed: dishes.isEmpty ? null : () => _order(context),
+      onPressed: trays.isEmpty ? null : () => _order(context, trays),
     );
   }
 
-  void _order(BuildContext context) {
-    final problem = context.read<CanteenStore>().order(student.id, day, [
-      for (final d in dishes) d.id,
-    ]);
-    if (problem != null) return Toast.problem(context, '$problem.');
+  void _order(BuildContext context, List<LunchTray> trays) {
+    final canteen = context.read<CanteenStore>();
+    // What gives money back comes first, to pay for the rest.
+    for (final t in [...trays]..sort((a, b) => a.cost.compareTo(b.cost))) {
+      final problem = canteen.order(student.id, t.day, [
+        for (final d in t.dishes) d.id,
+      ]);
+      if (problem != null) return Toast.problem(context, '$problem.');
+      onDone(t.day);
+    }
     Haptic.success(context);
-    onDone();
   }
 
   Future<void> _cancel(BuildContext context, MealOrder order) async {
@@ -182,7 +229,7 @@ class LunchTrayBar extends StatelessWidget {
     if (!context.read<CanteenStore>().cancelOrder(order.id)) {
       return Toast.problem(context, 'Orders for that day have closed.');
     }
-    onDone();
+    onDone(day);
   }
 }
 
@@ -285,42 +332,67 @@ class _Quiet extends StatelessWidget {
   }
 }
 
-/// The wallet does not cover what is on the tray.
+/// The wallet does not cover what is on the tray, or on the trays of several
+/// days together.
 class _TooMuch extends StatelessWidget {
-  const _TooMuch(this.student, {required this.short});
+  const _TooMuch(
+    this.student, {
+    required this.short,
+    required this.lunches,
+    this.only,
+  });
 
   final Student student;
   final int short;
+  final int lunches;
+
+  /// Orders just the lunch that is on the tray.
+  final Widget? only;
 
   @override
   Widget build(BuildContext context) {
     final parent = context.read<SessionStore>().role == Role.parent;
-    final guardian = context
-        .read<DirectoryStore>()
-        .guardiansOf(student.id)
-        .firstOrNull;
+    // Who to ask, for a student.
+    final payer = parent
+        ? null
+        : context.read<DirectoryStore>().guardiansOf(student.id).firstOrNull;
+    final only = this.only;
     final message = StatusLine(
-      'The wallet is ${context.fmt.money(short)} short. '
-      '${parent || guardian == null ? 'Top it up or take something off.' : 'Take something off, or ask ${guardian.firstName} to top it up.'}',
+      [
+        'The wallet is ${context.fmt.money(short)} short'
+            '${lunches > 1 ? ' for $lunches lunches' : ''}.',
+        if (only == null)
+          payer == null
+              ? 'Top it up or take something off.'
+              : 'Take something off, or ask ${payer.firstName} to top it up.'
+        else if (payer != null)
+          'Ask ${payer.firstName} to top it up.',
+      ].join(' '),
       icon: Symbols.warning_rounded,
       tone: Tone.warn,
     );
-    if (!parent) {
+    if (!parent && only == null) {
       return ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 54),
         child: Center(child: message),
       );
     }
+    final topUp = AppButton(
+      'Top up the wallet',
+      wide: true,
+      onPressed: () => showTopUp(context, student),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
         message,
-        AppButton(
-          'Top up the wallet',
-          wide: true,
-          onPressed: () => showTopUp(context, student),
-        ),
+        if (only == null)
+          topUp
+        else if (parent)
+          ButtonPair(quiet: only, main: topUp)
+        else
+          only,
       ],
     );
   }

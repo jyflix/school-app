@@ -55,7 +55,7 @@ class ClubPage extends StatelessWidget {
               value: joined,
               child: _JoinButton(club, student: student, joined: joined),
             ),
-      children: [
+      children: slideToChild(student, [
         const ChildSwitch(),
         Center(
           child: Padding(
@@ -170,7 +170,7 @@ class ClubPage extends StatelessWidget {
             onPressed: () => _close(context, club, lead: lead),
           ),
         ],
-      ],
+      ]),
     );
   }
 

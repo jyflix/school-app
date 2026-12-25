@@ -10,21 +10,21 @@ import 'exam_facts.dart';
 import 'folded_paper.dart';
 import 'report_pdf.dart';
 import 'report_sheet.dart';
-import 'steady.dart';
 
 /// A student's results for one exam, as the letter the school would send home.
 class ReportCardPage extends StatefulWidget {
-  const ReportCardPage({super.key, this.examId});
+  const ReportCardPage({super.key, this.link});
 
-  /// The exam a link asked for. Null opens the latest.
-  final String? examId;
+  /// What a link asked for: `<exam>`, or `<exam>/<student>` when it is about one
+  /// child. Null opens the latest.
+  final String? link;
 
   @override
   State<ReportCardPage> createState() => _ReportCardPageState();
 }
 
 class _ReportCardPageState extends State<ReportCardPage> {
-  late String? _picked = widget.examId;
+  late String? _picked = widget.link?.split('/').first;
 
   Future<bool> _share(ReportCardData data) {
     final fmt = context.fmt;
@@ -39,10 +39,14 @@ class _ReportCardPageState extends State<ReportCardPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final student = context.watch<SessionStore>().focusStudent;
+  Widget build(BuildContext context) => StudentScope(
+    id: widget.link?.split('/').elementAtOrNull(1),
+    title: Feature.reportCard.title,
+    builder: _page,
+  );
+
+  Widget _page(BuildContext context, Student student) {
     final store = context.watch<ExamStore>();
-    context.watch<DirectoryStore>();
     final ready = [
       for (final e in store.published.reversed)
         if (store.overall(student.id, e.id) != null) e,
@@ -63,27 +67,32 @@ class _ReportCardPageState extends State<ReportCardPage> {
               wide: true,
               task: () => _share(data),
             ),
-      children: steady(context, [
+      children: [
         const ChildSwitch(),
         if (data == null)
-          _missing(store, ready)
+          ChildSlide(student, child: _missing(store, ready))
         else ...[
           if (ready.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: Choices<String>(
-                options: [for (final e in ready) (e.id, e.name)],
-                value: exam!.id,
-                onChanged: (id) => setState(() => _picked = id),
+            ChildSlide(
+              student,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: Choices<String>(
+                  options: [for (final e in ready) (e.id, e.name)],
+                  value: exam!.id,
+                  onChanged: (id) => setState(() => _picked = id),
+                ),
               ),
             ),
+          // Another child's letter comes in its own way: this one folds up, and
+          // theirs opens.
           FoldedPaper<(String, String)>(
             value: (student.id, exam!.id),
             cover: (v) => _cover(v),
             builder: (context, v, open) => ReportSheet(_data(v), open: open),
           ),
         ],
-      ]),
+      ],
     );
   }
 

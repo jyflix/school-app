@@ -1,12 +1,16 @@
+import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 import 'attendance_store.dart';
+import 'canteen_store.dart';
 import 'directory_store.dart';
 import 'inbox_store.dart';
 import 'store.dart';
 import 'timetable_store.dart';
 
-/// Time off. Approving a student's leave excuses them on the register;
-/// approving a teacher's leave opens cover for their lessons.
+/// Time off. Approving a student's leave excuses them on the register and
+/// cancels their lunches; approving a teacher's leave opens cover for their
+/// lessons.
 ///
 /// A request waits with whoever looks after the class now. When that changes,
 /// the request moves on to them. While the person it is for has left, it waits
@@ -18,6 +22,7 @@ class LeaveStore extends SchoolStore {
     required this.inbox,
     required this.attendance,
     required this.timetable,
+    required this.canteen,
     required List<LeaveRequest> requests,
   }) : _requests = [...requests] {
     directory.addListener(_handOver);
@@ -33,6 +38,7 @@ class LeaveStore extends SchoolStore {
   final InboxStore inbox;
   final AttendanceStore attendance;
   final TimetableStore timetable;
+  final CanteenStore canteen;
 
   List<LeaveRequest> _requests;
 
@@ -148,8 +154,16 @@ class LeaveStore extends SchoolStore {
       ),
     );
     final person = directory.person(r.personId);
+    var lunches = const <MealOrder>[];
     if (approve && person is Student) {
       attendance.excuse(person.id, r.from, r.to);
+      // Someone who came in after all still eats.
+      lunches = canteen.cancelAhead(
+        person.id,
+        on: (day) =>
+            r.covers(day) &&
+            attendance.standing(person.id, day) == AttendanceMark.excused,
+      );
     }
     if (approve && person.role == Role.teacher) {
       timetable.realignCovers();
@@ -161,11 +175,24 @@ class LeaveStore extends SchoolStore {
       [r.requestedBy],
       kind: AlertKind.leave,
       title: approve ? 'Leave approved' : 'Leave not approved',
-      body: reply.isNotEmpty
-          ? reply
-          : approve
-          ? [if (person is Staff) '$approver said yes.', ?effectOf(r)].join(' ')
-          : 'Message $approver to talk it over.',
+      body: [
+        if (reply.isNotEmpty)
+          reply
+        else if (approve) ...[
+          if (person is Staff) '$approver said yes.',
+          ?effectOf(r),
+        ] else
+          'Message $approver to talk it over.',
+        ?switch (lunches) {
+          [] => null,
+          [final one] =>
+            'Lunch on ${DateFormat('EEEE d MMMM').format(one.date)} is '
+                'cancelled, and the money is back in the wallet.',
+          _ =>
+            'The ${lunches.length} lunches for those days are cancelled, and '
+                'the money is back in the wallet.',
+        },
+      ].join(' '),
       link: 'leave:$requestId',
     );
   }

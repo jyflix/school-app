@@ -7,8 +7,8 @@ import '../../app/pdf.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'exam_facts.dart';
+import 'fit.dart';
 import 'report_sheet.dart';
-import 'student_scope.dart';
 
 /// The report card as an A4 page, ready to print and sign.
 Future<Uint8List> buildReportPdf(ReportCardData data, Fmt fmt) async {

@@ -34,10 +34,12 @@ class CanteenStore extends SchoolStore {
   /// Below this, parents are nudged to top up.
   static const lowBalance = 500;
 
+  static final _lunch = TimetableStore.bells.firstWhere(
+    (b) => b.kind == PeriodKind.lunch,
+  );
+
   /// When lunch is served, in minutes of the day. Orders for the day close then.
-  static final closesAt = TimetableStore.bells
-      .firstWhere((b) => b.kind == PeriodKind.lunch)
-      .start;
+  static final closesAt = _lunch.start;
 
   List<MealOrder> _orders;
   List<WalletEntry> _wallet;
@@ -74,6 +76,11 @@ class CanteenStore extends SchoolStore {
       isSchoolDay(date) &&
       (dayOf(date).isAfter(clock.today) ||
           (sameDay(date, clock.today) && clock.minuteOfDay < closesAt));
+
+  /// Whether the lunch of a date has been eaten.
+  bool isOver(DateTime date) =>
+      dayOf(date).isBefore(clock.today) ||
+      (sameDay(date, clock.today) && clock.minuteOfDay >= _lunch.end);
 
   int balance(String studentId) => _wallet
       .where((w) => w.studentId == studentId)
@@ -153,7 +160,7 @@ class CanteenStore extends SchoolStore {
         s.guardianIds,
         kind: AlertKind.fee,
         title: "${s.firstName}'s lunch wallet is low",
-        body: 'Top up so lunch is covered tomorrow.',
+        body: 'Top up so the next lunch is covered.',
         link: 'canteen:$studentId',
         about: _walletOf(studentId),
       );
@@ -185,6 +192,23 @@ class CanteenStore extends SchoolStore {
     }
   }
 
+  /// Cancels every lunch a student has coming that is still open, or only those
+  /// [on] some days. Returns them.
+  List<MealOrder> cancelAhead(
+    String studentId, {
+    bool Function(DateTime day)? on,
+  }) {
+    final found = [
+      for (final o in _orders)
+        if (o.studentId == studentId &&
+            isOpen(o.date) &&
+            (on == null || on(o.date)))
+          o,
+    ];
+    _cancel(found);
+    return found;
+  }
+
   void _cancel(List<MealOrder> orders) {
     commit(() {
       orders.forEach(_refund);
@@ -200,7 +224,7 @@ class CanteenStore extends SchoolStore {
   ///
   /// A lunch they must not have is cancelled and paid back. Once orders have
   /// closed it is on its way to a plate, so the family and the front desk are
-  /// told instead.
+  /// told instead, for as long as lunch lasts.
   void recheck(String studentId) {
     final student = directory.student(studentId);
     final cancelled = <MealOrder>[];
@@ -210,7 +234,7 @@ class CanteenStore extends SchoolStore {
         inbox.withdraw(o.id);
       } else if (isOpen(o.date)) {
         cancelled.add(o);
-      } else {
+      } else if (!isOver(o.date)) {
         _warn(student, o);
       }
     }

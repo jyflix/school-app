@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/child_switch.dart';
 import '../../app/nav.dart';
 import '../../data/data.dart';
 import 'attendance_class.dart';
 import 'attendance_school.dart';
 import 'attendance_student.dart';
-import 'student_scope.dart';
 
 /// Who has been in school: one student, a class, or everyone, depending on who
 /// is asking.

@@ -7,7 +7,6 @@ import '../../app/nav.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'allergy_line.dart';
-import 'family_bits.dart';
 import 'health_bits.dart';
 import 'health_change.dart';
 import 'visit_form.dart';
@@ -46,35 +45,32 @@ class HealthCard extends StatelessWidget {
               ),
             )
           : null,
-      children: [
+      children: slideToChild(student, [
         const ChildSwitch(padding: EdgeInsets.only(bottom: 20)),
-        SlideOnChange(
-          value: student.id,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AllergyLine(student),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  BloodDrop(student.bloodGroup),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Blood group', style: type.row),
-                        Text(
-                          'Told to a doctor in an emergency',
-                          style: type.small,
-                        ),
-                      ],
-                    ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AllergyLine(student),
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                BloodDrop(student.bloodGroup),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Blood group', style: type.row),
+                      Text(
+                        'Told to a doctor in an emergency',
+                        style: type.small,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         ),
         if (forDesk)
           Section(
@@ -115,7 +111,7 @@ class HealthCard extends StatelessWidget {
           title: 'Has something changed?',
           child: HealthChange(student, forDesk: forDesk),
         ),
-      ],
+      ]),
     );
   }
 }

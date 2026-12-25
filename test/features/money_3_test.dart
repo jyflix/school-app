@@ -380,7 +380,7 @@ void main() {
     ]) {
       testWidgets('about $id stays closed for a ${role.name}', (tester) async {
         await open(tester, Feature.canteen, role: role, arg: id);
-        expect(find.text('No lunch to show here'), findsOne);
+        expect(find.text('Student not found'), findsOne);
         expect(tester.takeException(), isNull);
       });
     }
