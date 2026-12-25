@@ -150,6 +150,7 @@ final class Cover {
     required this.slot,
     required this.absentTeacherId,
     this.coverTeacherId,
+    this.batch,
     this.note = '',
   });
 
@@ -159,17 +160,21 @@ final class Cover {
   final int slot;
   final String absentTeacherId;
   final String? coverTeacherId;
+
+  /// What it was given away in. Lessons given at once share the news of it.
+  final String? batch;
   final String note;
 
   bool get isAssigned => coverTeacherId != null;
 
-  Cover assign(String? teacherId) => Cover(
+  Cover assign(String? teacherId, {String? batch}) => Cover(
     id: id,
     date: date,
     classId: classId,
     slot: slot,
     absentTeacherId: absentTeacherId,
     coverTeacherId: teacherId,
+    batch: batch,
     note: note,
   );
 
@@ -180,6 +185,7 @@ final class Cover {
     'slot': slot,
     'absentTeacherId': absentTeacherId,
     'coverTeacherId': coverTeacherId,
+    'batch': batch,
     'note': note,
   };
 
@@ -190,6 +196,7 @@ final class Cover {
     slot: j.integer('slot'),
     absentTeacherId: j.str('absentTeacherId'),
     coverTeacherId: j.strOr('coverTeacherId'),
+    batch: j.strOr('batch'),
     note: j.str('note'),
   );
 }
