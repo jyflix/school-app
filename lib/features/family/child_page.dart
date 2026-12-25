@@ -101,6 +101,8 @@ class _Figures extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final fmt = context.fmt;
+    // Homework becomes late on its own.
+    context.select((SchoolClock c) => c.minuteOfDay);
     final summary = context.watch<AttendanceStore>().summary(child.id);
     final exams = context.watch<ExamStore>();
     final homework = context.watch<HomeworkStore>();

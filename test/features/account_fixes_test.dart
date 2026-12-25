@@ -118,9 +118,9 @@ void main() {
 
     testWidgets('offers lunch until it is served', (tester) async {
       await at(tester, day(11, 39));
-      expect(find.text('Order lunch'), findsOneWidget);
+      expect(find.text('No lunch ordered'), findsOneWidget);
       await at(tester, day(11, 40));
-      expect(find.text('Order lunch'), findsNothing);
+      expect(find.text('No lunch ordered'), findsNothing);
     });
 
     testWidgets('shows what was ordered until lunch is over', (tester) async {
@@ -181,7 +181,8 @@ void main() {
           reason: 'Dentist',
         );
       });
-      expect(find.text('Rosa Fernandes is collecting you'), findsOneWidget);
+      expect(find.text('Leaving at 1:00 pm'), findsOneWidget);
+      expect(find.text('Meet Rosa Fernandes at the front desk.'), findsOne);
       expect(find.textContaining(' bus'), findsNothing);
       s.frontDesk.release(pass.id);
       await settle(tester, 500);

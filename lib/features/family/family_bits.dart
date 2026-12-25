@@ -27,6 +27,9 @@ Color paperEdge(Palette p) =>
 DateTime atMinute(DateTime day, int minute) =>
     DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
 
+/// The minute of the day a moment is in.
+int minuteOf(DateTime at) => at.hour * 60 + at.minute;
+
 /// A row with one button. The button drops below the text when text is large.
 class ActionRow extends StatelessWidget {
   const ActionRow({

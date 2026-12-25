@@ -13,12 +13,15 @@ export 'event_page.dart';
 bool canPlan(Role role) =>
     const {Role.teacher, Role.admin, Role.frontDesk}.contains(role);
 
-/// One thing in the calendar: a school event, or an exam for families.
+/// One thing in the calendar: a school event, or an exam or a meeting for
+/// families.
 typedef _Entry = ({
   String title,
   DateTime start,
   DateTime end,
   bool allDay,
+
+  /// What follows the time: where it is, or who it is about.
   String place,
   Color color,
   bool going,
@@ -73,6 +76,19 @@ class _CalendarPageState extends State<CalendarPage> {
             color: p.series[7],
             going: false,
             onTap: () => context.open(Feature.exams),
+          ),
+      if (me is Guardian)
+        for (final s in context.watch<FamilyStore>().slots(guardianId: me.id))
+          (
+            title: 'Meeting with ${directory.nameOf(s.teacherId)}',
+            start: s.startsAt,
+            end: s.endsAt,
+            allDay: false,
+            place:
+                'about ${directory.find(s.studentId)?.firstName ?? 'your child'}',
+            color: EventKind.meeting.colorIn(p),
+            going: false,
+            onTap: () => context.open(Feature.meetings),
           ),
     ]..sort((a, b) => a.start.compareTo(b.start));
   }

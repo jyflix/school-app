@@ -56,7 +56,7 @@ void main() {
         await shot(tester, 'leaving-${size.width.toInt()}-$dark');
         // They will be gone by then.
         expect(find.textContaining('Lunch at'), findsNothing);
-        expect(find.text('Order lunch'), findsNothing);
+        expect(find.text('No lunch ordered'), findsNothing);
         expect(find.textContaining(' bus'), findsNothing);
         await _tap(tester, row);
         expect(find.text('Meet Anita Fernandes at the front desk.'), findsOne);

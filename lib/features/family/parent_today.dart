@@ -10,7 +10,8 @@ import '../../data/data.dart';
 import 'child_status.dart';
 import 'day_path.dart';
 import 'family_bits.dart';
-import 'parent_later.dart';
+import 'later_today.dart';
+import 'latest_notice.dart';
 import 'parent_tasks.dart';
 
 /// A parent's day: where their child is, what needs them, and the way home.
@@ -36,12 +37,8 @@ class _ParentTodayState extends State<ParentToday> {
     final today = context.select((SchoolClock c) => c.today);
     final timetable = context.watch<TimetableStore>();
     final lessons = timetable.classDay(child.classId, today);
-    final next = timetable.classDay(child.classId, nextSchoolDay(today));
     final status = ChildStatus.of(context, child);
-    final after = next.isEmpty
-        ? null
-        : 'Next: ${DirectoryStore.subject(next.first.lesson.subjectId).name} '
-              'at ${context.fmt.minute(next.first.period.start)}';
+    final after = nextFirstLesson(context, child.classId);
 
     return TodayFrame(
       scrubbing: _sun,
@@ -79,7 +76,7 @@ class _ParentTodayState extends State<ParentToday> {
             onAction: () => context.open(Feature.timetable),
             child: DayTimeline(lessons, scrubbing: _sun),
           ),
-        if (status.dayGoesOn) LaterToday(child) else const SizedBox.shrink(),
+        LaterToday(child),
         LatestNotice(child),
       ]),
     );
@@ -169,7 +166,6 @@ class _Standing extends StatelessWidget {
     final afternoon = route == null
         ? null
         : transport.trip(route.id, TripRun.afternoon);
-    final leaves = pass?.usedAt ?? pass?.pickupAt;
     // The bus brings them before anyone takes the register.
     final brought = morning != null && morning.boarded.contains(child.id)
         ? morning.finishedAt
@@ -205,9 +201,7 @@ class _Standing extends StatelessWidget {
           null => Symbols.school_rounded,
         },
         label: 'School',
-        minute: came == null
-            ? TimetableStore.dayStart
-            : came.hour * 60 + came.minute,
+        minute: came == null ? TimetableStore.dayStart : minuteOf(came),
         done: mark != null || brought != null,
         tone: switch (mark) {
           AttendanceMark.absent => Tone.bad,
@@ -216,11 +210,11 @@ class _Standing extends StatelessWidget {
           _ => Tone.accent,
         },
       ),
-      if (pass == null || leaves!.hour * 60 + leaves.minute > _lunch.end)
+      if (transport.staysUntil(child.id, today, lunchBell.start))
         (
           icon: Symbols.lunch_dining_rounded,
           label: 'Lunch',
-          minute: _lunch.start,
+          minute: lunchBell.start,
           done: canteen.orderFor(child.id, today) != null || status.inSchool,
           tone: Tone.accent,
         ),
@@ -228,7 +222,7 @@ class _Standing extends StatelessWidget {
         (
           icon: Symbols.door_open_rounded,
           label: 'Leaves',
-          minute: leaves!.hour * 60 + leaves.minute,
+          minute: minuteOf(pass.usedAt ?? pass.pickupAt),
           done: pass.usedAt != null,
           tone: Tone.accent,
         )
@@ -244,10 +238,6 @@ class _Standing extends StatelessWidget {
         ),
     ];
   }
-
-  static final _lunch = TimetableStore.bells.firstWhere(
-    (b) => b.kind == PeriodKind.lunch,
-  );
 }
 
 /// What only a parent can do, and a word about their other children.
