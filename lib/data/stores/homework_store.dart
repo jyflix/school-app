@@ -1,7 +1,9 @@
 import '../models/models.dart';
 import 'directory_store.dart';
+import 'homework_news.dart';
 import 'inbox_store.dart';
 import 'store.dart';
+import 'timetable_store.dart';
 
 /// Where one student stands with one piece of homework.
 enum HomeworkStatus { todo, overdue, submitted, returned }
@@ -11,6 +13,7 @@ class HomeworkStore extends SchoolStore {
     super.clock, {
     required this.directory,
     required this.inbox,
+    required this.timetable,
     required List<Homework> homework,
     required List<Submission> submissions,
   }) : _homework = [...homework],
@@ -18,6 +21,8 @@ class HomeworkStore extends SchoolStore {
 
   final DirectoryStore directory;
   final InboxStore inbox;
+  final TimetableStore timetable;
+  late final _news = HomeworkNews(inbox);
 
   List<Homework> _homework;
   Map<String, Submission> _submissions;
@@ -27,6 +32,9 @@ class HomeworkStore extends SchoolStore {
 
   /// The page someone has gone to take a photo for.
   String? _photoFor;
+
+  /// Who has opened which page the way it is now, as `homework/student/person`.
+  Set<String> _seen = const {};
 
   Homework? find(String id) => _homework.where((h) => h.id == id).firstOrNull;
   Homework byId(String id) =>
@@ -75,10 +83,30 @@ class HomeworkStore extends SchoolStore {
         SubmissionState.submitted || SubmissionState.returned => true,
       };
 
-  /// Homework a teacher has set, newest first.
+  /// Whose homework it is now: whoever set it or, once they have left, whoever
+  /// teaches the class the subject. Null while nobody does. It then waits for
+  /// the person who gets the lessons.
+  ///
+  /// It reads the directory and the timetable too, so watch those as well in a
+  /// `build` that calls it.
+  String? teacherOf(Homework homework) {
+    bool here(String id) => directory.find(id)?.active ?? false;
+    if (here(homework.teacherId)) return homework.teacherId;
+    return timetable
+        .teachersOf(homework.classId)
+        .where((t) => t.subjectId == homework.subjectId && here(t.teacherId))
+        .firstOrNull
+        ?.teacherId;
+  }
+
+  /// Everything a teacher has set, or has from someone who left, newest first.
   List<Homework> forTeacher(String teacherId) =>
-      _homework.where((h) => h.teacherId == teacherId).toList()
+      _homework.where((h) => teacherOf(h) == teacherId).toList()
         ..sort((a, b) => b.setOn.compareTo(a.setOn));
+
+  /// Who gave a page its marks.
+  String markerOf(Submission work) =>
+      work.markedBy ?? byId(work.homeworkId).teacherId;
 
   Submission? submission(String homeworkId, String studentId) =>
       _submissions['$homeworkId/$studentId'];
@@ -88,6 +116,15 @@ class HomeworkStore extends SchoolStore {
     final work = submission(homeworkId, studentId);
     return work != null && (work.text.trim().isNotEmpty || work.photo != null);
   }
+
+  /// Whether anyone has handed a homework in, even someone who has left since.
+  bool isBegun(String homeworkId) => _submissions.values.any(
+    (s) => s.homeworkId == homeworkId && s.state != SubmissionState.draft,
+  );
+
+  /// Whether someone has opened a student's page the way it is now.
+  bool hasSeen(String homeworkId, String studentId, String personId) =>
+      _seen.contains('$homeworkId/$studentId/$personId');
 
   /// Work handed in for one homework, oldest first. Drafts are left out, and
   /// so is work from anyone who has left the school.
@@ -135,6 +172,7 @@ class HomeworkStore extends SchoolStore {
 
   // Actions ------------------------------------------------------------------
 
+  /// Sets homework for a class, and tells the students.
   Homework assign({
     required String classId,
     required String subjectId,
@@ -158,18 +196,88 @@ class HomeworkStore extends SchoolStore {
       minutes: minutes,
     );
     commit(() => _homework = [..._homework, homework]);
-    final subject = DirectoryStore.subject(subjectId).name;
-    for (final s in directory.studentsIn(classId)) {
-      inbox.notify(
-        [s.id],
-        kind: AlertKind.homework,
-        title: 'New $subject homework',
-        body: title,
-        link: 'homework:${homework.id}',
-      );
-    }
+    _news.assigned(homework, [
+      for (final s in directory.studentsIn(classId)) s.id,
+    ]);
     return homework;
   }
+
+  /// Changes homework that is set. Once someone has handed it in, only the
+  /// words can change and the day can only move further off, so that nobody has
+  /// less time or fewer points than they worked for. A new day is news to those
+  /// who know the old one. A corrected word is not.
+  void change(
+    String homeworkId, {
+    required String title,
+    required String brief,
+    required DateTime dueOn,
+    required int points,
+    required int minutes,
+  }) {
+    final old = byId(homeworkId);
+    final begun = isBegun(homeworkId);
+    final next = old.copyWith(
+      title: title,
+      brief: brief,
+      dueOn: begun && dueOn.isBefore(old.dueOn) ? old.dueOn : dueOn,
+      points: begun ? null : points,
+      minutes: begun ? null : minutes,
+    );
+    commit(
+      () => _homework = replaceWhere(
+        _homework,
+        (h) => h.id == homeworkId,
+        (_) => next,
+      ),
+    );
+    final unread = _yetToRead(next);
+    if (next.title != old.title) _news.renamed(next, unread);
+    if (!sameDay(next.dueOn, old.dueOn)) {
+      _news.moved(next, _knowing(next, except: unread));
+    }
+  }
+
+  /// Takes homework back, for as long as nobody has handed it in. Whoever knew
+  /// of it hears that it is off.
+  void takeBack(String homeworkId) {
+    final homework = find(homeworkId);
+    if (homework == null || isBegun(homeworkId)) return;
+    final unread = _yetToRead(homework);
+    final read = _news.withdraw(homeworkId);
+    _news.takenBack(
+      homework,
+      _knowing(homework, except: unread.difference(read)),
+    );
+    bool belongs(String key) => key.startsWith('$homeworkId/');
+    commit(() {
+      _homework = _homework.where((h) => h.id != homeworkId).toList();
+      _submissions = {..._submissions}..removeWhere((id, _) => belongs(id));
+      _seen = {..._seen}..removeWhere(belongs);
+      _nudged = {..._nudged}..remove(homeworkId);
+      if (belongs(_photoFor ?? '')) _photoFor = null;
+    });
+  }
+
+  /// Students who have not read yet that a homework was set. To them it is all
+  /// still new.
+  Set<String> _yetToRead(Homework homework) => {
+    for (final s in studentsFor(homework))
+      if (_news.isUnread(homework, s.id)) s.id,
+  };
+
+  /// Everyone who knows a homework that still has to be handed in: students,
+  /// and parents who have opened it. Each comes with the student it is about.
+  List<(Student, String)> _knowing(
+    Homework homework, {
+    required Set<String> except,
+  }) => [
+    for (final s in studentsFor(homework))
+      if (!_sent(homework.id, s.id)) ...[
+        if (!except.contains(s.id)) (s, s.id),
+        for (final id in s.guardianIds)
+          if (hasSeen(homework.id, s.id, id)) (s, id),
+      ],
+  ];
 
   void saveDraft(
     String homeworkId,
@@ -230,15 +338,11 @@ class HomeworkStore extends SchoolStore {
       submittedAt: now,
     );
     commit(() => _submissions = {..._submissions, next.id: next});
-    inbox
-      ..withdraw(_nudge(homeworkId), from: {studentId})
-      ..notify(
-        [homework.teacherId],
-        kind: AlertKind.homework,
-        title: '${directory.nameOf(studentId)} handed in work',
-        body: '${homework.title}, ${homework.classId}',
-        link: 'marking:${next.id}',
-      );
+    _news.handedIn(
+      homework,
+      directory.student(studentId),
+      teacher: teacherOf(homework),
+    );
   }
 
   /// Gives marked work back, with the teacher's score, comment and pen strokes.
@@ -260,32 +364,19 @@ class HomeworkStore extends SchoolStore {
       score: score.clamp(0, homework.points).toDouble(),
       comment: comment,
       strokes: strokes,
+      markedBy: teacherOf(homework),
     );
-    commit(() => _submissions = {..._submissions, next.id: next});
-    final student = directory.student(studentId);
-    final marks = '${tidyScore(next.score!)} out of ${homework.points}';
-    inbox
-      ..withdraw(next.id)
-      ..notify(
-        [studentId],
-        kind: AlertKind.grade,
-        title: '${homework.title} ${again ? 'was marked again' : 'is marked'}',
-        body:
-            '${again ? 'You now have' : 'You got'} $marks. '
-            'Tap to see the red pen.',
-        link: 'homework:$homeworkId',
-        about: next.id,
-      )
-      ..notify(
-        student.guardianIds,
-        kind: AlertKind.grade,
-        title:
-            "${student.firstName}'s homework "
-            '${again ? 'was marked again' : 'came back'}',
-        body: '${homework.title}: ${again ? 'now ' : ''}$marks.',
-        link: 'homework:${next.id}',
-        about: next.id,
-      );
+    commit(() {
+      _submissions = {..._submissions, next.id: next};
+      _seen = _seen.where((key) => !key.startsWith('${next.id}/')).toSet();
+    });
+    _news.marked(homework, next, directory.student(studentId), again: again);
+  }
+
+  /// Remembers that someone has opened a student's page the way it is now.
+  void markSeen(String homeworkId, String studentId, String personId) {
+    if (hasSeen(homeworkId, studentId, personId)) return;
+    commit(() => _seen = {..._seen, '$homeworkId/$studentId/$personId'});
   }
 
   /// Nudges everyone who has not handed in yet, in place of any earlier nudge.
@@ -298,20 +389,9 @@ class HomeworkStore extends SchoolStore {
     };
     if (waiting.isEmpty) return 0;
     commit(() => _nudged = {..._nudged, homeworkId: now});
-    inbox
-      ..withdraw(_nudge(homeworkId), from: waiting)
-      ..notify(
-        waiting,
-        kind: AlertKind.homework,
-        title: 'Still to hand in',
-        body: homework.title,
-        link: 'homework:$homeworkId',
-        about: _nudge(homeworkId),
-      );
+    _news.remind(homework, waiting);
     return waiting.length;
   }
-
-  static String _nudge(String homeworkId) => '$homeworkId/nudge';
 
   @override
   String get key => 'homework';
@@ -322,6 +402,7 @@ class HomeworkStore extends SchoolStore {
     'submissions': [for (final s in _submissions.values) s.toJson()],
     'nudged': _nudged.map((id, at) => MapEntry(id, at.toIso8601String())),
     'photoFor': _photoFor,
+    'seen': [..._seen],
   };
 
   @override
@@ -335,5 +416,6 @@ class HomeworkStore extends SchoolStore {
         key: DateTime.parse('$value'),
     };
     _photoFor = json.strOr('photoFor');
+    _seen = {...json.strings('seen')};
   });
 }

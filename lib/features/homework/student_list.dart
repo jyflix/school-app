@@ -219,6 +219,20 @@ class _Sent extends StatelessWidget {
   final List<Homework> sent;
   final Student student;
 
+  /// Who has it, and since when it is in. While nobody teaches the class, only
+  /// that it is in.
+  String _where(BuildContext context, Homework h) {
+    context.watch<TimetableStore>();
+    final directory = context.watch<DirectoryStore>();
+    final store = context.read<HomeworkStore>();
+    final teacher = store.teacherOf(h);
+    final sentOn = store.submission(h.id, student.id)!.submittedAt!;
+    final day = context.fmt.dayInline(sentOn);
+    return teacher == null
+        ? 'Handed in $day'
+        : 'With ${directory.nameOf(teacher)}, handed in $day';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (sent.isEmpty) {
@@ -227,8 +241,6 @@ class _Sent extends StatelessWidget {
         message: 'Work that is handed in waits here until it is marked.',
       );
     }
-    final store = context.read<HomeworkStore>();
-    final directory = context.watch<DirectoryStore>();
     return Section(
       title: 'Waiting for marks',
       top: 24,
@@ -239,9 +251,7 @@ class _Sent extends StatelessWidget {
             RowTile(
               leading: SubjectMark(h.subjectId),
               title: h.title,
-              subtitle:
-                  'With ${directory.nameOf(h.teacherId)} since '
-                  '${context.fmt.dayInline(store.submission(h.id, student.id)!.submittedAt!)}',
+              subtitle: _where(context, h),
               trailing: const PaperPlane(),
               onTap: () => openCopy(context, h, student),
             ),

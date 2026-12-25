@@ -7,6 +7,7 @@ import '../../data/data.dart';
 import 'bits.dart';
 import 'class_tray.dart';
 import 'ringed_score.dart';
+import 'set_form.dart';
 
 /// One homework from the teacher's side: who has handed it in, who has marks,
 /// and who still needs a nudge.
@@ -26,11 +27,14 @@ class SetDetail extends StatelessWidget {
         message: 'Everything you have set is under Homework.',
       );
     }
-    // Who is in the class can change while this page is open.
-    context.watch<DirectoryStore>();
+    // Who is in the class, and who teaches it, can change while this is open.
+    context
+      ..watch<DirectoryStore>()
+      ..watch<TimetableStore>();
     final students = store.studentsFor(homework);
     final names = shortNames(students);
-    final own = context.watch<SessionStore>().me.id == homework.teacherId;
+    final own =
+        context.watch<SessionStore>().me.id == store.teacherOf(homework);
     final missing = <Student>[];
     final waiting = <(Student, Submission)>[];
     final marked = <(Student, Submission)>[];
@@ -147,9 +151,74 @@ class SetDetail extends StatelessWidget {
             ),
           ),
         TheTask(homework),
+        if (own && missing.isNotEmpty) _SecondThoughts(homework, missing),
       ],
     );
   }
+}
+
+/// Ways to change homework that some of the class still have to hand in, or to
+/// take it back while all of them do.
+class _SecondThoughts extends StatelessWidget {
+  const _SecondThoughts(this.homework, this.missing);
+
+  final Homework homework;
+  final List<Student> missing;
+
+  Future<void> _takeBack(BuildContext context) async {
+    final store = context.read<HomeworkStore>();
+    final started = missing
+        .where((s) => store.isStarted(homework.id, s.id))
+        .length;
+    final sure = await confirm(
+      context,
+      title: 'Take this homework back?',
+      message: [
+        '${homework.classId} no longer has to do it. Students and parents who '
+            'have seen it will be told.',
+        if (started > 0)
+          '${Fmt.count(started, 'student')} ${started == 1 ? 'has' : 'have'} '
+              'started, and what they wrote goes with it.',
+      ].join('\n\n'),
+      action: 'Take it back',
+      cancel: 'Keep it',
+      danger: true,
+    );
+    if (!sure || !context.mounted) return;
+    final route = ModalRoute.of(context);
+    Navigator.pop(context);
+    // Goes once this page is out of sight, so it never shows as missing.
+    await route?.completed;
+    store.takeBack(homework.id);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 26),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        AppButton(
+          'Change this homework',
+          wide: true,
+          kind: ButtonKind.soft,
+          icon: Symbols.edit_rounded,
+          onPressed: () => context.push<void>(
+            SetForm.change(homework),
+            name: Feature.homework.name,
+          ),
+        ),
+        if (!context.read<HomeworkStore>().isBegun(homework.id))
+          AppButton(
+            'Take this homework back',
+            wide: true,
+            kind: ButtonKind.plain,
+            onPressed: () => _takeBack(context),
+          ),
+      ],
+    ),
+  );
 }
 
 /// How many are in, as the first thing on the page.

@@ -63,6 +63,7 @@ class HomeworkSection extends StatelessWidget {
     final me = context.watch<SessionStore>().me;
     final store = context.watch<HomeworkStore>();
     final directory = context.watch<DirectoryStore>();
+    context.watch<TimetableStore>();
     final open = store.openFor(student.id);
     final late = open
         .where((h) => store.statusFor(h, student.id) == HomeworkStatus.overdue)
@@ -100,9 +101,11 @@ class HomeworkSection extends StatelessWidget {
                       RowTile(
                         leading: SubjectMark(h.subjectId),
                         title: h.title,
-                        subtitle: directory.nameOf(h.teacherId),
+                        subtitle: directory.nameOf(
+                          store.teacherOf(h) ?? h.teacherId,
+                        ),
                         trailing: DueTag(h.dueOn),
-                        onTap: h.teacherId == me.id
+                        onTap: store.teacherOf(h) == me.id
                             ? () => context.open(Feature.homework, arg: h.id)
                             : null,
                       ),

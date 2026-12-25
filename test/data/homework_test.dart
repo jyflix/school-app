@@ -25,6 +25,9 @@ void main() {
   List<String> news(String person) => [
     for (final a in s.inbox.forPerson(person)) a.title,
   ];
+  // Someone in Maya's class with a family of their own.
+  Student classmate() =>
+      s.directory.studentsIn('8B').firstWhere((p) => p.id != Cast.maya);
 
   test('marked work cannot be handed in again', () {
     final h = set();
@@ -118,6 +121,222 @@ void main() {
       isNot(contains(h.id)),
     );
     expect(homework.submissionsFor(h.id), isEmpty);
+  });
+
+  group('changing homework', () {
+    void change(Homework h, {String? title, DateTime? due, int points = 20}) =>
+        homework.change(
+          h.id,
+          title: title ?? h.title,
+          brief: h.brief,
+          dueOn: due ?? h.dueOn,
+          points: points,
+          minutes: h.minutes,
+        );
+    int told(String person, String title) =>
+        news(person).where((t) => t == title).length;
+    const forHer = 'New day for Science homework';
+    const forAnita = "New day for Maya's Science homework";
+
+    test('a new day is news once, for those who know the old one', () {
+      final h = set();
+      final mate = classmate();
+      // Maya and her mother have opened it. A classmate has not even read that
+      // it was set, and another has handed it in.
+      s.inbox.markAbout(Cast.maya, 'homework:${h.id}');
+      homework.markSeen(h.id, Cast.maya, Cast.anita);
+      final done = s.directory
+          .studentsIn('8B')
+          .firstWhere((p) => p.id != Cast.maya && p.id != mate.id);
+      s.inbox.markAbout(done.id, 'homework:${h.id}');
+      handIn(h, done.id);
+
+      change(h, due: DateTime(2026, 3, 23, 9, 5));
+      expect(homework.byId(h.id).dueOn, DateTime(2026, 3, 23, 9, 5));
+      final first = s.inbox.forPerson(Cast.maya).first;
+      expect(first.title, forHer);
+      expect(first.body, 'Label the leaf is now due Monday 23 March.');
+      expect(first.link, 'homework:${h.id}');
+      final hers = s.inbox.forPerson(Cast.anita).first;
+      expect(hers.title, forAnita);
+      expect(hers.link, 'homework:${h.id}/${Cast.maya}');
+      expect(told(mate.id, forHer), 0, reason: 'has not read about it yet');
+      expect(told(done.id, forHer), 0, reason: 'has handed it in');
+      for (final id in mate.guardianIds) {
+        expect(told(id, "New day for ${mate.firstName}'s Science homework"), 0);
+      }
+
+      // Another day takes the place of the one before, read or not.
+      s.inbox.markRead(first.id);
+      change(homework.byId(h.id), due: DateTime(2026, 3, 25, 9, 5));
+      expect(told(Cast.maya, forHer), 1);
+      expect(told(Cast.anita, forAnita), 1);
+      expect(
+        s.inbox.forPerson(Cast.maya).first.body,
+        'Label the leaf is now due Wednesday 25 March.',
+      );
+    });
+
+    test('a corrected word is no news', () {
+      final h = set();
+      final mate = classmate();
+      s.inbox.markAbout(Cast.maya, 'homework:${h.id}');
+      homework.markSeen(h.id, Cast.maya, Cast.anita);
+      final before = {
+        for (final id in [Cast.maya, Cast.anita, mate.id]) id: news(id).length,
+      };
+      wait(const Duration(minutes: 5));
+      change(h, title: 'Label the leaves', points: 10);
+      expect(homework.byId(h.id).title, 'Label the leaves');
+      expect(homework.byId(h.id).points, 10);
+      before.forEach((id, count) => expect(news(id), hasLength(count)));
+      // What nobody has read yet says it right from the start.
+      expect(s.inbox.forPerson(mate.id).first.body, 'Label the leaves');
+    });
+
+    test('leaves nobody who handed in worse off', () {
+      final h = set(days: 6);
+      handIn(h);
+      change(h, title: 'Leaves', due: DateTime(2026, 3, 19, 9), points: 5);
+      final after = homework.byId(h.id);
+      expect(after.title, 'Leaves');
+      expect(after.dueOn, h.dueOn);
+      expect(after.points, 20);
+      change(h, due: DateTime(2026, 3, 27, 9));
+      expect(homework.byId(h.id).dueOn, DateTime(2026, 3, 27, 9));
+    });
+  });
+
+  group('taking homework back', () {
+    test('straight away is as if it had never been set', () {
+      List<int> news() => [
+        for (final p in s.directory.people) s.inbox.forPerson(p.id).length,
+      ];
+      final before = news();
+      final h = set();
+      expect(news(), isNot(before));
+      homework.takeBack(h.id);
+      expect(homework.find(h.id), isNull);
+      expect(news(), before);
+    });
+
+    test('tells those who knew of it, once', () {
+      final h = set();
+      final mate = classmate();
+      homework.nudge(h.id);
+      s.inbox.markAbout(Cast.maya, 'homework:${h.id}');
+      homework
+        ..markSeen(h.id, Cast.maya, Cast.anita)
+        ..saveDraft(h.id, Cast.maya, text: 'Stem')
+        ..awaitPhoto(h.id, Cast.maya);
+      final mates = news(mate.id).length;
+      homework.takeBack(h.id);
+      final hers = s.inbox.forPerson(Cast.maya).first;
+      expect(hers.title, 'Science homework was taken back');
+      expect(hers.body, 'Label the leaf no longer has to be done.');
+      expect(hers.link, 'homework');
+      expect(news(Cast.maya), isNot(contains('Still to hand in')));
+      expect(news(Cast.anita).first, "Maya's Science homework was taken back");
+      expect(news(mate.id), hasLength(mates - 2), reason: 'never read of it');
+      // Nothing of it stays behind.
+      expect(homework.submission(h.id, Cast.maya), isNull);
+      expect(homework.awaitsPhoto(h.id, Cast.maya), isFalse);
+      expect(homework.nudgedAt(h.id), isNull);
+      expect(homework.hasSeen(h.id, Cast.maya, Cast.anita), isFalse);
+      expect('${homework.toJson()}', isNot(contains(h.id)));
+    });
+
+    test('is too late once someone has handed it in', () {
+      final h = set();
+      handIn(h);
+      homework.takeBack(h.id);
+      expect(homework.find(h.id), isNotNull);
+      expect(homework.submission(h.id, Cast.maya), isNotNull);
+    });
+  });
+
+  test('who has seen a page is remembered until its marks change', () {
+    final h = set();
+    handIn(h);
+    homework
+      ..returnWork(h.id, Cast.maya, score: 8)
+      ..markSeen(h.id, Cast.maya, Cast.maya);
+    final again = demoSchool().homework..restore(homework.toJson());
+    expect(again.hasSeen(h.id, Cast.maya, Cast.maya), isTrue);
+    expect(again.hasSeen(h.id, Cast.maya, Cast.anita), isFalse);
+    again.returnWork(h.id, Cast.maya, score: 9);
+    expect(again.hasSeen(h.id, Cast.maya, Cast.maya), isFalse);
+  });
+
+  group('when the teacher has left', () {
+    /// Gives the lessons they had in one class to someone else.
+    void pass(String classId, String to) {
+      for (final l in s.timetable.lessonsLeftBehind) {
+        if (l.classId == classId) {
+          s.timetable.setLesson(l.copyWith(teacherId: to));
+        }
+      }
+    }
+
+    bool marks(String teacher, Homework h) =>
+        homework.toMark(teacher).any((w) => w.homeworkId == h.id);
+
+    test('their homework goes to whoever has the lessons now', () {
+      final h = set();
+      handIn(h);
+      final other = set(classId: '7A');
+      s.directory.setActive(Cast.okafor, active: false);
+      pass('8B', Cast.reyes);
+      expect(marks(Cast.reyes, h), isTrue);
+      final hers = [for (final h in homework.forTeacher(Cast.reyes)) h.id];
+      expect(hers, contains(h.id));
+      expect(hers, isNot(contains(other.id)), reason: 'not her class');
+
+      // From now on she hears about it too.
+      final before = news(Cast.okafor).length;
+      handIn(h, classmate().id);
+      expect(news(Cast.reyes).first, '${classmate().name} handed in work');
+      expect(news(Cast.okafor), hasLength(before));
+    });
+
+    test('it waits for whoever gets the lessons', () {
+      final h = set();
+      s.directory.setActive(Cast.okafor, active: false);
+      final before = {
+        for (final p in s.directory.people) p.id: news(p.id).length,
+      };
+      handIn(h);
+      expect(homework.statusFor(h, Cast.maya), HomeworkStatus.submitted);
+      for (final p in s.directory.people) {
+        expect(news(p.id), hasLength(before[p.id]!), reason: p.name);
+      }
+      pass('8B', Cast.reyes);
+      expect(marks(Cast.reyes, h), isTrue);
+    });
+
+    test('marks keep the name of whoever gave them', () {
+      final h = set();
+      handIn(h);
+      handIn(h, classmate().id);
+      homework.returnWork(h.id, Cast.maya, score: 8);
+      s.directory.setActive(Cast.okafor, active: false);
+      pass('8B', Cast.reyes);
+      homework.returnWork(h.id, classmate().id, score: 9);
+      String marker(String student) =>
+          homework.markerOf(homework.submission(h.id, student)!);
+      expect(marker(Cast.maya), Cast.okafor);
+      expect(marker(classmate().id), Cast.reyes);
+    });
+
+    test('it is theirs again when they come back', () {
+      final h = set();
+      handIn(h);
+      s.directory.setActive(Cast.okafor, active: false);
+      pass('8B', Cast.reyes);
+      s.directory.setActive(Cast.okafor, active: true);
+      expect(marks(Cast.okafor, h), isTrue);
+      expect(marks(Cast.reyes, h), isFalse);
+    });
   });
 
   group('a reminder', () {

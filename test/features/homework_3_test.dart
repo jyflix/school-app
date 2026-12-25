@@ -133,7 +133,7 @@ void main() {
       await tester.pump();
       await tester.tap(roundButton('Back'));
       await settle(tester, 700);
-      expect(find.text('Leave without setting it?'), findsOneWidget);
+      expect(find.text('Leave without finishing?'), findsOneWidget);
       await tester.tap(find.text('Keep writing'));
       await settle(tester, 700);
       expect(find.text('Half a thought'), findsWidgets);

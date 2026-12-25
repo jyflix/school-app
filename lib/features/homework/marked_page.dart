@@ -42,9 +42,13 @@ class _MarkingLinkState extends State<MarkingLink> {
 
   @override
   Widget build(BuildContext context) {
-    final homework = context.watch<HomeworkStore>().find(_homeworkId);
+    context
+      ..watch<DirectoryStore>()
+      ..watch<TimetableStore>();
+    final store = context.watch<HomeworkStore>();
+    final homework = store.find(_homeworkId);
     final me = context.watch<SessionStore>().me;
-    if (homework == null || homework.teacherId != me.id) {
+    if (homework == null || store.teacherOf(homework) != me.id) {
       return const GonePage(
         Feature.marking,
         title: 'That homework is gone',
@@ -69,10 +73,8 @@ class _MarkedPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = context.fmt;
     final directory = context.watch<DirectoryStore>();
-    final work = context.watch<HomeworkStore>().submission(
-      homework.id,
-      studentId,
-    )!;
+    final store = context.watch<HomeworkStore>();
+    final work = store.submission(homework.id, studentId)!;
     final name = directory.nameOf(studentId);
     return PageFrame(
       title: name,
@@ -94,7 +96,7 @@ class _MarkedPage extends StatelessWidget {
           name: name,
           date: fmt.shortDate(work.submittedAt!),
           signature:
-              '${directory.nameOf(homework.teacherId)}, '
+              '${directory.nameOf(store.markerOf(work))}, '
               '${fmt.dayInline(work.returnedAt!)}',
           play: false,
         ),

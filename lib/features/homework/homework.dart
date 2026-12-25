@@ -30,10 +30,9 @@ class _Homework extends StatelessWidget {
     final teaches = context.watch<SessionStore>().role == Role.teacher;
     return switch (arg) {
       null => teaches ? const SetList() : const StudentList(),
-      'new' when teaches => const SetForm(announce: true),
+      'new' when teaches => const SetForm(),
       final a when teaches && a.startsWith('new-') => SetForm(
         classId: a.substring(4),
-        announce: true,
       ),
       final a => teaches ? SetDetail(a) : WhoseCopy(a),
     };

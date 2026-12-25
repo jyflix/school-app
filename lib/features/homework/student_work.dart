@@ -203,6 +203,17 @@ class _StudentWorkState extends State<StudentWork>
   static bool _isOpen(HomeworkStatus status) =>
       status == HomeworkStatus.todo || status == HomeworkStatus.overdue;
 
+  /// Remembers that they have opened this page the way it is now. A store
+  /// cannot change while a page is being built, so it does that right after.
+  void _remember(String personId) {
+    final store = context.read<HomeworkStore>();
+    final student = widget.student.id;
+    if (store.hasSeen(_homeworkId, student, personId)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) store.markSeen(_homeworkId, student, personId);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final homework = widget.homework;
@@ -210,22 +221,27 @@ class _StudentWorkState extends State<StudentWork>
     final store = context.watch<HomeworkStore>();
     // Late by itself while the page is open, without anyone touching it.
     context.select((SchoolClock c) => homework.dueOn.isBefore(c.now));
-    final own = context.watch<SessionStore>().role == Role.student;
+    final session = context.watch<SessionStore>();
+    final own = session.role == Role.student;
+    _remember(session.me.id);
     final work = store.submission(homework.id, student.id);
     final status = store.statusFor(homework, student.id);
     // The answer waits behind the paper until the plane takes off.
     final folding = _sending && !_launched;
     final open = _isOpen(status) || folding;
-    final teacher = context.watch<DirectoryStore>().nameOf(homework.teacherId);
+    final directory = context.watch<DirectoryStore>();
+    context.watch<TimetableStore>();
+    final teacher = directory.find(store.teacherOf(homework));
     final subject = DirectoryStore.subject(homework.subjectId).name;
 
     return Stack(
       children: [
         PageFrame(
           title: homework.title,
-          subtitle: own
-              ? '$subject with $teacher'
-              : '$subject with $teacher, for ${student.firstName}',
+          subtitle: [
+            teacher == null ? subject : '$subject with ${teacher.displayName}',
+            if (!own) 'for ${student.firstName}',
+          ].join(', '),
           actions: [
             if (own && open)
               _Saved(on: !_sending && store.isStarted(homework.id, student.id)),
@@ -278,7 +294,8 @@ class _StudentWorkState extends State<StudentWork>
                   name: student.name,
                   date: context.fmt.shortDate(work.submittedAt!),
                   signature:
-                      '$teacher, ${context.fmt.dayInline(work.returnedAt!)}',
+                      '${directory.nameOf(store.markerOf(work))}, '
+                      '${context.fmt.dayInline(work.returnedAt!)}',
                 ),
                 WordsLarge(work.text),
                 TheTask(homework),
@@ -288,6 +305,7 @@ class _StudentWorkState extends State<StudentWork>
                   homework: homework,
                   work: work!,
                   student: student,
+                  teacher: teacher,
                   own: own,
                   fresh: _sending,
                 ),

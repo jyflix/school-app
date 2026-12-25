@@ -1913,6 +1913,7 @@ List<AppAlert> demoAlerts(DateTime now) {
       'Due today',
       'Ratio word problems, by 5:00 pm.',
       'homework:hw-8b-math',
+      about: 'hw-8b-math/due',
     ),
     a(
       Cast.maya,

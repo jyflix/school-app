@@ -35,10 +35,10 @@ class MarkingDone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    final waiting = context.watch<HomeworkStore>().toMark(homework.teacherId);
+    final store = context.watch<HomeworkStore>();
+    final waiting = store.toMark(context.watch<SessionStore>().me.id);
     final next = waiting.firstOrNull?.homeworkId;
     final left = waiting.where((s) => s.homeworkId == next).length;
-    final store = context.read<HomeworkStore>();
     final other = next == null ? null : store.byId(next);
     // With nothing marked just now, the pile is what was marked before.
     final pileUp = marked > 0

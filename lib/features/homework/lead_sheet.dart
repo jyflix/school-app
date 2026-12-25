@@ -125,7 +125,9 @@ class NewestMarks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    final teacher = context.watch<DirectoryStore>().nameOf(homework.teacherId);
+    final teacher = context.watch<DirectoryStore>().nameOf(
+      context.read<HomeworkStore>().markerOf(work),
+    );
     return _TopOfPage(
       onTap: onOpen,
       label:
