@@ -162,8 +162,10 @@ class ChildStatus {
       case _:
     }
     final mark = attendance.standing(child.id, fmt.now);
-    if (mark == AttendanceMark.late || mark == AttendanceMark.present) {
-      final cameIn = attendance.arrivalOf(child.id, fmt.now)?.at;
+    final cameIn = attendance.arrivalOf(child.id, fmt.now)?.at;
+    if (mark == AttendanceMark.late ||
+        mark == AttendanceMark.present ||
+        cameIn != null) {
       final marked = attendance.standingSince(child.id, fmt.now);
       return mark == AttendanceMark.present
           ? here('In school', 'Marked present at ${fmt.time(marked!)}.')

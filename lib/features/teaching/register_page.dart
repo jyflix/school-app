@@ -24,7 +24,7 @@ class RegisterPage extends StatefulWidget {
 }
 
 /// A class and a day.
-typedef _Key = (String classId, String day);
+typedef _Key = (String classId, DateTime day);
 
 class _RegisterPageState extends State<RegisterPage>
     with SingleTickerProviderStateMixin {
@@ -97,22 +97,26 @@ class _RegisterPageState extends State<RegisterPage>
       lastDay = addDays(lastDay, -1);
     }
     final date = _date ?? lastDay;
-    final key = (schoolClass.id, dayKey(date));
+    final key = (schoolClass.id, date);
     final students = directory.studentsIn(schoolClass.id);
     final asking = [
       for (final r in context.watch<LeaveStore>().pendingFor(me.id))
         if (r.covers(date) && students.any((s) => s.id == r.personId)) r,
     ];
     final sheet = RegisterSheet(
+      attendance,
       schoolClass: schoolClass,
       date: date,
-      students: students,
-      saved: attendance.register(schoolClass.id, date),
-      suggested: attendance.suggested(schoolClass.id, date),
       draft: _drafts[key],
       arrivals: _arrivals(attendance, date),
       notes: _notes(context.watch<TransportStore>(), students, asking, date),
     );
+    final unsaved = [
+      for (final MapEntry(key: (id, day), value: draft) in _drafts.entries)
+        for (final c in directory.classes)
+          if (c.id == id)
+            RegisterSheet(attendance, schoolClass: c, date: day, draft: draft),
+    ].any((s) => s.isUnsaved);
     final canTake = !date.isAfter(today);
     // The class they came for starts the line, so it is never off the end.
     final known = {for (final c in directory.classes) c.id};
@@ -128,7 +132,7 @@ class _RegisterPageState extends State<RegisterPage>
     final now = timetable.currentForTeacher(me.id)?.lesson;
 
     return PopScope(
-      canPop: _drafts.values.every((d) => d.isEmpty),
+      canPop: !unsaved,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) unawaited(_askToLeave());
       },
@@ -309,9 +313,9 @@ class _RegisterPageState extends State<RegisterPage>
       final draft = _drafts[key] ??= RegisterDraft();
       // Back to what is already saved is not a change.
       if (sheet.saved?.marks[s.id] == mark) {
-        draft.marks.remove(s.id);
+        draft.unmark(s.id);
       } else {
-        draft.marks[s.id] = mark;
+        draft.mark(s.id, mark, over: sheet.known[s.id]!);
       }
     });
   }

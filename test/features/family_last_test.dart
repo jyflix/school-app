@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/teaching/register_seat.dart';
 
 import '../support/harness.dart';
 import '../support/page_steps.dart';
@@ -18,15 +19,17 @@ void main() {
       .where((d) => s.canteen.conflicts(d, student).isEmpty)
       .elementAt(n);
 
-  /// Follows a link as the mother of Maya and Leo, who has [picked] one of them.
+  /// Follows a link from an empty page, that going back leads to. The mother of
+  /// Maya and Leo has [picked] one of them.
   Future<void> follow(
     WidgetTester tester,
     School s,
     String link, {
-    required String picked,
+    String as = Cast.anita,
+    String picked = Cast.maya,
   }) async {
     s.session
-      ..signInAs(Cast.anita)
+      ..signInAs(as)
       ..pickChild(picked);
     useScreen(tester, const Size(390, 1700));
     await tester.pumpWidget(const SizedBox());
@@ -37,7 +40,7 @@ void main() {
       Builder(
         builder: (context) {
           page = context;
-          return const Scaffold();
+          return const Scaffold(body: Text('Where it began'));
         },
       ),
     );
@@ -137,6 +140,129 @@ void main() {
       await press(tester, button('Cancel this time off').last);
       expect(s.canteen.orderFor(Cast.leo, _wednesday), isNotNull);
     });
+  });
+
+  group('a mark on a register that is not saved yet', () {
+    late School s;
+
+    AttendanceMark seat(WidgetTester tester) => tester
+        .widgetList<RegisterSeat>(find.byType(RegisterSeat))
+        .singleWhere((w) => w.student.id == Cast.maya)
+        .mark;
+
+    /// Taps Maya's seat some times.
+    Future<void> tap(WidgetTester tester, int times) async {
+      for (var i = 0; i < times; i++) {
+        await tester.tap(
+          find.byWidgetPredicate(
+            (w) => w is RegisterSeat && w.student.id == Cast.maya,
+          ),
+        );
+        await settle(tester, 300);
+      }
+    }
+
+    /// Time off for Maya that starts today, approved or still waiting.
+    String timeOff({bool approve = true}) {
+      s.leave.apply(
+        personId: Cast.maya,
+        requestedBy: Cast.anita,
+        kind: LeaveKind.sick,
+        from: _tuesday,
+        to: _wednesday,
+        reason: 'A fever',
+      );
+      final id = s.leave.madeBy(Cast.anita).first.id;
+      if (approve) s.leave.decide(id, approve: true);
+      return id;
+    }
+
+    Iterable<String> news() =>
+        s.inbox.forPerson(Cast.anita).map((a) => a.title);
+
+    setUp(() => s = demoSchool());
+
+    testWidgets('gives way to time off that is approved', (tester) async {
+      await follow(tester, s, 'register:8B', as: Cast.okafor);
+      await tap(tester, 2);
+      expect(seat(tester), AttendanceMark.absent);
+      final id = timeOff();
+      await settle(tester, 600);
+      expect(seat(tester), AttendanceMark.excused);
+      // Taken back, it is up to the teacher's own mark again.
+      s.leave.reopen(id);
+      await settle(tester, 600);
+      expect(seat(tester), AttendanceMark.absent);
+      s.leave.decide(id, approve: true);
+      await settle(tester, 600);
+
+      await press(tester, button('Save register'));
+      expect(s.attendance.markFor(Cast.maya, _tuesday), AttendanceMark.excused);
+      expect(news(), contains('Leave approved'));
+      expect(news(), isNot(contains('Maya was marked absent today')));
+    });
+
+    testWidgets('gives way to an arrival at the front desk', (tester) async {
+      await follow(tester, s, 'register:8B', as: Cast.okafor);
+      await tap(tester, 2);
+      s.frontDesk.logLate(Cast.maya, 'Overslept');
+      await settle(tester, 600);
+      expect(seat(tester), AttendanceMark.late);
+      await press(tester, button('Save register'));
+      expect(s.attendance.markFor(Cast.maya, _tuesday), AttendanceMark.late);
+      expect(news(), isNot(contains('Maya was marked absent today')));
+    });
+
+    testWidgets('stays when the time off under it ends', (tester) async {
+      final id = timeOff();
+      await follow(tester, s, 'register:8B', as: Cast.okafor);
+      expect(seat(tester), AttendanceMark.excused);
+      // She came in after all, and late.
+      await tap(tester, 2);
+      expect(seat(tester), AttendanceMark.late);
+      s.leave.comeBack(id, _tuesday, by: Cast.anita);
+      await settle(tester, 600);
+      expect(seat(tester), AttendanceMark.late);
+    });
+
+    testWidgets('is asked about on leaving only while it counts', (
+      tester,
+    ) async {
+      Future<void> back() async {
+        await tester.binding.handlePopRoute();
+        await settle(tester, 900);
+      }
+
+      await follow(tester, s, 'register:8B', as: Cast.okafor);
+      await tap(tester, 2);
+      await back();
+      expect(find.text('Leave without saving?'), findsOne);
+      await press(tester, button('Stay'));
+      timeOff();
+      await settle(tester, 600);
+      await back();
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(find.text('Where it began'), findsOne);
+    });
+  });
+
+  testWidgets('a child seen at the door is not said to be new to the class', (
+    tester,
+  ) async {
+    final s = demoSchool();
+    s.frontDesk.logLate(Cast.maya, 'Overslept');
+    s.attendance.take(
+      classId: '8B',
+      date: _tuesday,
+      marks: {
+        ...s.attendance.suggested('8B', _tuesday),
+        Cast.maya: AttendanceMark.absent,
+      },
+      by: Cast.okafor,
+    );
+    await openPage(tester, s, Feature.today, as: Cast.anita);
+    expect(find.textContaining('joined the class'), findsNothing);
+    expect(find.text('Came in at 10:24 am.'), findsOne);
   });
 
   group('a lunch that is not ordered when orders close', () {
