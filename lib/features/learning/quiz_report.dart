@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -154,10 +152,7 @@ class _Spread extends StatelessWidget {
         series: series,
         format: format,
         axisFormat: (v) => '${v.round()}',
-        // In fours, so the axis never lands on half a student.
-        high: math.max(1, (spread.reduce(math.max) / 4).ceil()) * 4,
         height: 180,
-        low: 0,
       ),
     );
   }

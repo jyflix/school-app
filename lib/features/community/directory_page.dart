@@ -85,28 +85,31 @@ class _DirectoryPageState extends State<DirectoryPage> {
         onChanged: (v) => setState(() => _query = v),
       ),
       slivers: [
-        PageFrame.gutter(
-          context,
-          sliver: SliverList.separated(
-            itemCount: shown.length,
-            separatorBuilder: (_, _) =>
-                Divider(indent: 58, color: context.colors.line),
-            itemBuilder: (context, i) {
-              final (person, note) = shown[i];
-              final lesson = away.contains(person.id)
-                  ? null
-                  : timetable.currentForTeacher(person.id);
-              return PersonTile(
-                person,
-                key: ValueKey(person.id),
-                subtitle: note,
-                live: lesson != null,
-                trailing: lesson == null
+        FreshSliver(
+          value: group,
+          sliver: PageFrame.gutter(
+            context,
+            sliver: SliverList.separated(
+              itemCount: shown.length,
+              separatorBuilder: (_, _) =>
+                  Divider(indent: 58, color: context.colors.line),
+              itemBuilder: (context, i) {
+                final (person, note) = shown[i];
+                final lesson = away.contains(person.id)
                     ? null
-                    : Text(lesson.lesson.room, style: context.type.caption),
-                onTap: () => context.open(Feature.directory, arg: person.id),
-              );
-            },
+                    : timetable.currentForTeacher(person.id);
+                return PersonTile(
+                  person,
+                  key: ValueKey(person.id),
+                  subtitle: note,
+                  live: lesson != null,
+                  trailing: lesson == null
+                      ? null
+                      : Text(lesson.lesson.room, style: context.type.caption),
+                  onTap: () => context.open(Feature.directory, arg: person.id),
+                );
+              },
+            ),
           ),
         ),
       ],

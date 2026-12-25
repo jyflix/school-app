@@ -54,14 +54,17 @@ List<Widget> catalogue(
       ),
     ),
     if (asList)
-      PageFrame.gutter(
-        context,
-        sliver: SliverList.separated(
-          itemCount: books.length,
-          separatorBuilder: (_, _) =>
-              Divider(indent: 56, height: 1, color: context.colors.line),
-          itemBuilder: (context, i) =>
-              _ListedBook(books[i], place: place, times: times[books[i].id]),
+      FreshSliver(
+        value: pick,
+        sliver: PageFrame.gutter(
+          context,
+          sliver: SliverList.separated(
+            itemCount: books.length,
+            separatorBuilder: (_, _) =>
+                Divider(indent: 56, height: 1, color: context.colors.line),
+            itemBuilder: (context, i) =>
+                _ListedBook(books[i], place: place, times: times[books[i].id]),
+          ),
         ),
       )
     else
