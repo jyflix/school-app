@@ -157,8 +157,9 @@ class _StudentScopeState extends State<StudentScope> {
       return found is Student ? found : null;
     }
     final mine = switch (me) {
+      Student _ => [session.focusStudent],
       Guardian _ => directory.childrenOf(me.id),
-      _ => [session.focusStudent],
+      Staff _ => directory.students,
     };
     if (mine.isEmpty) return null;
     final picked = session.focusStudent;

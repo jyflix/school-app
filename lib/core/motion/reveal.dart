@@ -203,6 +203,12 @@ class _LooseSides extends CustomClipper<Rect> {
   bool shouldReclip(_LooseSides oldClipper) => false;
 }
 
+/// The plain fade of an [AnimatedSwitcher] whose children have keys. The one it
+/// has by itself takes the key of the child along, so going there and back
+/// before the first fade is over would leave it with two of the same.
+Widget crossFade(Widget child, Animation<double> animation) =>
+    FadeTransition(opacity: animation, child: child);
+
 /// Opens and closes a section with a height and fade change.
 class Unfold extends StatelessWidget {
   const Unfold({super.key, required this.open, required this.child});

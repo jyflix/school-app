@@ -83,6 +83,24 @@ void main() {
     expect(chart, bars);
   });
 
+  testWidgets('chart and table can change places back and forth quickly', (
+    tester,
+  ) async {
+    await open(tester);
+    final button = find.byWidgetPredicate(
+      (w) => w is Pressable && (w.label?.startsWith('Show as a ') ?? false),
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.takeException(), isNull);
+    }
+    await settle(tester, 600);
+    expect(find.byType(Table), findsOne);
+    expect(find.byType(BarChart), findsNothing);
+  });
+
   testWidgets('the first mark leaves the class where it is', (tester) async {
     await open(tester);
     await tester.tap(find.text('7A'));

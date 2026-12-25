@@ -142,7 +142,10 @@ class _Figures extends StatelessWidget {
           ? 'After the first exams'
           : 'Class average '
                 '${Fmt.percent(exams.averageBeside(child.id, latest.id)! / 100)}',
-      onTap: () => context.open(Feature.reportCard, arg: latest?.id),
+      onTap: () => context.open(
+        Feature.reportCard,
+        arg: latest == null ? null : '${latest.id}/${child.id}',
+      ),
     );
     final work = Stat(
       label: 'Homework to do',

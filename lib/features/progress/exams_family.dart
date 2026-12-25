@@ -350,7 +350,10 @@ class _Result extends StatelessWidget {
             ),
       onTap: mine == null
           ? null
-          : () => context.open(Feature.reportCard, arg: exam.id),
+          : () => context.open(
+              Feature.reportCard,
+              arg: '${exam.id}/${student.id}',
+            ),
     );
   }
 }

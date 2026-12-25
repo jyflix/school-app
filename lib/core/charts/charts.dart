@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
+import '../motion/reveal.dart';
 import '../theme/theme.dart';
 
 /// A named set of values, one per label on the x axis. Null leaves a gap.
@@ -86,6 +87,7 @@ class _ChartFrameState extends State<ChartFrame> {
         const SizedBox(height: 10),
         AnimatedSwitcher(
           duration: context.motion(Motion.base),
+          transitionBuilder: crossFade,
           child: _table
               ? _table_(context)
               : Column(
