@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
+import 'package:school_app/app/shell.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 
@@ -133,6 +134,24 @@ void main() {
       await _tap(tester, find.text('Undo'));
       expect(leader(), isNull);
       expect(find.text('Needs someone to run it'), findsOneWidget);
+
+      // The wrong person can be put right later too.
+      s.community.giveClub('cl-garden', Cast.petrov, by: Cast.cho);
+      await settle(tester);
+      await _tap(tester, find.text('Choose someone else'));
+      await tester.enterText(find.byType(TextField), 'petrov');
+      await settle(tester, 300);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Mr Petrov'),
+        ),
+        findsNothing,
+      );
+      await tester.enterText(find.byType(TextField), 'zhang');
+      await settle(tester, 300);
+      await _tap(tester, find.text('Mr Zhang'));
+      expect(leader(), Cast.zhang);
     });
 
     testWidgets('they are not counted among those coming', (tester) async {
@@ -223,11 +242,91 @@ void main() {
     });
   });
 
+  group('once a driver has left', () {
+    setUp(() => s.directory.setActive(Cast.nowak, active: false));
+
+    testWidgets('everyone sees that the bus has nobody yet', (tester) async {
+      for (final (name, who, feature, arg) in [
+        ('family', Cast.anita, Feature.bus, null),
+        ('office', Cast.mbeki, Feature.transport, 'north'),
+        ('routes', Cast.mbeki, Feature.transport, null),
+      ]) {
+        await _open(
+          tester,
+          s,
+          feature,
+          as: who,
+          arg: arg,
+          size: const Size(390, 2400),
+        );
+        await shot(tester, 'no-driver-$name');
+        expect(find.text('No driver yet'), findsOneWidget, reason: name);
+        expect(roundButton('Call Mr Nowak'), findsNothing, reason: name);
+        expect(find.textContaining('driver is told'), findsNothing);
+        expect(find.textContaining('Mr Nowak,'), findsNothing, reason: name);
+        // Only the principal decides who drives.
+        expect(find.text('Open People'), findsNothing, reason: name);
+      }
+    });
+
+    testWidgets('the principal gives the bus to another driver', (
+      tester,
+    ) async {
+      String? driver() =>
+          s.transport.driverOf(s.transport.route('north'))?.displayName;
+      useScreen(tester, Screens.phone);
+      await pumpPage(tester, s, const RoleShell(), role: Role.admin);
+      await settle(tester);
+      await _tap(tester, find.textContaining('bus has no driver'));
+      // Everyone else has a route already.
+      expect(find.text('Choose a driver'), findsNothing);
+      await _tap(tester, find.text('Open People'));
+      expect(find.text('Add someone'), findsOneWidget);
+
+      s.directory.hire(
+        name: 'Rosa Lind',
+        role: Role.driver,
+        title: 'Bus driver',
+        phone: '+1 642 555 0101',
+        monthlyPay: 300000,
+      );
+      await _look(
+        tester,
+        s,
+        'route-choose',
+        Feature.transport,
+        as: Cast.cho,
+        arg: 'north',
+      );
+      await _tap(tester, find.text('Choose a driver'));
+      await _tap(tester, find.text('Rosa Lind'));
+      expect(driver(), 'Rosa Lind');
+      expect(find.text('No driver yet'), findsNothing);
+      await shot(tester, 'route-chosen');
+      await _tap(tester, find.text('Undo'));
+      expect(driver(), isNull);
+      expect(find.text('No driver yet'), findsOneWidget);
+
+      // The wrong person can be put right later too.
+      s.transport.giveRoute(
+        'north',
+        s.transport.freeDrivers.single.id,
+        by: Cast.cho,
+      );
+      s.directory.setActive(Cast.nowak, active: true);
+      await settle(tester);
+      await _tap(tester, find.text('Choose someone else'));
+      await _tap(tester, find.text('Mr Nowak'));
+      expect(driver(), 'Mr Nowak');
+    });
+  });
+
   testWidgets('marking someone as left says what they leave behind', (
     tester,
   ) async {
     for (final (name, who, what) in [
       ('teacher', Cast.okafor, 'Eco garden will need someone to run it.'),
+      ('driver', Cast.nowak, 'The North loop will need a new driver.'),
     ]) {
       await _open(
         tester,

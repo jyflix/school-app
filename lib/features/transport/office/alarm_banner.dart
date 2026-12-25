@@ -46,7 +46,10 @@ class AlarmBanner extends StatelessWidget {
     final p = context.colors;
     final type = context.type;
     final fmt = context.fmt;
-    final driver = context.read<DirectoryStore>().find(route.driverId)!;
+    // Whoever called, also when someone else drives the route by now.
+    final driver = context.read<DirectoryStore>().find(
+      alarms.lastOrNull?.driverId ?? route.driverId,
+    )!;
     return Unfold(
       open: alarms.isNotEmpty,
       child: alarms.isEmpty

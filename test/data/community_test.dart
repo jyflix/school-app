@@ -259,6 +259,34 @@ void main() {
       s.directory.setActive(Cast.okafor, active: true);
       expect(s.community.leaderOf(garden())?.id, Cast.okafor);
     });
+
+    test('changes hands, and whoever ran it hears too', () {
+      s.community.giveClub('cl-robot', Cast.bell, by: Cast.cho);
+      expect(titles(Cast.zhang).first, 'Mr Bell runs Robotics now');
+      expect(titles(Cast.bell).first, 'You run Robotics now');
+      final member = robotics().memberIds.first;
+      s.inbox.markAllRead(member);
+
+      // Mr Bell had not seen it yet, so he never knew that he ran it.
+      s.community.giveClub('cl-robot', Cast.petrov, by: Cast.cho);
+      expect(titles(Cast.bell).join(), isNot(contains('Robotics')));
+      expect(titles(Cast.petrov).first, 'You run Robotics now');
+      expect(titles(member).first, 'Mr Petrov runs Robotics now');
+    });
+
+    test('given back, is news only to those who had read of the change', () {
+      final [read, unread] = robotics().memberIds.take(2).toList();
+      final before = {
+        for (final id in [Cast.zhang, Cast.bell, unread]) id: titles(id),
+      };
+      s.community.giveClub('cl-robot', Cast.bell, by: Cast.cho);
+      s.inbox.markAllRead(read);
+      s.community.giveClub('cl-robot', Cast.zhang, by: Cast.cho);
+      expect(titles(read).first, 'Mr Zhang runs Robotics now');
+      for (final MapEntry(key: id, value: known) in before.entries) {
+        expect(titles(id), known);
+      }
+    });
   });
 
   group('a poll', () {

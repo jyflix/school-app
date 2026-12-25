@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
 import 'directory_store.dart';
+import 'handover.dart';
 import 'inbox_store.dart';
 import 'store.dart';
 
@@ -13,6 +14,7 @@ mixin ClubRecords on SchoolStore {
   /// As they were joined. Whoever has left the school is still in here, so that
   /// they are back in their clubs if they come back.
   List<Club> _clubs = [];
+  final _leaders = Handover();
 
   List<Json> clubsToJson() => [for (final c in _clubs) c.toJson()];
 
@@ -121,32 +123,44 @@ mixin ClubRecords on SchoolStore {
     return true;
   }
 
-  /// Gives a club to someone else to run. They hear, and so do its members.
+  /// Gives a club to someone else to run. They hear, and so do its members and
+  /// whoever ran it until now.
   void giveClub(String clubId, String personId, {required String by}) {
     final c = club(clubId);
+    if (c.leadId == personId) return;
     _change(clubId, (c) => c.copyWith(leadId: personId));
     final about = _lead(clubId);
-    inbox.withdraw(about);
+    final hear = _leaders
+        .pass(inbox, about, from: c.leadId, to: personId, others: c.memberIds)
+        .where((id) => id != by && _here(id))
+        .toSet();
+    void tell(Iterable<String> ids, String title, String body) => inbox.notify(
+      ids,
+      kind: AlertKind.event,
+      title: title,
+      body: body,
+      link: 'clubs:$clubId',
+      about: about,
+    );
+    final who = directory.nameOf(by);
     // Given back to someone who has left, when it was the wrong person.
-    if (!_here(personId)) return;
-    final link = 'clubs:$clubId';
-    inbox
-      ..notify(
-        {personId}..remove(by),
-        kind: AlertKind.event,
-        title: 'You run ${c.name} now',
-        body: '${directory.nameOf(by)} chose you.',
-        link: link,
-        about: about,
-      )
-      ..notify(
-        c.memberIds,
-        kind: AlertKind.event,
-        title: '${directory.nameOf(personId)} runs ${c.name} now',
-        body: 'It meets when and where it did before.',
-        link: link,
-        about: about,
+    if (!_here(personId)) {
+      return tell(
+        hear,
+        '${c.name} needs someone to run it',
+        '$who is still looking.',
       );
+    }
+    tell(
+      hear.where((id) => id == personId),
+      'You run ${c.name} now',
+      '$who chose you.',
+    );
+    tell(
+      hear.where((id) => id != personId),
+      '${directory.nameOf(personId)} runs ${c.name} now',
+      'It meets when and where it did before.',
+    );
   }
 
   /// Ends a club. Its members hear, and so do their parents, who may count on

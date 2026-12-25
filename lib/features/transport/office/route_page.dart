@@ -6,13 +6,14 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../check/past_checks.dart';
 import '../map/bus_tracker.dart';
-import '../shared/contact_row.dart';
+import '../shared/driver_row.dart';
 import '../shared/plate.dart';
 import '../shared/route_map.dart';
 import '../shared/seat_plan.dart';
 import '../shared/stop_line.dart';
 import '../shared/words.dart';
 import 'alarm_banner.dart';
+import 'choose_driver.dart';
 import 'stop_riders.dart';
 
 /// One route as the office sees it.
@@ -43,7 +44,6 @@ class RoutePage extends StatelessWidget {
     final trip =
         transport.runToShow(route.id) ??
         transport.trip(route.id, TripRun.morning, date: nextSchoolDay(now));
-    final driver = context.read<DirectoryStore>().find(route.driverId)!;
     return PageFrame(
       title: route.name,
       children: [
@@ -77,8 +77,9 @@ class RoutePage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ContactRow(driver, detail: driver.phone),
+              DriverRow(route),
               const SizedBox(height: 10),
+              ChooseDriver(route),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Plate(route.plate),
