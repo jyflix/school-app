@@ -73,7 +73,7 @@ class HomeworkNews {
         kind: AlertKind.homework,
         title: '${_whose(homework, student, own: own)} was taken back',
         body: '${homework.title} no longer has to be done.',
-        link: own ? 'homework' : 'homework:/${student.id}',
+        link: own ? 'homework' : 'child:${student.id}',
       );
     }
   }

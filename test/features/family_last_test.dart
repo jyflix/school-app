@@ -169,7 +169,7 @@ void main() {
         ..takeBack(homework.id);
       await follow(tester, s, link("Leo's English homework was taken back"));
       expect(s.session.focusStudent.id, Cast.leo);
-      expect(find.textContaining('Leo has'), findsOne);
+      expect(find.text('Class 5A'), findsOne);
     });
 
     testWidgets('when it is about a bill that was taken back', (tester) async {
