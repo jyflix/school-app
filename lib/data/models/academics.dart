@@ -150,6 +150,7 @@ final class Cover {
     required this.slot,
     required this.absentTeacherId,
     this.coverTeacherId,
+    this.returnsTo,
     this.batch,
     this.note = '',
   });
@@ -161,22 +162,34 @@ final class Cover {
   final String absentTeacherId;
   final String? coverTeacherId;
 
+  /// Who had it until they turned out to be away or busy then. It is theirs
+  /// again if they can take it after all, as long as nobody else has it.
+  final String? returnsTo;
+
   /// What it was given away in. Lessons given at once share the news of it.
   final String? batch;
   final String note;
 
   bool get isAssigned => coverTeacherId != null;
 
-  Cover assign(String? teacherId, {String? batch}) => Cover(
-    id: id,
-    date: date,
-    classId: classId,
-    slot: slot,
-    absentTeacherId: absentTeacherId,
-    coverTeacherId: teacherId,
-    batch: batch,
-    note: note,
-  );
+  Cover assign(String? teacherId, {String? batch}) =>
+      _with(teacherId, batch, teacherId == returnsTo ? null : returnsTo);
+
+  /// Takes it from a stand-in who cannot take it after all.
+  Cover release() => _with(null, null, coverTeacherId);
+
+  Cover _with(String? coverTeacherId, String? batch, String? returnsTo) =>
+      Cover(
+        id: id,
+        date: date,
+        classId: classId,
+        slot: slot,
+        absentTeacherId: absentTeacherId,
+        coverTeacherId: coverTeacherId,
+        returnsTo: returnsTo,
+        batch: batch,
+        note: note,
+      );
 
   Json toJson() => {
     'id': id,
@@ -185,6 +198,7 @@ final class Cover {
     'slot': slot,
     'absentTeacherId': absentTeacherId,
     'coverTeacherId': coverTeacherId,
+    'returnsTo': returnsTo,
     'batch': batch,
     'note': note,
   };
@@ -196,6 +210,7 @@ final class Cover {
     slot: j.integer('slot'),
     absentTeacherId: j.str('absentTeacherId'),
     coverTeacherId: j.strOr('coverTeacherId'),
+    returnsTo: j.strOr('returnsTo'),
     batch: j.strOr('batch'),
     note: j.str('note'),
   );

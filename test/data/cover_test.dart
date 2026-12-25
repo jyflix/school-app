@@ -54,6 +54,83 @@ void main() {
     );
   });
 
+  group('a lesson that a stand-in could not take after all', () {
+    late Cover first;
+    late Staff standIn;
+
+    /// What the stand-in is told about cover, newest first.
+    List<AppAlert> news() => [
+      for (final a in s.inbox.forPerson(standIn.id))
+        if (a.title.contains('covering')) a,
+    ];
+    String theirLeave() => s.leave.madeBy(standIn.id).first.id;
+
+    setUp(() {
+      (first, standIn) = coveredLesson();
+      s.inbox.markAllRead(standIn.id);
+      takeOff(standIn.id, wednesday);
+    });
+
+    test('is theirs again when their day off is undone', () {
+      s.leave.reopen(theirLeave());
+      expect(cover(first.id).coverTeacherId, standIn.id);
+      // They never read that it was gone, so nothing is new to them.
+      expect(news().single.title, 'You are covering ${first.classId}');
+      expect(s.inbox.unread(standIn.id), 0);
+
+      // Off after all: this time they have to hear of it.
+      s.leave.decide(theirLeave(), approve: true);
+      expect(cover(first.id).isAssigned, isFalse);
+      expect(
+        news().single.title,
+        'You are no longer covering ${first.classId}',
+      );
+      expect(news().single.read, isFalse);
+    });
+
+    test('is news again for a stand-in who had read that it was gone', () {
+      s.inbox.markAllRead(standIn.id);
+      s.leave.decide(theirLeave(), approve: false);
+      expect(cover(first.id).coverTeacherId, standIn.id);
+      expect(news().single.title, 'You are covering ${first.classId}');
+      expect(news().single.read, isFalse);
+    });
+
+    test('stays with whoever else has it by then', () {
+      final other = s.timetable.freeTeachers(first.date, first.slot).first;
+      s.timetable.assignCover(first.id, other.id);
+      s.leave.reopen(theirLeave());
+      expect(cover(first.id).coverTeacherId, other.id);
+      expect(
+        news().single.title,
+        'You are no longer covering ${first.classId}',
+      );
+    });
+
+    test('is theirs again although it was given away and back between', () {
+      s.timetable.assignCover(
+        first.id,
+        s.timetable.freeTeachers(first.date, first.slot).first.id,
+      );
+      s.timetable.assignCover(first.id, null);
+      s.leave.reopen(theirLeave());
+      expect(cover(first.id).coverTeacherId, standIn.id);
+    });
+
+    test('waits for them while the app is closed', () {
+      s = reopened(s);
+      s.leave.reopen(theirLeave());
+      expect(cover(first.id).coverTeacherId, standIn.id);
+    });
+
+    test('is nobody\'s once the principal takes it from them', () {
+      s.leave.reopen(theirLeave());
+      s.timetable.assignCover(first.id, null);
+      s.timetable.realignCovers();
+      expect(cover(first.id).isAssigned, isFalse);
+    });
+  });
+
   test('nobody on leave is offered as a stand-in, lessons that day or not', () {
     takeOff(Cast.costa, wednesday);
     // Someone with nothing to teach that day has no lessons to cover.
@@ -302,6 +379,43 @@ void main() {
       expect(now, hasLength(before.length + (id == standIn ? 1 : 0)));
     }
     expect(titles(standIn).first, 'You are covering ${taken.classId}');
+  });
+
+  test('a swap that gives a stand-in time again can be undone too', () {
+    final taken = s.timetable.covers.firstWhere(
+      (c) => c.isAssigned && c.slot > 4,
+    );
+    final standIn = taken.coverTeacherId!;
+    // One of their own lessons moves to the time of the cover, then away again.
+    final own =
+        [
+          for (var day = 1; day <= 5; day++)
+            if (day != 2)
+              ...s.timetable.weekly(teacherId: standIn, weekday: day),
+        ].firstWhere(
+          (l) =>
+              l.classId != taken.classId &&
+              s.timetable.swapClash(
+                    l,
+                    s.timetable.lesson(l.classId, 2, taken.slot)!,
+                  ) ==
+                  null,
+        );
+    void swap() => s.timetable.swap(
+      s.timetable.lesson(own.classId, own.weekday, own.slot)!,
+      s.timetable.lesson(own.classId, 2, taken.slot)!,
+    );
+    swap();
+    expect(cover(taken.id).isAssigned, isFalse);
+    swap();
+    expect(cover(taken.id).coverTeacherId, standIn);
+    expect(titles(standIn), contains('You are covering ${taken.classId}'));
+
+    s.timetable.undoSwap();
+    expect(cover(taken.id).isAssigned, isFalse);
+    expect(titles(standIn).where((t) => t.contains('covering')), [
+      'You are no longer covering ${taken.classId}',
+    ]);
   });
 
   test('a swap cannot be undone once something else has changed', () {
