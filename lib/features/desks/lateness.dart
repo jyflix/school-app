@@ -56,13 +56,24 @@ class _Lateness extends StatelessWidget {
     );
     final marks = [for (final d in days) attendance.markFor(student.id, d)];
     final late = marks.where((m) => m == AttendanceMark.late).length;
+    final name = student.firstName;
     // The last thing logged here, unless they were seen elsewhere since.
-    final undo = switch (desk.lastSeen(student.id, today)) {
-      InSchool(from: Collected() || SentHome()) => () => desk.undoReturn(
-        desk.returnsOn(today).firstWhere((r) => r.studentId == student.id).id,
+    final entry = switch (desk.lastSeen(student.id, today)) {
+      InSchool(from: Collected() || SentHome()) => (
+        undo: () => desk.undoReturn(
+          desk.returnsOn(today).firstWhere((r) => r.studentId == student.id).id,
+        ),
+        then:
+            '$name counts as gone again. If the family or the class teacher '
+            'has read that $name is back, they are told it was a mistake.',
       ),
       _ => switch (attendance.arrivalOf(student.id, today)) {
-        final late? => () => desk.undoLate(late.id),
+        final late? => (
+          undo: () => desk.undoLate(late.id),
+          then:
+              'The register says what it said before. If the family has read '
+              'that $name was late, they are told it was a mistake.',
+        ),
         null => null,
       },
     };
@@ -97,15 +108,24 @@ class _Lateness extends StatelessWidget {
               _Reach(g, as: g.relation),
           ],
         ),
-        if (undo != null) ...[
+        if (entry != null) ...[
           const SizedBox(height: 12),
           AppButton(
             'Logged by mistake',
             kind: ButtonKind.plain,
-            onPressed: () {
-              undo();
+            onPressed: () async {
+              final sure = await confirm(
+                context,
+                title: 'Take $name off the log?',
+                message: entry.then,
+                action: 'Take off the log',
+                cancel: 'Keep it',
+                danger: true,
+              );
+              if (!sure || !context.mounted) return;
+              entry.undo();
               Haptic.success(context);
-              Toast.show(context, "${student.firstName}'s entry is gone");
+              Toast.show(context, "$name's entry is gone");
               Navigator.pop(context);
             },
           ),

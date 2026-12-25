@@ -234,6 +234,7 @@ void main() {
       await settle(tester, 6000);
       await tap(tester, find.text('Leo Fernandes'));
       await tap(tester, find.text('Logged by mistake'));
+      await tap(tester, find.text('Take off the log'));
       expect(find.text('Back after leaving'), findsNothing);
       expect(s.transport.whereabouts(Cast.leo), isA<Collected>());
     });

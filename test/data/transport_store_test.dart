@@ -400,6 +400,33 @@ void main() {
     });
   });
 
+  test('whoever read that somebody has a call for help hears it is open', () {
+    final s = demoSchool();
+    final t = s.transport..sos('north', Cast.nowak, 'At Lakeside.');
+    final alarm = t.openAlarms('north').single;
+    List<AppAlert> news(String id) => [
+      for (final a in s.inbox.forPerson(id))
+        if (a.about?.startsWith('${alarm.id}/') ?? false) a,
+    ];
+    t.dealWith(alarm.id, by: Cast.cho);
+    s.inbox.markAllRead(Cast.nowak);
+    t.reopenAlarm(alarm.id);
+    final open = news(Cast.nowak).single;
+    expect(open.read, isFalse);
+    expect(open.title, 'Nobody has your call for help yet');
+    // The front desk had not read that it was dealt with.
+    expect(news(Cast.mbeki), isEmpty);
+
+    // Undone twice is undone once, and the next to take it on has the last word.
+    t.reopenAlarm(alarm.id);
+    expect(news(Cast.nowak), hasLength(1));
+    s.inbox.markAllRead(Cast.nowak);
+    t.dealWith(alarm.id, by: Cast.mbeki);
+    expect(news(Cast.nowak).single.title, contains('has your call for help'));
+    t.reopenAlarm(alarm.id);
+    expect(news(Cast.nowak), isEmpty);
+  });
+
   test('a family’s no survives a slip of the driver’s finger', () {
     final (s, _) = tickingSchool(DateTime(2026, 3, 17, 14, 52));
     final t = s.transport..start('north', TripRun.afternoon);
