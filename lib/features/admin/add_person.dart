@@ -80,6 +80,7 @@ class _AddPersonPageState extends State<AddPersonPage> {
             guardianName: _guardian.text.trim(),
             guardianPhone: _phone.text.trim(),
             house: _house,
+            by: context.read<SessionStore>().me.id,
           );
     Haptic.success(context);
     Navigator.pop(context, person.id);

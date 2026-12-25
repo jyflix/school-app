@@ -7,6 +7,8 @@ final class SchoolClass {
     required this.section,
     required this.room,
     required this.homeroomTeacherId,
+    this.ledBefore,
+    this.ledSince,
   });
 
   /// Short id that doubles as the label, e.g. `8B`.
@@ -16,16 +18,23 @@ final class SchoolClass {
   final String room;
   final String homeroomTeacherId;
 
+  /// Who had the class before, and the day it went to someone else.
+  final String? ledBefore;
+  final DateTime? ledSince;
+
   String get label => 'Grade $grade$section';
 
-  SchoolClass copyWith({String? room, String? homeroomTeacherId}) =>
-      SchoolClass(
-        id: id,
-        grade: grade,
-        section: section,
-        room: room ?? this.room,
-        homeroomTeacherId: homeroomTeacherId ?? this.homeroomTeacherId,
-      );
+  /// Changes made on one day count as one: [ledBefore] stays whoever had the
+  /// class that morning.
+  SchoolClass handTo(String teacherId, DateTime day) => SchoolClass(
+    id: id,
+    grade: grade,
+    section: section,
+    room: room,
+    homeroomTeacherId: teacherId,
+    ledBefore: ledSince == day ? ledBefore : homeroomTeacherId,
+    ledSince: day,
+  );
 
   Json toJson() => {
     'id': id,
@@ -33,6 +42,8 @@ final class SchoolClass {
     'section': section,
     'room': room,
     'homeroomTeacherId': homeroomTeacherId,
+    'ledBefore': ledBefore,
+    'ledSince': ledSince?.toIso8601String(),
   };
 
   factory SchoolClass.fromJson(Json j) => SchoolClass(
@@ -41,6 +52,8 @@ final class SchoolClass {
     section: j.str('section'),
     room: j.str('room'),
     homeroomTeacherId: j.str('homeroomTeacherId'),
+    ledBefore: j.strOr('ledBefore'),
+    ledSince: j.dateOr('ledSince'),
   );
 }
 

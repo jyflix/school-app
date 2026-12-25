@@ -117,7 +117,8 @@ class PersonPage extends StatelessWidget {
       selectedId: s.classId,
     );
     if (to == null || to.id == s.classId || !context.mounted) return;
-    final directory = context.read<DirectoryStore>()..moveToClass(s.id, to.id);
+    final directory = context.read<DirectoryStore>()
+      ..moveToClass(s.id, to.id, by: context.read<SessionStore>().me.id);
     Haptic.success(context);
     Toast.show(
       context,

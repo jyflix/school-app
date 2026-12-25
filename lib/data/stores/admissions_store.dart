@@ -73,7 +73,7 @@ class AdmissionsStore extends SchoolStore {
 
   /// Turns an applicant into a student in [classId]. Null when they are one
   /// already, or have been taken off the list.
-  Student? enrol(String id, String classId) {
+  Student? enrol(String id, String classId, {String? by}) {
     final a = _applicants.where((a) => a.id == id).firstOrNull;
     if (a == null || a.stage == AdmissionStage.enrolled) return null;
     final student = directory.enrol(
@@ -81,16 +81,9 @@ class AdmissionsStore extends SchoolStore {
       classId: classId,
       guardianName: a.guardianName,
       guardianPhone: a.phone,
+      by: by,
     );
     move(id, AdmissionStage.enrolled);
-    final teacher = directory.classById(classId).homeroomTeacherId;
-    inbox.notify(
-      [if (directory.person(teacher).active) teacher],
-      kind: AlertKind.notice,
-      title: '${a.name} is joining $classId',
-      body: 'A new student for your class.',
-      link: 'studentProfile:${student.id}',
-    );
     return student;
   }
 

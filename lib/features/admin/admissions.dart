@@ -50,7 +50,7 @@ class _AdmissionsPageState extends State<AdmissionsPage> {
     if (to == AdmissionStage.enrolled) {
       final place = await chooseClassFor(context, a);
       if (place == null || !mounted) return;
-      store.enrol(a.id, place.id);
+      store.enrol(a.id, place.id, by: context.read<SessionStore>().me.id);
       _travel(a, from, to, onLand: () => setState(() => _joined = a.id));
       return;
     }
