@@ -18,6 +18,14 @@ flutter pub get
 flutter run
 ```
 
+To put it on an Android phone without a cable, build the file below, send it to the phone and open it there. It runs on Android 7 and newer. An iPhone needs a Mac with Xcode.
+
+```bash
+flutter build apk --release
+```
+
+The file is `build/app/outputs/flutter-apk/app-release.apk`.
+
 The app opens on a made-up school, Larkfield. Pick a role on the first screen. The password is always `sundial`.
 
 | Role | Who you are |
