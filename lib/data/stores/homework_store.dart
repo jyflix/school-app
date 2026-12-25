@@ -25,6 +25,9 @@ class HomeworkStore extends SchoolStore {
   /// When each class was last nudged, by homework.
   Map<String, DateTime> _nudged = const {};
 
+  /// The page someone has gone to take a photo for.
+  String? _photoFor;
+
   Homework? find(String id) => _homework.where((h) => h.id == id).firstOrNull;
   Homework byId(String id) =>
       find(id) ?? (throw StateError('No homework with id $id'));
@@ -188,6 +191,22 @@ class HomeworkStore extends SchoolStore {
     commit(() => _submissions = {..._submissions, next.id: next});
   }
 
+  /// Remembers which page a photo is for, because the app may be closed while
+  /// the camera is open.
+  void awaitPhoto(String homeworkId, String studentId) =>
+      commit(() => _photoFor = '$homeworkId/$studentId');
+
+  bool awaitsPhoto(String homeworkId, String studentId) =>
+      _photoFor == '$homeworkId/$studentId';
+
+  /// Puts the photo on the page it was for. Null when they changed their mind.
+  void photoCame(String? photo) {
+    final page = _photoFor?.split('/');
+    if (page == null) return;
+    commit(() => _photoFor = null);
+    if (photo != null) saveDraft(page.first, page.last, photo: photo);
+  }
+
   /// Hands work in, once. What the teacher has, or has marked, stays as it is.
   void submit(
     String homeworkId,
@@ -297,6 +316,7 @@ class HomeworkStore extends SchoolStore {
     'homework': [for (final h in _homework) h.toJson()],
     'submissions': [for (final s in _submissions.values) s.toJson()],
     'nudged': _nudged.map((id, at) => MapEntry(id, at.toIso8601String())),
+    'photoFor': _photoFor,
   };
 
   @override
@@ -309,5 +329,6 @@ class HomeworkStore extends SchoolStore {
       for (final MapEntry(:key, :value) in json.object('nudged').entries)
         key: DateTime.parse('$value'),
     };
+    _photoFor = json.strOr('photoFor');
   });
 }

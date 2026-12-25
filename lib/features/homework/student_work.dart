@@ -58,6 +58,7 @@ class _StudentWorkState extends State<StudentWork>
           .submission(widget.homeworkId, context.read<SessionStore>().me.id)
           ?.text,
     );
+    _fetchPhoto();
     _flight = AnimationController(vsync: this, duration: PlaneFlight.duration)
       ..addListener(_onFlight)
       ..addStatusListener((s) {
@@ -88,17 +89,26 @@ class _StudentWorkState extends State<StudentWork>
 
   Future<void> _addPhoto() async {
     _focus.unfocus();
+    final store = context.read<HomeworkStore>();
+    final me = context.read<SessionStore>().me.id;
+    store.awaitPhoto(widget.homeworkId, me);
     final (:photo, :problem) = await takePhoto(context);
+    store.photoCame(photo);
     if (!mounted) return;
-    if (photo != null) {
-      context.read<HomeworkStore>().saveDraft(
-        widget.homeworkId,
-        context.read<SessionStore>().me.id,
-        photo: photo,
-      );
-    }
     if (problem != null) Haptic.warn(context);
     setState(() => _problem = problem);
+  }
+
+  /// The camera can take so much room that Android closes the app. The photo
+  /// is then put on the page it was for, once that is open again.
+  Future<void> _fetchPhoto() async {
+    final store = context.read<HomeworkStore>();
+    if (store.awaitsPhoto(
+      widget.homeworkId,
+      context.read<SessionStore>().me.id,
+    )) {
+      store.photoCame(await photoLeftBehind());
+    }
   }
 
   void _removePhoto() => context.read<HomeworkStore>().saveDraft(

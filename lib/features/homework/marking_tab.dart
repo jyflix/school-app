@@ -71,7 +71,10 @@ class MarkingTab extends StatelessWidget {
                   leading: ClassPlate(store.byId(id).classId),
                   title: store.byId(id).title,
                   subtitle: '${Fmt.count(count, 'page')} waiting',
-                  trailing: ExcludeSemantics(child: PaperPile(count, size: 46)),
+                  // The words need the room more than the picture does.
+                  trailing: context.cramped
+                      ? null
+                      : ExcludeSemantics(child: PaperPile(count, size: 46)),
                   onTap: () => context.open(Feature.marking, arg: id),
                 ),
             ],

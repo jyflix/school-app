@@ -292,6 +292,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a photo is not lost when the phone closes the app for it', (
+    tester,
+  ) async {
+    final file = await _photo(tester);
+    var asked = 0;
+    _pictures((call) {
+      if (call.method != 'retrieve') return null;
+      asked++;
+      return {'type': 'image', 'path': file.path};
+    });
+    Future<void> wait() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    // The app starts again. What it had saved is all it knows.
+    final before = demoSchool()..homework.awaitPhoto(_maths, Cast.maya);
+    final saved = before.homework.toJson();
+    final school = await openApp(tester, Role.student, _reader);
+    school.homework.restore(saved);
+
+    // Another page does not take it.
+    await _open(tester, 'homework:hw-8b-lab');
+    await wait();
+    expect(asked, 0);
+    await tester.tap(roundButton('Back'));
+    await settle(tester, 700);
+
+    await _open(tester, 'homework:$_maths');
+    await wait();
+    expect(find.byType(PhotoPrint), findsOneWidget);
+    expect(school.homework.submission(_maths, Cast.maya)!.photo, isNotNull);
+    expect(school.homework.awaitsPhoto(_maths, Cast.maya), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a camera that is switched off says what to do', (tester) async {
     _pictures((_) => throw PlatformException(code: 'camera_access_denied'));
     await openApp(tester, Role.student, _reader);

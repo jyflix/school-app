@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,16 +61,7 @@ Future<({String? photo, String? problem})> takePhoto(
       imageQuality: 62,
       requestFullMetadata: false,
     );
-    if (file == null) return (photo: null, problem: null);
-    final bytes = await file.readAsBytes();
-    if (bytes.isEmpty) return (photo: null, problem: _unreadable);
-    if (bytes.length > _most) {
-      return (
-        photo: null,
-        problem: 'That photo is too big. Crop it or take a new one.',
-      );
-    }
-    return (photo: base64Encode(bytes), problem: null);
+    return file == null ? (photo: null, problem: null) : await _read(file);
   } on PlatformException catch (e) {
     return (
       photo: null,
@@ -91,6 +83,31 @@ Future<({String? photo, String? problem})> takePhoto(
     // No camera app, no plugin on this platform, or a file that went away.
     return (photo: null, problem: camera ? _noCamera : _unreadable);
   }
+}
+
+/// The photo that was being taken when Android closed the app to make room for
+/// the camera, or null when there is none.
+Future<String?> photoLeftBehind() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+  try {
+    final file = (await ImagePicker().retrieveLostData()).file;
+    return file == null ? null : (await _read(file)).photo;
+  } on Object {
+    // It is gone. They can take it again.
+    return null;
+  }
+}
+
+Future<({String? photo, String? problem})> _read(XFile file) async {
+  final bytes = await file.readAsBytes();
+  if (bytes.isEmpty) return (photo: null, problem: _unreadable);
+  if (bytes.length > _most) {
+    return (
+      photo: null,
+      problem: 'That photo is too big. Crop it or take a new one.',
+    );
+  }
+  return (photo: base64Encode(bytes), problem: null);
 }
 
 const _most = 900 * 1024;
