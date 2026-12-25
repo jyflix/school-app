@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../motion/reveal.dart';
 import '../theme/theme.dart';
 import 'buttons.dart';
+import 'feedback.dart';
 
 /// The frame around every page except Today.
 ///
@@ -174,13 +175,15 @@ class PageFrame extends StatelessWidget {
                       start: side,
                       end: side - FloatingAction.ring,
                       bottom: 16 - FloatingAction.ring + media.padding.bottom,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        heightFactor: 1,
-                        child: Reveal(
-                          order: 6,
-                          from: const Offset(0, 60),
-                          child: floating!,
+                      child: ToastFloor(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          heightFactor: 1,
+                          child: Reveal(
+                            order: 6,
+                            from: const Offset(0, 60),
+                            child: floating!,
+                          ),
                         ),
                       ),
                     ),
@@ -188,22 +191,24 @@ class PageFrame extends StatelessWidget {
               ),
             ),
             if (bottom != null)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.canvas,
-                  border: Border(top: BorderSide(color: p.line)),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    side,
-                    12,
-                    side,
-                    12 +
-                        (media.viewInsets.bottom > 0
-                            ? 0
-                            : media.padding.bottom),
+              ToastFloor(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: p.canvas,
+                    border: Border(top: BorderSide(color: p.line)),
                   ),
-                  child: bottom,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      side,
+                      12,
+                      side,
+                      12 +
+                          (media.viewInsets.bottom > 0
+                              ? 0
+                              : media.padding.bottom),
+                    ),
+                    child: bottom,
+                  ),
                 ),
               ),
           ],

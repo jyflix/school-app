@@ -1,12 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/models/people.dart';
 import '../motion/motion.dart';
 import '../motion/pressable.dart';
 import '../motion/reveal.dart';
 import '../sky/sky_painter.dart';
 import '../theme/theme.dart';
 import 'buttons.dart';
+import 'roomy.dart';
 
 // Toasts ----------------------------------------------------------------------
 
@@ -61,6 +65,46 @@ class _ToastScope extends InheritedWidget {
   bool updateShouldNotify(_ToastScope old) => false;
 }
 
+/// Something at the bottom of a page that a toast must not cover, such as its
+/// main button. While the page is the one in use, toasts sit above it.
+class ToastFloor extends StatefulWidget {
+  const ToastFloor({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<ToastFloor> createState() => _ToastFloorState();
+}
+
+class _ToastFloorState extends State<ToastFloor> {
+  _ToastHostState? _host;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _host ??= Toast._host(context);
+    final inUse =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
+    inUse ? _host?._floors.add(this) : _host?._floors.remove(this);
+  }
+
+  @override
+  void dispose() {
+    _host?._floors.remove(this);
+    super.dispose();
+  }
+
+  double? get _top => switch (context.findRenderObject()) {
+    final RenderBox box when box.attached && box.hasSize =>
+      box.localToGlobal(Offset.zero).dy,
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Sits above the navigator so a toast outlives the page that raised it.
 class ToastHost extends StatefulWidget {
   const ToastHost({super.key, required this.child});
@@ -74,9 +118,10 @@ class ToastHost extends StatefulWidget {
 class _ToastHostState extends State<ToastHost>
     with SingleTickerProviderStateMixin {
   _ToastData? _data;
+  final _floors = <_ToastFloorState>{};
 
-  /// Where on [_controller] a toast starts to leave.
-  static const _leaves = .9;
+  static const _arrive = Duration(milliseconds: 360);
+  static const _leave = Duration(milliseconds: 220);
 
   /// In, hold, out, all on one controller so nothing outlives the widget. The
   /// time to read a message stays the same when animations are turned off.
@@ -88,6 +133,12 @@ class _ToastHostState extends State<ToastHost>
         if (s.isCompleted) setState(() => _data = null);
       });
 
+  /// [part] as a share of the time this toast stays.
+  double _share(Duration part) =>
+      part.inMicroseconds / _controller.duration!.inMicroseconds;
+
+  bool get _leaving => _controller.value >= 1 - _share(_leave);
+
   void _show(_ToastData data) {
     setState(() => _data = data);
     _controller
@@ -96,9 +147,19 @@ class _ToastHostState extends State<ToastHost>
   }
 
   void _dismiss() {
-    if (_data != null && _controller.value < _leaves) {
-      _controller.forward(from: _leaves);
+    if (_data != null && !_leaving) {
+      _controller.forward(from: 1 - _share(_leave));
     }
+  }
+
+  /// How far from the bottom of the screen a toast sits.
+  double _height(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return _floors.fold(
+      media.padding.bottom + media.viewInsets.bottom + 92,
+      (height, floor) =>
+          math.max(height, media.size.height - (floor._top ?? 1e5) + 10),
+    );
   }
 
   @override
@@ -114,32 +175,34 @@ class _ToastHostState extends State<ToastHost>
       children: [
         widget.child,
         if (_data case final data?)
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom:
-                MediaQuery.paddingOf(context).bottom +
-                MediaQuery.viewInsetsOf(context).bottom +
-                92,
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                final t = _controller.value;
-                final entering = Motion.pop.transform((t / .09).clamp(0, 1));
-                final leaving = Curves.easeIn.transform(
-                  ((t - .94) / .06).clamp(0, 1),
-                );
-                final shown = context.calm ? 1.0 : entering - leaving;
-                return Opacity(
+          AnimatedBuilder(
+            key: ObjectKey(data),
+            animation: _controller,
+            builder: (context, child) {
+              final t = _controller.value;
+              final entering = Motion.pop.transform(
+                (t / _share(_arrive)).clamp(0, 1),
+              );
+              final leaving = Curves.easeIn.transform(
+                (1 - (1 - t) / _share(_leave)).clamp(0, 1),
+              );
+              final shown = context.calm ? 1.0 : entering - leaving;
+              return AnimatedPositioned(
+                duration: context.motion(Motion.base),
+                curve: Motion.enter,
+                left: 16,
+                right: 16,
+                bottom: _height(context),
+                child: Opacity(
                   opacity: (shown * 1.4).clamp(0, 1),
                   child: Transform.translate(
                     offset: Offset(0, (1 - shown) * 56),
                     child: child,
                   ),
-                );
-              },
-              child: Center(child: _body(context, data)),
-            ),
+                ),
+              );
+            },
+            child: Center(child: _body(context, data)),
           ),
       ],
     ),
@@ -148,6 +211,12 @@ class _ToastHostState extends State<ToastHost>
   Widget _body(BuildContext context, _ToastData data) {
     final p = context.colors;
     final paper = p.canvas;
+    // The toast is the page turned inside out, so it takes its colours from
+    // the other look.
+    final other = Palette.of(
+      Role.student,
+      p.isDark ? Brightness.light : Brightness.dark,
+    );
     return Semantics(
       liveRegion: true,
       child: Dismissible(
@@ -172,18 +241,18 @@ class _ToastHostState extends State<ToastHost>
                     data.icon,
                     size: 22,
                     fill: 1,
-                    color: data.tone
-                        ? p.sun
-                        : (p.isDark
-                              ? const Color(0xFFB3261E)
-                              : const Color(0xFFFF9C97)),
+                    color: !data.tone
+                        ? other.badText
+                        : data.icon == Symbols.check_circle_rounded
+                        ? other.goodText
+                        : paper,
                   ),
                   const SizedBox(width: 10),
                 ],
                 Flexible(
                   child: Text(
                     data.message,
-                    maxLines: 3,
+                    maxLines: context.largeText ? 7 : 3,
                     overflow: TextOverflow.ellipsis,
                     style: context.type.label.copyWith(
                       color: paper,
@@ -196,7 +265,7 @@ class _ToastHostState extends State<ToastHost>
                   Pressable(
                     onTap: () {
                       // The second half of a double tap.
-                      if (_controller.value >= _leaves) return;
+                      if (_leaving) return;
                       _dismiss();
                       data.onAction?.call();
                     },
@@ -208,11 +277,10 @@ class _ToastHostState extends State<ToastHost>
                       child: Text(
                         data.action!,
                         style: context.type.label.copyWith(
-                          color: p.isDark ? paper : p.sun,
+                          color: paper,
                           fontSize: 15,
-                          decoration: p.isDark
-                              ? TextDecoration.underline
-                              : null,
+                          decoration: TextDecoration.underline,
+                          decorationColor: paper.withValues(alpha: .6),
                         ),
                       ),
                     ),
