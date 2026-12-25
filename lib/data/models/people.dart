@@ -31,7 +31,7 @@ sealed class Person {
     required this.name,
     required this.email,
     required this.phone,
-    this.active = true,
+    this.leftOn,
   });
 
   final String id;
@@ -39,7 +39,11 @@ sealed class Person {
   final String name;
   final String email;
   final String phone;
-  final bool active;
+
+  /// When they left the school, or null while they belong to it.
+  final DateTime? leftOn;
+
+  bool get active => leftOn == null;
 
   String get firstName => name.split(' ').first;
   String get lastName => name.split(' ').last;
@@ -81,7 +85,7 @@ final class Student extends Person {
     this.stopId,
     this.joinedOn,
     this.movedOn,
-    super.active,
+    super.leftOn,
   }) : super(role: Role.student);
 
   final String classId;
@@ -116,7 +120,7 @@ final class Student extends Person {
     List<String>? guardianIds,
     List<String>? allergies,
     DateTime? movedOn,
-    bool? active,
+    DateTime? Function()? leftOn,
   }) => Student(
     id: id,
     name: name ?? this.name,
@@ -133,7 +137,7 @@ final class Student extends Person {
     stopId: stopId,
     joinedOn: joinedOn,
     movedOn: movedOn ?? this.movedOn,
-    active: active ?? this.active,
+    leftOn: leftOn == null ? this.leftOn : leftOn(),
   );
 
   @override
@@ -154,7 +158,7 @@ final class Student extends Person {
     'stopId': stopId,
     'joinedOn': joinedOn?.toIso8601String(),
     'movedOn': movedOn?.toIso8601String(),
-    'active': active,
+    'leftOn': leftOn?.toIso8601String(),
   };
 
   factory Student.fromJson(Json j) => Student(
@@ -173,7 +177,7 @@ final class Student extends Person {
     stopId: j.strOr('stopId'),
     joinedOn: j.dateOr('joinedOn'),
     movedOn: j.dateOr('movedOn'),
-    active: j.flag('active'),
+    leftOn: j.dateOr('leftOn'),
   );
 }
 
@@ -185,7 +189,7 @@ final class Guardian extends Person {
     required super.phone,
     required this.childIds,
     this.relation = 'Parent',
-    super.active,
+    super.leftOn,
   }) : super(role: Role.parent);
 
   final List<String> childIds;
@@ -196,7 +200,7 @@ final class Guardian extends Person {
     String? email,
     String? phone,
     List<String>? childIds,
-    bool? active,
+    DateTime? Function()? leftOn,
   }) => Guardian(
     id: id,
     name: name ?? this.name,
@@ -204,7 +208,7 @@ final class Guardian extends Person {
     phone: phone ?? this.phone,
     childIds: childIds ?? this.childIds,
     relation: relation,
-    active: active ?? this.active,
+    leftOn: leftOn == null ? this.leftOn : leftOn(),
   );
 
   @override
@@ -216,7 +220,7 @@ final class Guardian extends Person {
     'phone': phone,
     'childIds': childIds,
     'relation': relation,
-    'active': active,
+    'leftOn': leftOn?.toIso8601String(),
   };
 
   factory Guardian.fromJson(Json j) => Guardian(
@@ -226,7 +230,7 @@ final class Guardian extends Person {
     phone: j.str('phone'),
     childIds: j.strings('childIds'),
     relation: j.str('relation'),
-    active: j.flag('active'),
+    leftOn: j.dateOr('leftOn'),
   );
 }
 
@@ -242,7 +246,7 @@ final class Staff extends Person {
     required this.joined,
     required this.monthlyPay,
     this.subjectIds = const [],
-    super.active,
+    super.leftOn,
   });
 
   /// "Mr", "Ms", "Dr" and so on; empty when the person prefers none.
@@ -266,7 +270,7 @@ final class Staff extends Person {
     String? title,
     List<String>? subjectIds,
     int? monthlyPay,
-    bool? active,
+    DateTime? Function()? leftOn,
   }) => Staff(
     id: id,
     role: role,
@@ -278,7 +282,7 @@ final class Staff extends Person {
     joined: joined,
     monthlyPay: monthlyPay ?? this.monthlyPay,
     subjectIds: subjectIds ?? this.subjectIds,
-    active: active ?? this.active,
+    leftOn: leftOn == null ? this.leftOn : leftOn(),
   );
 
   @override
@@ -294,7 +298,7 @@ final class Staff extends Person {
     'joined': joined.toIso8601String(),
     'monthlyPay': monthlyPay,
     'subjectIds': subjectIds,
-    'active': active,
+    'leftOn': leftOn?.toIso8601String(),
   };
 
   factory Staff.fromJson(Json j) => Staff(
@@ -308,7 +312,7 @@ final class Staff extends Person {
     joined: j.date('joined'),
     monthlyPay: j.integer('monthlyPay'),
     subjectIds: j.strings('subjectIds'),
-    active: j.flag('active'),
+    leftOn: j.dateOr('leftOn'),
   );
 }
 

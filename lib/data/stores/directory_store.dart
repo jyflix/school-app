@@ -164,12 +164,15 @@ class DirectoryStore extends SchoolStore {
   void updatePerson(Person person) =>
       commit(() => _people = {..._people, person.id: person});
 
-  void setActive(String personId, {required bool active}) =>
-      updatePerson(switch (person(personId)) {
-        Student s => s.copyWith(active: active),
-        Guardian g => g.copyWith(active: active),
-        Staff s => s.copyWith(active: active),
-      });
+  /// Marks someone as left today, or as back.
+  void setActive(String personId, {required bool active}) {
+    DateTime? leftOn() => active ? null : clock.today;
+    updatePerson(switch (person(personId)) {
+      Student s => s.copyWith(leftOn: leftOn),
+      Guardian g => g.copyWith(leftOn: leftOn),
+      Staff s => s.copyWith(leftOn: leftOn),
+    });
+  }
 
   /// Moves a student to another class, where they get the next roll number, and
   /// tells them, their family and whoever looks after the class.
