@@ -12,9 +12,16 @@ import '../support/harness.dart';
 void main() {
   setUpAll(loadAppFonts);
 
-  /// Follows the newest news of Maya's and Leo's mother, as a tap on it does.
-  Future<void> openNews(WidgetTester tester, School school) async {
-    final news = school.inbox.forPerson(Cast.anita).first;
+  /// Follows the newest news of Maya's and Leo's mother that says [words], as a
+  /// tap on it does.
+  Future<void> openNews(
+    WidgetTester tester,
+    School school, [
+    String words = '',
+  ]) async {
+    final news = school.inbox
+        .forPerson(Cast.anita)
+        .firstWhere((a) => a.title.contains(words));
     await pumpPage(
       tester,
       school,
@@ -88,7 +95,7 @@ void main() {
     s.directory
       ..moveToClass(Cast.leo, '6A')
       ..setActive(Cast.leo, active: false);
-    await openNews(tester, s);
+    await openNews(tester, s, 'Leo is in 6A now');
     expect(find.text('Student not found'), findsOneWidget);
     expect(find.text('Maya Fernandes'), findsNothing);
   });
