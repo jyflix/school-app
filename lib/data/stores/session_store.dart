@@ -49,7 +49,7 @@ class SessionStore extends SchoolStore {
   };
 
   Student _childOf(Guardian g) {
-    final children = directory.childrenOf(g.id);
+    final children = directory.childrenOnRecord(g.id);
     return children.where((c) => c.id == _childId).firstOrNull ??
         children.first;
   }

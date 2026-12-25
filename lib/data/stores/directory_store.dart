@@ -86,6 +86,17 @@ class DirectoryStore extends SchoolStore {
       if (_people[id] case final Student child when child.active) child,
   ];
 
+  /// Whose parent someone is: their children at the school or, once none of
+  /// them is, those who have left it.
+  List<Student> childrenOnRecord(String guardianId) {
+    final here = childrenOf(guardianId);
+    if (here.isNotEmpty) return here;
+    return [
+      for (final id in guardian(guardianId).childIds)
+        if (_people[id] case final Student child) child,
+    ];
+  }
+
   List<Guardian> guardiansOf(String studentId) => [
     for (final id in student(studentId).guardianIds)
       if (_people[id] case final Guardian g when g.active) g,
@@ -187,11 +198,16 @@ class DirectoryStore extends SchoolStore {
       if (childrenOf(g.id).every((c) => c.id == student.id)) g,
   ];
 
+  /// Whether someone who has left can be marked as back. A parent belongs to the
+  /// school through a child, so one of theirs has to be here.
+  bool canComeBack(Person who) =>
+      who is! Guardian || childrenOf(who.id).isNotEmpty;
+
   /// Marks someone as left today, or as back. Parents with no other child here
   /// go with a student, and come back with them.
   void setActive(String personId, {required bool active}) {
     final who = person(personId);
-    if (who.active == active) return;
+    if (who.active == active || active && !canComeBack(who)) return;
     final parents = switch (who) {
       Student s when active => [
         for (final id in s.guardianIds)
@@ -222,10 +238,9 @@ class DirectoryStore extends SchoolStore {
   void moveToClass(String studentId, String classId, {String? by}) {
     final s = student(studentId);
     if (s.classId == classId) return;
-    final roll =
-        studentsIn(classId).fold(0, (top, s) => s.roll > top ? s.roll : top) +
-        1;
-    updatePerson(s.copyWith(classId: classId, roll: roll, movedOn: now));
+    updatePerson(
+      s.copyWith(classId: classId, roll: _nextRoll(classId), movedOn: now),
+    );
     final lead = leadOf(classId);
     inbox
       ..withdraw(_move(studentId))
@@ -247,6 +262,13 @@ class DirectoryStore extends SchoolStore {
       );
     _tellLead(studentId, 'They come from ${s.classId}.', by: by);
   }
+
+  /// The number after the highest in a class. Those who have left the school
+  /// keep theirs, since they may come back.
+  int _nextRoll(String classId) => _people.values
+      .whereType<Student>()
+      .where((s) => s.classId == classId)
+      .fold(1, (next, s) => s.roll < next ? next : s.roll + 1);
 
   /// Tells whoever looks after a student's class that they are joining it,
   /// unless it was them who put the student there.
@@ -296,8 +318,6 @@ class DirectoryStore extends SchoolStore {
     House? house,
     String? by,
   }) {
-    final roster = studentsIn(classId);
-    final roll = roster.fold(0, (top, s) => s.roll > top ? s.roll : top) + 1;
     final studentId = newId('stu');
     final existing = guardians
         .where((g) => g.phone == guardianPhone && g.name == guardianName)
@@ -318,7 +338,7 @@ class DirectoryStore extends SchoolStore {
       email: _mail(name, except: guardian.email),
       phone: guardianPhone,
       classId: classId,
-      roll: roll,
+      roll: _nextRoll(classId),
       house: house ?? _smallestHouse(classId),
       guardianIds: [guardian.id],
       born: DateTime(now.year - classById(classId).grade - 5, 6, 15),

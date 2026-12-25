@@ -128,9 +128,9 @@ class PersonPage extends StatelessWidget {
     );
   }
 
-  List<Widget> _guardian(BuildContext context, Guardian g) => [
-    if (context.watch<DirectoryStore>().childrenOf(g.id) case final children
-        when children.isNotEmpty)
+  List<Widget> _guardian(BuildContext context, Guardian g) {
+    final children = context.watch<DirectoryStore>().childrenOnRecord(g.id);
+    return [
       Section(
         title: children.length == 1 ? 'Child' : 'Children',
         child: Rows(
@@ -144,7 +144,8 @@ class PersonPage extends StatelessWidget {
           ],
         ),
       ),
-  ];
+    ];
+  }
 
   List<Widget> _staff(BuildContext context, Staff s) {
     final directory = context.watch<DirectoryStore>();
@@ -202,12 +203,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.colors;
     final type = context.type;
-    final directory = context.watch<DirectoryStore>();
     final me = context.watch<SessionStore>().me;
-    final about = switch (person) {
-      Guardian g when directory.childrenOf(g.id).isEmpty => g.relation,
-      final other => describe(context, other),
-    };
     final since = switch (person) {
       Student s => '${s.house.label} house',
       Staff s => 'Since ${context.fmt.month(s.joined)}',
@@ -224,7 +220,7 @@ class _Header extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(about, style: type.heading),
+                  Text(describe(context, person), style: type.heading),
                   if (since != null) Text(since, style: type.small),
                 ],
               ),
@@ -368,13 +364,17 @@ class _Leave extends StatelessWidget {
     final directory = context.watch<DirectoryStore>();
     final me = context.watch<SessionStore>().me;
     if (!person.active) {
+      final way = wayBack(directory, person);
       return Padding(
         padding: const EdgeInsets.only(top: 28),
         child: Note(
-          '${person.displayName} has left. Their records are kept, but they '
-          'are on no lists and cannot sign in.',
+          [
+            '${person.displayName} has left. Their records are kept, but they '
+                'are on no lists and cannot sign in.',
+            ?way,
+          ].join('\n\n'),
           icon: Symbols.door_open_rounded,
-          action: 'Bring them back',
+          action: way == null ? 'Bring them back' : null,
           onAction: () {
             directory.setActive(person.id, active: true);
             Haptic.success(context);

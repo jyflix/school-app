@@ -11,7 +11,7 @@ String describe(BuildContext context, Person person) {
   return switch (person) {
     Student s => directory.classById(s.classId).label,
     Guardian g =>
-      "${Fmt.list([for (final c in directory.childrenOf(g.id)) c.firstName])}'s "
+      "${Fmt.list([for (final c in directory.childrenOnRecord(g.id)) c.firstName])}'s "
           '${g.relation.toLowerCase()}',
     Staff s => s.title,
   };

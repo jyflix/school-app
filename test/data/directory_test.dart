@@ -101,6 +101,18 @@ void main() {
       expect(news(Cast.anita), heard);
     });
 
+    test('gives nobody the number of someone who has left the class', () {
+      final last = s.directory.studentsIn('8A').last;
+      s.directory
+        ..setActive(last.id, active: false)
+        ..moveToClass(Cast.maya, '8A');
+      enrol('Ruth Holloway');
+      s.directory.setActive(last.id, active: true);
+      final numbers = [for (final x in s.directory.studentsIn('8A')) x.roll];
+      expect(numbers.toSet(), hasLength(numbers.length));
+      expect(s.directory.student(last.id).roll, last.roll);
+    });
+
     test('to the class they are in already changes nothing', () {
       final before = s.directory.student(Cast.maya).toJson();
       s.directory.moveToClass(Cast.maya, '8B');
@@ -148,6 +160,18 @@ void main() {
         ..setActive(Cast.maya, active: false)
         ..setActive(Cast.maya, active: true);
       expect(s.directory.guardiansOf(Cast.maya).map((g) => g.id), [Cast.anita]);
+    });
+
+    test('a parent does not come back without one of their children', () {
+      bool here(String id) => s.directory.person(id).active;
+      s.directory
+        ..setActive(Cast.maya, active: false)
+        ..setActive(Cast.leo, active: false)
+        ..setActive(Cast.anita, active: true);
+      expect(here(Cast.anita), isFalse);
+      s.directory.setActive(Cast.leo, active: true);
+      expect(here(Cast.anita), isTrue);
+      expect(here(Cast.maya), isFalse);
     });
 
     test('the day someone left stays when they are marked once more', () {
