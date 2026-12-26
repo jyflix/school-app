@@ -1,8 +1,11 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
 import 'package:school_app/app/pages.dart';
+import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/homework/marked_sheet.dart';
 import 'package:school_app/features/homework/photo_print.dart';
@@ -199,6 +202,33 @@ void main() {
       school.homework.openFor(Cast.maya).map((h) => h.id),
       isNot(contains(_maths)),
     );
+  });
+
+  testWidgets('the paper keeps its sides until its corners are down', (
+    tester,
+  ) async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawColor(const Color(0xFFFFFFFF), BlendMode.src);
+    final page = recorder.endRecording().toImageSync(300, 396);
+    final run = AnimationController(vsync: tester);
+    addTearDown(run.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Role.student, Brightness.light),
+        home: PlaneFlight(
+          animation: run,
+          page: page,
+          from: const Rect.fromLTWH(45, 90, 300, 396),
+          window: const Rect.fromLTWH(0, 80, 390, 600),
+        ),
+      ),
+    );
+    // Closer together than any screen draws it.
+    for (var i = 0; i <= 400; i++) {
+      run.value = i / 400;
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'at ${run.value}');
+    }
   });
 
   testWidgets('on a tablet the paper that folds is no wider than the page', (

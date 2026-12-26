@@ -10,7 +10,10 @@ class PlaneFold {
     this.half = 0,
     this.wings = 0,
     this.lean = 0,
-  });
+  }) : assert(
+         edges <= 0 || corners >= 1,
+         'The edges can only come in once the corners are down.',
+       );
 
   /// A finished plane.
   static const done = PlaneFold(

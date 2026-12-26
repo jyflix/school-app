@@ -94,7 +94,8 @@ class _FlightPainter extends CustomPainter {
     final fold = PlaneFold(
       tuck: _fold.transform(_part(t, .06, .22)),
       corners: _fold.transform(_part(t, .14, .32)),
-      edges: _fold.transform(_part(t, .3, .48)),
+      // Not before the corners are down: until then the sheet still has sides.
+      edges: _fold.transform(_part(t, .32, .48)),
       half: _fold.transform(_part(t, .46, .59)),
       wings: Curves.easeOutBack.transform(_part(t, .57, .7)),
       lean: -Curves.easeInOut.transform(_part(t, .6, .82)),
