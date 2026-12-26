@@ -216,6 +216,12 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
 
   DayDial get _dial => widget.hero.dial;
 
+  /// Where the sky below the greeting begins to listen for the sun.
+  double get _dragTop => widget.inset + 60;
+
+  /// How far from its middle a finger still takes hold of the sun.
+  static const _reach = 44.0;
+
   double get _now {
     final now = context.read<SchoolClock>().now;
     return _dial.positionOf(now.hour * 60 + now.minute + now.second / 60);
@@ -393,8 +399,8 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                     Positioned(
                       left: 0,
                       right: 0,
-                      top: widget.inset + 60,
-                      height: math.max(0, horizon - widget.inset - 60),
+                      top: _dragTop,
+                      height: math.max(0, horizon - _dragTop),
                       child: _dragArea(arc, minute, moment),
                     ),
                     if (_dragging)
@@ -482,18 +488,27 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     onDidLoseAccessibilityFocus: () {
       if (_dragging) _release();
     },
-    child: GestureDetector(
+    child: RawGestureDetector(
       behavior: HitTestBehavior.opaque,
-      dragStartBehavior: DragStartBehavior.down,
-      onHorizontalDragStart: (d) {
-        _grab();
-        _dragTo(d.localPosition.dx, arc);
-      },
-      onHorizontalDragUpdate: (d) => _dragTo(d.localPosition.dx, arc),
-      onHorizontalDragEnd: (d) =>
-          _release(d.velocity.pixelsPerSecond.dx / arc.width * .4),
-      onHorizontalDragCancel: () {
-        if (_dragging) _release();
+      gestures: {
+        _SunDrag: GestureRecognizerFactoryWithHandlers<_SunDrag>(
+          _SunDrag.new,
+          (drag) => drag
+            ..onSun = ((at) =>
+                (at - arc.at(_sun.value).translate(0, -_dragTop)).distance <=
+                _reach)
+            ..dragStartBehavior = DragStartBehavior.down
+            ..onStart = (d) {
+              _grab();
+              _dragTo(d.localPosition.dx, arc);
+            }
+            ..onUpdate = ((d) => _dragTo(d.localPosition.dx, arc))
+            ..onEnd = ((d) =>
+                _release(d.velocity.pixelsPerSecond.dx / arc.width * .4))
+            ..onCancel = () {
+              if (_dragging) _release();
+            },
+        ),
       },
     ),
   );
@@ -670,5 +685,18 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     );
     if (onTap == null) return block;
     return Pressable(onTap: () => onTap(minute), child: block);
+  }
+}
+
+/// Drags the sun sideways from anywhere in the sky. A finger that lands on the
+/// sun has it at once: early and late its path is so steep that following it
+/// would otherwise scroll the page.
+class _SunDrag extends HorizontalDragGestureRecognizer {
+  bool Function(Offset at) onSun = (_) => false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    if (onSun(event.localPosition)) resolve(GestureDisposition.accepted);
   }
 }

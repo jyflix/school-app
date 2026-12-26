@@ -111,6 +111,45 @@ void main() {
     await shot(tester, 'hero-scroll-end');
   });
 
+  testWidgets('a finger on the sun takes it up its steep path', (tester) async {
+    useScreen(tester, Screens.phone);
+    final s = demoSchool(DateTime(2026, 3, 17, 8, 30));
+    await pumpPage(tester, s, heroPage(s));
+    await settle(tester);
+    SkyPainter sky() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((c) => c.painter)
+        .whereType<SkyPainter>()
+        .first;
+    final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final morning = sky().t, arc = sky().arc;
+
+    // Almost straight up, as the sun itself goes in the first lesson.
+    final finger = await tester.startGesture(arc.at(morning));
+    for (var t = morning; t < .6; t += .01) {
+      await finger.moveTo(arc.at(t));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(sky().t, closeTo(.6, .02));
+    expect(page.position.pixels, 0);
+    await finger.up();
+    await settle(tester);
+    expect(sky().t, closeTo(morning, .001));
+
+    // The same move beside the sun still scrolls the page.
+    final beside = await tester.startGesture(
+      arc.at(morning) + const Offset(120, 0),
+    );
+    for (var i = 0; i < 8; i++) {
+      await beside.moveBy(const Offset(1, -12));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(sky().t, closeTo(morning, .001));
+    expect(page.position.pixels, greaterThan(30));
+    await beside.up();
+    await settle(tester);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('widgets in ${brightness.name}', (tester) async {
       useScreen(tester, const Size(390, 2300));
