@@ -462,6 +462,21 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('one student with a full term reads as one', (tester) async {
+      final s = await open(tester, Feature.attendance, Role.admin);
+      await press(tester, find.bySemanticsLabel(RegExp('^Grade 5A, ')));
+      final full = s.directory
+          .studentsIn('5A')
+          .where((st) => s.attendance.summary(st.id).rate == 1);
+      expect(full, hasLength(1));
+      await tester.scrollUntilVisible(
+        find.text('1 has not missed a day'),
+        400,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('no school at the weekend', (tester) async {
       for (final role in [Role.student, Role.teacher, Role.admin]) {
         await open(

@@ -210,6 +210,33 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a short screen shows that the family has been told', (
+      tester,
+    ) async {
+      final s = demoSchool();
+      await _as(
+        tester,
+        s,
+        Role.frontDesk,
+        appPages.build(Feature.passes),
+        size: const Size(360, 700),
+      );
+      await _code(tester, '482915');
+      await tester.drag(find.byType(SlideAction), const Offset(330, 0));
+      await settle(tester);
+      expect(
+        tester
+            .getRect(find.text("Daniyar's family has a notification."))
+            .bottom,
+        lessThan(
+          tester
+                  .getRect(find.widgetWithText(AppButton, 'Check another pass'))
+                  .top -
+              12,
+        ),
+      );
+    });
+
     for (final (size, scale) in [
       (Screens.phone, 1.0),
       (const Size(360, 640), 1.0),

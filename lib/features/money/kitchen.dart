@@ -147,7 +147,8 @@ class _Ordered extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'of ${Fmt.count(of, 'student')} have ordered',
+                  'of ${Fmt.count(of, 'student')} '
+                  '${count == 1 ? 'has' : 'have'} ordered',
                   style: type.body,
                 ),
               ),

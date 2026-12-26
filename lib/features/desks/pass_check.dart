@@ -58,6 +58,7 @@ class _PassCheckState extends State<PassCheck>
   bool _released = false;
 
   final _places = GlobalKey();
+  final _gone = GlobalKey();
 
   @override
   void initState() {
@@ -81,6 +82,17 @@ class _PassCheckState extends State<PassCheck>
       curve: Motion.enter,
     );
   }
+
+  /// Brings the word that they have left above the foot, down to its last line.
+  void _showGone() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final gone = _gone.currentContext?.findRenderObject();
+    if (!mounted || gone == null || !gone.attached) return;
+    gone.showOnScreen(
+      rect: gone.paintBounds.inflate(18),
+      duration: context.motion(Motion.slow),
+      curve: Motion.enter,
+    );
+  });
 
   @override
   void dispose() {
@@ -191,8 +203,9 @@ class _PassCheckState extends State<PassCheck>
         ),
         Unfold(
           open: checked?.state == PassState.used,
+          onOpened: _showGone,
           child: checked?.state == PassState.used
-              ? _Gone(checked!)
+              ? _Gone(checked!, key: _gone)
               : const SizedBox(width: double.infinity),
         ),
       ],
@@ -343,7 +356,7 @@ class _Refusal extends StatelessWidget {
 
 /// What to say once they have left.
 class _Gone extends StatelessWidget {
-  const _Gone(this.pass);
+  const _Gone(this.pass, {super.key});
 
   final GatePass pass;
 

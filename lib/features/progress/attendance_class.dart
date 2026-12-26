@@ -257,7 +257,7 @@ class _ClassTerm extends StatelessWidget {
           Section(
             title: full.length == term.length
                 ? 'Nobody has missed a day'
-                : '${full.length} have not missed a day',
+                : '${Fmt.count(full.length, 'has', 'have')} not missed a day',
             child: _Faces([for (final e in full) e.student]),
           ),
       ],

@@ -145,7 +145,8 @@ String _tried(QuizStanding s) => s.tries.isEmpty
     ? 'Nobody has tried it yet'
     : s.missing.isEmpty
     ? 'Everyone has tried it'
-    : '${s.tries.length} of ${s.students.length} have tried it';
+    : '${s.tries.length} of ${s.students.length} '
+          '${s.tries.length == 1 ? 'has' : 'have'} tried it';
 
 /// The newest quiz, with a place for everyone in the class.
 class _Latest extends StatelessWidget {

@@ -249,9 +249,17 @@ Widget fadeThrough(Widget child, Animation<double> animation) =>
 
 /// Opens and closes a section with a height and fade change.
 class Unfold extends StatefulWidget {
-  const Unfold({super.key, required this.open, required this.child});
+  const Unfold({
+    super.key,
+    required this.open,
+    this.onOpened,
+    required this.child,
+  });
 
   final bool open;
+
+  /// Called once it has opened all the way. Not when it starts out open.
+  final VoidCallback? onOpened;
 
   /// May be empty while this is shut. What it last showed stays until it has
   /// folded away.
@@ -286,6 +294,7 @@ class _UnfoldState extends State<Unfold> {
         heightFactor: open ? 1 : 0,
         onEnd: () {
           if (_leaving != null) setState(() => _leaving = null);
+          if (widget.open) widget.onOpened?.call();
         },
         child: AnimatedOpacity(
           duration: duration,
