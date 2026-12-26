@@ -5,6 +5,7 @@ import 'package:school_app/app/pages.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/teaching/register_bar.dart';
+import 'package:school_app/features/teaching/register_room.dart';
 import 'package:school_app/features/teaching/register_seat.dart';
 
 import '../support/harness.dart';
@@ -63,6 +64,45 @@ void main() {
     // The seat itself says that there is something to answer.
     expect(find.text('Asked off'), findsOne);
   });
+
+  for (final size in const [
+    Screens.phone,
+    Size(1366, 1024),
+    Size(1920, 1080),
+  ]) {
+    testWidgets('the wave rolls over the whole floor: ${size.width}', (
+      tester,
+    ) async {
+      await open(tester, size: size);
+      await tester.ensureVisible(find.text('Everyone is here'));
+      await settle(tester, 300);
+      await tester.tap(find.text('Everyone is here'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final floor = find
+          .descendant(
+            of: find.byType(RegisterRoom),
+            matching: find.byType(CustomPaint),
+          )
+          .first;
+      final room = tester.getRect(floor);
+      final canvas = TestRecordingCanvas();
+      tester.widget<CustomPaint>(floor).painter!.paint(canvas, room.size);
+      final drawn = [
+        for (final call in canvas.invocations)
+          if (call.invocation.memberName == #drawPath)
+            (call.invocation.positionalArguments.first as Path).getBounds()
+          else if (call.invocation.memberName == #clipRect)
+            call.invocation.positionalArguments.first as Rect,
+      ];
+      expect(drawn, hasLength(4));
+      for (final r in drawn) {
+        expect(room.left + r.left, lessThanOrEqualTo(.01));
+        expect(room.left + r.right, greaterThanOrEqualTo(size.width - .01));
+      }
+      await settle(tester);
+    });
+  }
 
   testWidgets('seats and list can change places back and forth quickly', (
     tester,

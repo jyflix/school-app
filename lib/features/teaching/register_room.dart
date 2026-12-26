@@ -24,9 +24,14 @@ abstract final class SeatWave {
       Duration(milliseconds: 560 + rows * 130);
 
   /// How deep the crest is at [t], 0 at the front and 1 at the back, for a
-  /// place [side] of the middle, from -1 to 1.
-  static double crest(double t, double side) =>
-      t / _crossing * (1 + _lag) - side * side * _lag;
+  /// place [side] of the middle. The seats are between -1 and 1, and on a wide
+  /// screen the floor goes on past them.
+  static double crest(double t, double side) {
+    final far = side.abs();
+    // Straight on past the seats. A curve would fall too far behind.
+    final behind = far <= 1 ? far * far : 2 * far - 1;
+    return t / _crossing * (1 + _lag) - behind * _lag;
+  }
 
   /// How far one seat is through its hop.
   static double hop(double t, {required double depth, required double side}) {
@@ -83,6 +88,7 @@ class RegisterRoom extends StatelessWidget {
           wave,
           on: rippling.isNotEmpty,
           front: context.colors.accent,
+          over: PageFrame.margin(context),
         ),
         child: Column(
           children: [
@@ -144,36 +150,58 @@ class RegisterRoom extends StatelessWidget {
 
 /// The wave itself, rolling over the floor under the desks.
 class _CrestPainter extends CustomPainter {
-  const _CrestPainter(this.wave, {required this.on, required this.front})
-    : super(repaint: wave);
+  const _CrestPainter(
+    this.wave, {
+    required this.on,
+    required this.front,
+    required this.over,
+  }) : super(repaint: wave);
 
   final Animation<double> wave;
   final bool on;
   final Color front;
 
+  /// The floor on each side of the seats, out to the edge of the screen.
+  final double over;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (!on || wave.value == 0 || wave.value == 1) return;
-    // The room runs to the edges of the screen, past this widget.
-    const over = 400.0;
+    final half = size.width / 2;
+    final reach = 1 + over / half;
     List<Offset> line(double behind) => [
-      for (var i = -14; i <= 14; i++)
+      for (var i = -20; i <= 20; i++)
         Offset(
-          size.width / 2 + i / 10 * size.width / 2,
-          (SeatWave.crest(wave.value, i / 10) - behind) * size.height,
+          half + i / 20 * reach * half,
+          (SeatWave.crest(wave.value, i / 20 * reach) - behind) * size.height,
         ),
     ];
+    // It may still be on its way into the far corners when the run is over.
+    final ink = ((1 - wave.value) / .12).clamp(0.0, 1.0);
+    // The floor goes on below the last row, so it sinks in there.
+    final sink = Rect.fromLTRB(0, size.height - 44, 1, size.height + 4);
+    Paint wash(double alpha) {
+      final color = front.withValues(alpha: alpha * ink);
+      return Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color, color.withValues(alpha: 0)],
+        ).createShader(sink);
+    }
+
     Path band(double from, double to) =>
         Path()..addPolygon([...line(from), ...line(to).reversed], true);
     canvas
       ..save()
       ..clipRect(Rect.fromLTRB(-over, -8, size.width + over, size.height + 4))
-      ..drawPath(band(0, .34), Paint()..color = front.withValues(alpha: .1))
-      ..drawPath(band(0, .16), Paint()..color = front.withValues(alpha: .13))
-      ..drawPath(band(0, .04), Paint()..color = front.withValues(alpha: .3))
+      ..drawPath(band(0, .34), wash(.1))
+      ..drawPath(band(0, .16), wash(.13))
+      ..drawPath(band(0, .04), wash(.3))
       ..restore();
   }
 
   @override
-  bool shouldRepaint(_CrestPainter old) => old.on != on || old.front != front;
+  bool shouldRepaint(_CrestPainter old) =>
+      old.on != on || old.front != front || old.over != over;
 }
