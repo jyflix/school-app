@@ -81,10 +81,7 @@ class _HandOverState extends State<_HandOver>
         DeskBook(
           book,
           open: (_open || context.calm) && block == null,
-          dates: [
-            for (final l in library.historyOf(book.id).reversed)
-              if (l.id != loan?.id) l.dueOn,
-          ],
+          dates: library.stampsOf(book.id, except: loan?.id),
           stamp: loan == null
               ? null
               : Stamp(

@@ -50,6 +50,20 @@ void main() {
       }
     });
 
+    test('stampsOf has the times a book was out and came back', () {
+      final before = library.stampsOf('bk-holmes');
+      expect(
+        before.length,
+        library.historyOf('bk-holmes').where((l) => !l.isOut).length,
+      );
+      expect(before, [...before]..sort());
+      final loan = library.issue('bk-holmes', Cast.leo)!;
+      expect(library.stampsOf('bk-holmes'), before);
+      library.returnBook(loan.id);
+      expect(library.stampsOf('bk-holmes'), [...before, loan.dueOn]);
+      expect(library.stampsOf('bk-holmes', except: loan.id), before);
+    });
+
     test('undoReturn puts a loan back as it was', () {
       final late = library.overdue.first;
       final fine = library.fineFor(late);

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/nav.dart';
@@ -6,6 +8,7 @@ import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/progress/report_pdf.dart';
 import 'package:school_app/features/progress/report_sheet.dart';
+import 'package:school_app/features/progress/school_building.dart';
 
 import '../support/harness.dart';
 
@@ -179,5 +182,38 @@ void main() {
       expect(find.textContaining('was due at 5:00 pm'), findsWidgets);
       await shot(tester, 'planner-late');
     });
+  });
+
+  testWidgets('the clock on the tower tells the school time', (tester) async {
+    for (final (hour, minute) in [(8, 25), (12, 0), (13, 50)]) {
+      await open(
+        tester,
+        demoSchool(DateTime(2026, 3, 17, hour, minute)),
+        Feature.attendance,
+        role: Role.admin,
+      );
+      final front = find
+          .descendant(
+            of: find.byType(SchoolBuilding),
+            matching: find.byType(CustomPaint),
+          )
+          .first;
+      final middle = Offset(tester.getSize(front).width / 2, 47);
+      final hands = <Offset>[];
+      expect(
+        front,
+        paints..everything((method, arguments) {
+          if (method == #drawLine && arguments.first == middle) {
+            hands.add((arguments[1] as Offset) - middle);
+          }
+          return true;
+        }),
+      );
+      double turns(Offset hand) => (hand.direction / (2 * math.pi) + .25) % 1;
+      final [long, short] = hands;
+      expect(long.distance, greaterThan(short.distance));
+      expect(turns(long), closeTo(minute / 60, .001));
+      expect(turns(short), closeTo((hour % 12 + minute / 60) / 12, .001));
+    }
   });
 }

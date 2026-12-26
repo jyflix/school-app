@@ -296,10 +296,7 @@ class _OnTheDesk extends StatelessWidget {
         DeskBook(
           book,
           open: person != null && block == null,
-          dates: [
-            for (final l in library.historyOf(book.id).reversed)
-              if (l.id != loan?.id) l.dueOn,
-          ],
+          dates: library.stampsOf(book.id, except: loan?.id),
           stamp: loan == null
               ? null
               : Stamp(

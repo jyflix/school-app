@@ -2,13 +2,15 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/on_time.dart';
 import '../../core/core.dart';
 
 /// One classroom, as seen from outside.
 typedef ClassWindow = ({String id, String label, int size, int? there});
 
 /// The school from the front, with a window for every class. A window lights up
-/// once that class has taken its register, and shows how many are inside.
+/// once that class has taken its register, and shows how many are inside. The
+/// clock on the tower tells the school's time.
 class SchoolBuilding extends StatelessWidget {
   const SchoolBuilding({super.key, required this.windows, required this.onTap});
 
@@ -35,6 +37,7 @@ class SchoolBuilding extends StatelessWidget {
               trim: p.hillShade,
               ground: Color.lerp(p.hill, p.wash, p.isDark ? .6 : .72)!,
               dark: p.isDark,
+              minute: watchMinute(context).minuteOfDay,
             ),
             child: Padding(
               padding: EdgeInsets.fromLTRB(inset + 10, 92, inset + 10, 24),
@@ -170,6 +173,7 @@ class _Facade extends CustomPainter {
     required this.trim,
     required this.ground,
     required this.dark,
+    required this.minute,
   });
 
   final Color sky;
@@ -177,6 +181,9 @@ class _Facade extends CustomPainter {
   final Color trim;
   final Color ground;
   final bool dark;
+
+  /// What the clock on the tower says, in minutes from midnight.
+  final int minute;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -227,9 +234,12 @@ class _Facade extends CustomPainter {
       ..color = const Color(0xFF14171F)
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;
+    Offset at(double turns, double length) =>
+        Offset(cx, 47) +
+        Offset.fromDirection((turns - .25) * math.pi * 2, length);
     canvas
-      ..drawLine(Offset(cx, 47), Offset(cx, 41), hand)
-      ..drawLine(Offset(cx, 47), Offset(cx + 4, 49), hand)
+      ..drawLine(Offset(cx, 47), at(minute % 60 / 60, 6.6), hand)
+      ..drawLine(Offset(cx, 47), at(minute % 720 / 720, 4.3), hand)
       ..drawPath(
         Path()
           ..moveTo(left - 10, roof + 4)
@@ -261,5 +271,8 @@ class _Facade extends CustomPainter {
 
   @override
   bool shouldRepaint(_Facade old) =>
-      old.sky != sky || old.wall != wall || old.dark != dark;
+      old.sky != sky ||
+      old.wall != wall ||
+      old.dark != dark ||
+      old.minute != minute;
 }

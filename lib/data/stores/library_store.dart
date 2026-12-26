@@ -174,6 +174,13 @@ class LibraryStore extends SchoolStore {
       _loans.where((l) => l.bookId == bookId).toList()
         ..sort((a, b) => b.issuedOn.compareTo(a.issuedOn));
 
+  /// The dates stamped in the copy at hand, oldest first: the times the book has
+  /// been out and come back. Another copy that is still out has its own slip.
+  List<DateTime> stampsOf(String bookId, {String? except}) => [
+    for (final l in historyOf(bookId).reversed)
+      if (!l.isOut && l.id != except) l.dueOn,
+  ];
+
   int fineFor(Loan loan) => loan.daysLate(now) * finePerDay;
 
   /// Why someone cannot borrow a book right now, or null when they can.

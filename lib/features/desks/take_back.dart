@@ -73,10 +73,7 @@ class _TakeBackState extends State<_TakeBack> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             DueSlip(
-              dates: [
-                for (final l in library.historyOf(book.id).reversed)
-                  if (l.id != loan.id) l.dueOn,
-              ],
+              dates: library.stampsOf(book.id, except: loan.id),
               top: _Stamped(loan: loan, back: _done),
             ),
             const SizedBox(width: 20),
