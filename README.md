@@ -21,10 +21,10 @@ flutter run
 To put it on an Android phone without a cable, build the file below, send it to the phone and open it there. It runs on Android 7 and newer. An iPhone needs a Mac with Xcode.
 
 ```bash
-flutter build apk --release
+flutter build apk --release --target-platform android-arm,android-arm64
 ```
 
-The file is `build/app/outputs/flutter-apk/app-release.apk`.
+The file is `build/app/outputs/flutter-apk/app-release.apk`. It is about 24 MB and fits every Android phone. For the virtual phones on a computer, leave out `--target-platform` and what follows it.
 
 The app opens on a made-up school, Larkfield, and asks who you are. Tap one of the eight people, then **Continue** and **Sign in**. The password is always `sundial`, and it is filled in for you.
 

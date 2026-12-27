@@ -54,6 +54,29 @@ android {
     }
 }
 
+// Flutter puts the app in for the processors named in --target-platform, but
+// plugins bring their own files for all of them. A phone with one of the others
+// would accept such a file and crash when opening it, so those are left out.
+val builtFor = (findProperty("target-platform") as String?)?.split(",")
+val notBuiltFor = mapOf(
+    "android-arm" to "armeabi-v7a",
+    "android-arm64" to "arm64-v8a",
+    "android-x64" to "x86_64",
+).filterKeys { builtFor != null && it !in builtFor }.values
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        with(variant.packaging.jniLibs) {
+            // Packs the app's code, which makes an APK less than half as large.
+            // The phone unpacks it once, while installing. What the Play Store
+            // sends out stays as it was, because app bundles have a switch of
+            // their own. In the android block this line would change both.
+            useLegacyPackaging.set(true)
+            excludes.addAll(notBuiltFor.map { "lib/$it/**" })
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
