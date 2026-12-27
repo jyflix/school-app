@@ -108,6 +108,9 @@ void main() {
       await tester.pumpWidget(SundialApp(school: demoSchool()));
       await settle(tester, 4000);
       expect(await _lost(tester), isEmpty);
+      await tester.tap(find.text('Accountant'));
+      await settle(tester, 1000);
+      expect(await _lost(tester), isEmpty);
       await tester.tap(find.text('Continue'));
       await settle(tester, 1000);
       expect(find.text('Password'), findsOneWidget);

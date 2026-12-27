@@ -6,6 +6,7 @@ import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'account_sheet.dart';
+import 'icon_grid.dart';
 
 /// Everything that is not a tab, grouped, with one search box for the lot.
 class MorePage extends StatefulWidget {
@@ -43,10 +44,15 @@ class _MorePageState extends State<MorePage> {
               Section(
                 title: group.title,
                 top: group == FeatureGroup.day ? 6 : 26,
-                child: _FeatureGrid(list),
+                child: IconGrid(
+                  children: [
+                    for (final (i, f) in list.indexed)
+                      Reveal(order: i, scale: .7, child: _FeatureButton(f)),
+                  ],
+                ),
               ),
           const SizedBox(height: 26),
-          const RoleStrip(),
+          const RoleGrid(),
           const SizedBox(height: 22),
           AppButton(
             'Sign out',
@@ -132,32 +138,6 @@ class _MorePageState extends State<MorePage> {
   }
 }
 
-/// Features as a grid of icons, like a phone's home screen.
-class _FeatureGrid extends StatelessWidget {
-  const _FeatureGrid(this.features);
-
-  final List<Feature> features;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-      final across = (box.maxWidth / (82 * scale)).floor().clamp(2, 6);
-      final width = box.maxWidth / across;
-      return Wrap(
-        runSpacing: 14,
-        children: [
-          for (final (i, f) in features.indexed)
-            SizedBox(
-              width: width,
-              child: Reveal(order: i, scale: .7, child: _FeatureButton(f)),
-            ),
-        ],
-      );
-    },
-  );
-}
-
 class _FeatureButton extends StatelessWidget {
   const _FeatureButton(this.feature);
 
@@ -188,17 +168,7 @@ class _FeatureButton extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 7),
-          Text(
-            feature.title,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: context.type.caption.copyWith(
-              color: context.colors.ink,
-              fontSize: 13.5,
-              height: 1.2,
-            ),
-          ),
+          IconName(feature.title),
         ],
       ),
     );

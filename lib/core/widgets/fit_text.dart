@@ -70,6 +70,45 @@ class FitText extends StatelessWidget {
   );
 }
 
+/// A sentence or two in the middle of something, on lines of about the same
+/// length, so that no word is left alone on the last one.
+class EvenLines extends StatelessWidget {
+  const EvenLines(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+      )..layout(maxWidth: box.maxWidth);
+      final height = painter.height;
+      // The narrowest it can be without needing another line.
+      var enough = box.maxWidth.isFinite ? box.maxWidth : painter.width;
+      for (var narrow = enough / 2; enough - narrow > 2;) {
+        final between = (narrow + enough) / 2;
+        painter.layout(maxWidth: between);
+        painter.height > height ? narrow = between : enough = between;
+      }
+      painter.dispose();
+      return Center(
+        heightFactor: 1,
+        child: SizedBox(
+          width: enough,
+          child: Text(text, textAlign: TextAlign.center, style: style),
+        ),
+      );
+    },
+  );
+}
+
 /// Text that wraps as usual, and gets a little smaller where its longest word
 /// would otherwise be broken in two.
 class WholeWords extends StatelessWidget {

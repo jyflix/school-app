@@ -6,9 +6,11 @@ import '../../app/people.dart';
 import '../../app/sun_reveal.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import 'icon_grid.dart';
+import 'role_disc.dart';
 
-/// Opened from the avatar on Today: your pages, and a quick way to see the
-/// school through someone else's eyes.
+/// Opened from the avatar on Today: your pages, and every other role to look at
+/// the school as.
 Future<void> showAccountSheet(BuildContext page) => showSheet<void>(
   page,
   builder: (context) {
@@ -49,8 +51,8 @@ Future<void> showAccountSheet(BuildContext page) => showSheet<void>(
           ],
         ),
         const SizedBox(height: 18),
-        const RoleStrip(),
-        const SizedBox(height: 14),
+        const RoleGrid(),
+        const SizedBox(height: 22),
         AppButton(
           'Sign out',
           wide: true,
@@ -63,71 +65,59 @@ Future<void> showAccountSheet(BuildContext page) => showSheet<void>(
   },
 );
 
-/// One face per role. Tapping one swaps the whole app over to them.
-class RoleStrip extends StatelessWidget {
-  const RoleStrip({super.key});
+/// Every role, with the sun behind the one you are now. Tapping another swaps
+/// the whole app over to it.
+class RoleGrid extends StatelessWidget {
+  const RoleGrid({super.key});
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionStore>();
     final directory = context.watch<DirectoryStore>();
-    final type = context.type;
-    final faces = [
-      for (final role in Role.values)
-        if (role == session.role)
-          session.me
-        else if (demoAccount(directory, role) case final p when p.active)
-          p,
-    ];
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Look around as', style: type.heading),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final person in faces)
-                Builder(
-                  builder: (context) => Pressable(
-                    onTap: person.id == session.me.id
-                        ? null
-                        : () => switchTo(context, person.id),
-                    selected: person.id == session.me.id,
-                    dip: .9,
-                    label: person.role.label,
-                    excludeChildSemantics: true,
-                    child: SizedBox(
-                      width: 80,
-                      child: Column(
-                        children: [
-                          Avatar(
-                            person,
-                            size: 54,
-                            live: person.id == session.me.id,
-                          ),
-                          const SizedBox(height: 6),
-                          WholeWords(
-                            person.role.label,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            style: type.caption.copyWith(
-                              color: context.colors.ink,
-                              height: 1.15,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        Text('Switch role', style: context.type.heading),
+        const SizedBox(height: 14),
+        IconGrid(
+          room: 74,
+          most: 4,
+          children: [
+            for (final role in Role.values)
+              if (role == session.role)
+                _RoleButton(role)
+              else if (demoAccount(directory, role) case final p when p.active)
+                _RoleButton(role, onTap: (at) => switchTo(at, p.id)),
+          ],
         ),
       ],
+    );
+  }
+}
+
+class _RoleButton extends StatelessWidget {
+  const _RoleButton(this.role, {this.onTap});
+
+  final Role role;
+
+  /// Null for the role you are now.
+  final ValueChanged<BuildContext>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = onTap == null;
+    return Pressable(
+      onTap: mine ? null : () => onTap!(context),
+      selected: mine,
+      dip: .9,
+      radius: 16,
+      child: Column(
+        children: [
+          RoleDisc(role, size: 56, picked: mine),
+          const SizedBox(height: 7),
+          IconName(role.label, strong: mine),
+        ],
+      ),
     );
   }
 }

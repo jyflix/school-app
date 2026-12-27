@@ -254,6 +254,25 @@ class SkyPainter extends CustomPainter {
     canvas.drawPath(path.shift(o), paint);
   }
 
+  static double _sag(double width) => math.min(34.0, width * .07);
+
+  /// The front hill of a scene, whose crest is at [top].
+  static Path frontHill(Size size, double top) {
+    final w = size.width, sag = _sag(w);
+    return Path()
+      ..moveTo(0, top + sag)
+      ..quadraticBezierTo(w / 2, top - sag, w, top + sag)
+      ..lineTo(w, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+  }
+
+  /// How far below its crest the front hill begins at [x].
+  static double hillEdge(double width, double x) {
+    final t = x / width;
+    return _sag(width) * (1 - 4 * t * (1 - t));
+  }
+
   void _hills(Canvas canvas, Size size, SkyColors c, Offset light) {
     final w = size.width;
     final top = hillTop ?? arc.horizon - 4;
@@ -266,13 +285,7 @@ class SkyPainter extends CustomPainter {
       ..close();
     canvas.drawPath(back, Paint()..color = Color.lerp(hill, c.bands[3], .5)!);
 
-    final sag = math.min(34.0, w * .07);
-    final front = Path()
-      ..moveTo(0, top + sag)
-      ..quadraticBezierTo(w / 2, top - sag, w, top + sag)
-      ..lineTo(w, size.height)
-      ..lineTo(0, size.height)
-      ..close();
+    final front = frontHill(size, top);
     canvas.drawPath(front, Paint()..color = hill);
     if (!showSundial) return;
 

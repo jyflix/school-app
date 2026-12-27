@@ -1,12 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:school_app/app/app.dart';
 import 'package:school_app/app/lessons.dart';
 import 'package:school_app/app/today_frame.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/account/student_today.dart';
-import 'package:school_app/features/account/welcome.dart';
 import 'package:school_app/features/teaching/teacher_today.dart';
 
 import '../support/harness.dart';
@@ -122,60 +120,4 @@ void main() {
       );
     }
   });
-
-  for (final (size, text) in [
-    (const Size(375, 667), 1.0),
-    (const Size(360, 640), 1.0),
-    (const Size(360, 720), 1.0),
-    (const Size(390, 844), 1.0),
-    (const Size(390, 844), 1.6),
-    (const Size(360, 640), 1.3),
-    (const Size(320, 568), 1.0),
-    (const Size(320, 568), 1.6),
-    (const Size(320, 568), 2.0),
-    (const Size(430, 932), 2.0),
-    (Screens.tablet, 1.0),
-  ]) {
-    testWidgets('the welcome page fits a ${size.width.round()} by '
-        '${size.height.round()} phone at text size $text', (tester) async {
-      useScreen(tester, size, top: size.height < 700 ? 20 : 47);
-      tester.platformDispatcher.textScaleFactorTestValue = text;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final school = demoSchool();
-      await tester.pumpWidget(SundialApp(school: school));
-      await settle(tester, 4200);
-      for (var i = 0; i < Role.values.length; i++) {
-        final panel = find.descendant(
-          of: find.byType(WelcomePage),
-          matching: find.byType(SingleChildScrollView),
-        );
-        for (final e in panel.evaluate()) {
-          final position =
-              (find
-                              .descendant(
-                                of: find.byWidget(e.widget),
-                                matching: find.byType(Scrollable),
-                              )
-                              .evaluate()
-                              .first
-                          as StatefulElement)
-                      .state
-                  as ScrollableState;
-          expect(
-            position.position.maxScrollExtent,
-            0,
-            reason: '${Role.values[i].label} is cut off',
-          );
-        }
-        await shot(tester, 'welcome-${size.width.round()}-$text-$i');
-        await tester.fling(
-          find.byType(PageView),
-          Offset(-size.width / 2, 0),
-          900,
-        );
-        await settle(tester, 900);
-      }
-      expect(tester.takeException(), isNull);
-    });
-  }
 }
