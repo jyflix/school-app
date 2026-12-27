@@ -46,7 +46,7 @@ class _LibraryPageState extends State<LibraryPage> {
             child: Padding(
               padding: EdgeInsets.fromLTRB(side, 30, side, 12),
               child: Semantics(
-                header: true,
+                headingLevel: 2,
                 child: Text('On the shelves', style: context.type.title),
               ),
             ),

@@ -262,7 +262,7 @@ class _Letter extends StatelessWidget {
     child: Padding(
       padding: EdgeInsets.fromLTRB(PageFrame.margin(context), 12, 20, 4),
       child: Semantics(
-        header: true,
+        headingLevel: 2,
         child: Text(
           letter,
           style: context.type.heading.copyWith(color: context.colors.inkSoft),

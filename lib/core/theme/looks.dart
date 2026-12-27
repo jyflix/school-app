@@ -29,8 +29,8 @@ extension RoleLook on Role {
   };
 
   String get blurb => switch (this) {
-    Role.student => 'Lessons, homework and a streak to keep.',
-    Role.parent => 'Know how today is going, without asking twice.',
+    Role.student => 'Your lessons and homework, day by day.',
+    Role.parent => "How your child's day is going.",
     Role.teacher => 'Registers, marking and lessons in one place.',
     Role.admin => 'The whole school at a glance.',
     Role.accountant => 'Fees in, spending out, everyone paid on time.',

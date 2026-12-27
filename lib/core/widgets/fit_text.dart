@@ -3,6 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// [style] as [Text] shows it, for measuring: heavier on a phone that is set to
+/// bold text.
+TextStyle asShown(BuildContext context, TextStyle style) =>
+    MediaQuery.boldTextOf(context)
+    ? style.merge(const TextStyle(fontWeight: FontWeight.bold))
+    : style;
+
 /// How wide [text] is on one line, at the phone's text size unless [scaler] says
 /// otherwise.
 double lineWidth(
@@ -12,7 +19,7 @@ double lineWidth(
   TextScaler? scaler,
 }) {
   final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
+    text: TextSpan(text: text, style: asShown(context, style)),
     textScaler: scaler ?? MediaQuery.textScalerOf(context),
     textDirection: Directionality.of(context),
     maxLines: 1,
@@ -84,7 +91,10 @@ class EvenLines extends StatelessWidget {
       final painter = TextPainter(
         text: TextSpan(
           text: text,
-          style: DefaultTextStyle.of(context).style.merge(style),
+          style: asShown(
+            context,
+            DefaultTextStyle.of(context).style.merge(style),
+          ),
         ),
         textScaler: MediaQuery.textScalerOf(context),
         textDirection: Directionality.of(context),

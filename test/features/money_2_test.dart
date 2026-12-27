@@ -152,7 +152,7 @@ void main() {
     ) async {
       await open(tester, Feature.fees, role: Role.parent, calm: true);
       await tester.tap(find.text(r'Pay $35'));
-      await settle(tester, 400);
+      await settle(tester, 600);
       await slide(tester);
       await tester.pump();
       expect(find.text('PAID'), findsOne);

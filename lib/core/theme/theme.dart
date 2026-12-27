@@ -107,7 +107,8 @@ ThemeData themeFrom(Palette p) {
       fillColor: p.surface,
       hintStyle: type.body.copyWith(color: p.inkFaint),
       errorStyle: type.small.copyWith(color: p.badText),
-      errorMaxLines: 3,
+      // What is wrong is said in full, however large the words are.
+      errorMaxLines: 8,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: border(p.line),
       enabledBorder: border(p.line),

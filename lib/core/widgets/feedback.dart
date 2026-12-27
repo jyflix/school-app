@@ -334,9 +334,10 @@ class _ToastHostState extends State<ToastHost>
 // Sheets ----------------------------------------------------------------------
 
 /// Slides a sheet up from the bottom. Its content scrolls when it is tall and
-/// stays above the keyboard.
+/// stays above the keyboard. [key] is that of the whole sheet.
 Future<T?> showSheet<T>(
   BuildContext context, {
+  Key? key,
   required WidgetBuilder builder,
   String? title,
   String? message,
@@ -352,6 +353,8 @@ Future<T?> showSheet<T>(
     isScrollControlled: true,
     useRootNavigator: true,
     useSafeArea: true,
+    // What a screen reader calls the page behind it, which closes it.
+    barrierLabel: 'Close',
     sheetAnimationStyle: context.calm
         ? AnimationStyle.noAnimation
         : const AnimationStyle(
@@ -365,6 +368,7 @@ Future<T?> showSheet<T>(
     builder: (context) => Theme(
       data: theme ?? Theme.of(context),
       child: _Sheet(
+        key: key,
         title: title,
         message: message,
         child: Builder(builder: builder),
@@ -376,7 +380,7 @@ Future<T?> showSheet<T>(
 }
 
 class _Sheet extends StatelessWidget {
-  const _Sheet({this.title, this.message, required this.child});
+  const _Sheet({super.key, this.title, this.message, required this.child});
 
   final String? title;
   final String? message;
@@ -389,7 +393,11 @@ class _Sheet extends StatelessWidget {
       // The sheet reaches down behind Android's buttons, over a page that may
       // have asked for the other kind.
       value: overlayFor(p.brightness),
-      child: Padding(
+      child: Container(
+        // Some of the page stays in sight above it, to tap on.
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.heightOf(context) - 24,
+        ),
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
@@ -424,7 +432,7 @@ class _Sheet extends StatelessWidget {
                     children: [
                       if (title != null)
                         Semantics(
-                          header: true,
+                          headingLevel: 1,
                           child: Text(title!, style: context.type.title),
                         ),
                       if (message != null) ...[

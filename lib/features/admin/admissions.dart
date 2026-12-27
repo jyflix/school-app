@@ -149,7 +149,7 @@ class _AdmissionsPageState extends State<AdmissionsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Semantics(
-                    header: true,
+                    headingLevel: 2,
                     child: Text(stage.label, style: context.type.title),
                   ),
                   const SizedBox(height: 2),

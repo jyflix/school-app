@@ -185,7 +185,7 @@ class _Group extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Semantics(
-                header: true,
+                headingLevel: 2,
                 child: Text(subject.name, style: context.type.small),
               ),
               Rows(children: [for (final n in notes) NoteLine(n, me)]),

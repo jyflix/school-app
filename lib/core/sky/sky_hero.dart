@@ -374,100 +374,107 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
                         ? Brightness.light
                         : Brightness.dark,
                   ),
-              child: Stack(
-                clipBehavior: Clip.hardEdge,
-                children: [
-                  Positioned.fill(
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        painter: SkyPainter(
-                          t: t,
-                          arc: arc,
-                          hill: p.hill,
-                          hillShade: p.hillShade,
-                          dark: p.isDark,
-                          hillTop: hillTop,
-                          air: _drift,
-                          sunRadius: _dragging ? 29 : 25,
-                          dial: _dial.spans,
-                          dialOpacity: open,
+              // One group to a screen reader, which begins with the greeting.
+              // Flutter goes by where things are, and among the whole page
+              // it took the sky for the end of it.
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: [
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: SkyPainter(
+                            t: t,
+                            arc: arc,
+                            hill: p.hill,
+                            hillShade: p.hillShade,
+                            dark: p.isDark,
+                            hillTop: hillTop,
+                            air: _drift,
+                            sunRadius: _dragging ? 29 : 25,
+                            dial: _dial.spans,
+                            dialOpacity: open,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (open > 0) ...[
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: _dragTop,
-                      height: math.max(0, horizon - _dragTop),
-                      child: _dragArea(arc, minute, moment),
-                    ),
-                    if (_dragging)
-                      _bubble(
-                        arc.at(t).translate(0, -56),
-                        context.fmt.minute(minute),
-                        width,
-                        sky,
-                      )
-                    else if (hinting)
-                      Positioned.fill(
-                        child: Reveal(
-                          child: Stack(
-                            children: [
-                              _bubble(
-                                arc.at(t).translate(0, 52),
-                                widget.hero.hint!,
-                                width,
-                                sky,
-                              ),
-                            ],
+                    if (open > 0) ...[
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: _dragTop,
+                        height: math.max(0, horizon - _dragTop),
+                        child: _dragArea(arc, minute, moment),
+                      ),
+                      if (_dragging)
+                        _bubble(
+                          arc.at(t).translate(0, -56),
+                          context.fmt.minute(minute),
+                          width,
+                          sky,
+                        )
+                      else if (hinting)
+                        Positioned.fill(
+                          child: Reveal(
+                            child: Stack(
+                              children: [
+                                _bubble(
+                                  arc.at(t).translate(0, 52),
+                                  widget.hero.hint!,
+                                  width,
+                                  sky,
+                                ),
+                              ],
+                            ),
                           ),
+                        ),
+                    ],
+                    Positioned(
+                      left: side,
+                      right: side - 8,
+                      top: widget.inset + 6,
+                      height: widget.compact - 12,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Stack(
+                              alignment: AlignmentDirectional.centerStart,
+                              children: [
+                                if (open > 0)
+                                  // The time rides above the sun while it is
+                                  // dragged, so the greeting makes way.
+                                  AnimatedOpacity(
+                                    duration: Motion.quick,
+                                    opacity: _dragging ? 0 : open,
+                                    child: _greeting(type, top, minute),
+                                  ),
+                                if (closed > 0)
+                                  Opacity(
+                                    opacity: closed,
+                                    child: _compactRow(type, moment),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          for (final action in widget.hero.actions) action(top),
+                        ],
+                      ),
+                    ),
+                    if (block > 0)
+                      Positioned(
+                        left: side,
+                        right: side,
+                        bottom: 18,
+                        child: Opacity(
+                          opacity: block,
+                          child: _momentBlock(type, p, moment, minute, width),
                         ),
                       ),
                   ],
-                  Positioned(
-                    left: side,
-                    right: side - 8,
-                    top: widget.inset + 6,
-                    height: widget.compact - 12,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Stack(
-                            alignment: AlignmentDirectional.centerStart,
-                            children: [
-                              if (open > 0)
-                                // The time rides above the sun while it is
-                                // dragged, so the greeting makes way.
-                                AnimatedOpacity(
-                                  duration: Motion.quick,
-                                  opacity: _dragging ? 0 : open,
-                                  child: _greeting(type, top, minute),
-                                ),
-                              if (closed > 0)
-                                Opacity(
-                                  opacity: closed,
-                                  child: _compactRow(type, moment),
-                                ),
-                            ],
-                          ),
-                        ),
-                        for (final action in widget.hero.actions) action(top),
-                      ],
-                    ),
-                  ),
-                  if (block > 0)
-                    Positioned(
-                      left: side,
-                      right: side,
-                      bottom: 18,
-                      child: Opacity(
-                        opacity: block,
-                        child: _momentBlock(type, p, moment, minute, width),
-                      ),
-                    ),
-                ],
+                ),
               ),
             );
           },
@@ -551,22 +558,30 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
     );
   }
 
-  Widget _greeting(AppType type, Color color, int minute) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      FitText(
-        widget.hero.greeting,
-        style: type.title.copyWith(color: color, height: 1.1),
-        smallest: .6,
-      ),
-      Text(
-        context.fmt.weekday(context.read<SchoolClock>().now),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: type.small.copyWith(color: color, height: 1.25),
-      ),
-    ],
+  /// It is also what a screen reader says when the page comes up, so that
+  /// whoever has just switched hears who they are now.
+  Widget _greeting(AppType type, Color color, int minute) => MergeSemantics(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          headingLevel: 1,
+          namesRoute: true,
+          child: FitText(
+            widget.hero.greeting,
+            style: type.title.copyWith(color: color, height: 1.1),
+            smallest: .6,
+          ),
+        ),
+        Text(
+          context.fmt.weekday(context.read<SchoolClock>().now),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: type.small.copyWith(color: color, height: 1.25),
+        ),
+      ],
+    ),
   );
 
   /// The lesson and how much of it is left. Without room for both, the name
@@ -683,7 +698,7 @@ class _HeroBodyState extends State<_HeroBody> with TickerProviderStateMixin {
         if (!tight && badge != null) ...[const SizedBox(width: 12), badge],
       ],
     );
-    if (onTap == null) return block;
+    if (onTap == null) return MergeSemantics(child: block);
     return Pressable(onTap: () => onTap(minute), child: block);
   }
 }

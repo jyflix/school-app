@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/hash.dart';
 import '../../data/models/people.dart';
+import '../../data/seed/seed_people.dart';
+import '../figures/figure.dart';
+import '../figures/figures.dart';
 import '../motion/effects.dart';
 import '../theme/theme.dart';
 
 /// A person's picture: their own little sunrise, always the same for them, with
-/// their initials on top.
+/// their initials on top. Those you meet on the first screen have a face.
 class Avatar extends StatelessWidget {
   const Avatar(this.person, {super.key, this.size = 44, this.live = false});
 
@@ -30,6 +33,10 @@ class Avatar extends StatelessWidget {
     (Color(0xFFDDE3F0), Color(0xFF9AACCD)),
   ];
 
+  /// Everybody on the first screen, and the small one there is Leo.
+  static bool _hasFace(Person person) =>
+      person.id == Cast.leo || Cast.demoFor[person.role] == person.id;
+
   @override
   Widget build(BuildContext context) {
     final person = this.person;
@@ -38,25 +45,27 @@ class Avatar extends StatelessWidget {
     final face = SizedBox.square(
       dimension: size,
       child: ClipOval(
-        child: CustomPaint(
-          painter: _AvatarPainter(
-            sky: sky,
-            hill: hill,
-            sunAt: stableUnit('sun/$seed'),
-          ),
-          child: Center(
-            child: Text(
-              person?.initials ?? '?',
-              textScaler: TextScaler.noScaling,
-              maxLines: 1,
-              style: context.type.number.copyWith(
-                color: const Color(0xFF14171F),
-                fontSize: size * .37,
-                height: 1.1,
+        child: person != null && _hasFace(person)
+            ? CustomPaint(painter: _FacePainter(person.role, person.id, sky))
+            : CustomPaint(
+                painter: _AvatarPainter(
+                  sky: sky,
+                  hill: hill,
+                  sunAt: stableUnit('sun/$seed'),
+                ),
+                child: Center(
+                  child: Text(
+                    person?.initials ?? '?',
+                    textScaler: TextScaler.noScaling,
+                    maxLines: 1,
+                    style: context.type.number.copyWith(
+                      color: const Color(0xFF14171F),
+                      fontSize: size * .37,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
     return ExcludeSemantics(
@@ -84,6 +93,34 @@ class Avatar extends StatelessWidget {
           : face,
     );
   }
+}
+
+/// Head and shoulders of somebody on the first screen, in front of a sky.
+class _FacePainter extends CustomPainter {
+  const _FacePainter(this.role, this.id, this.sky);
+
+  final Role role;
+  final String id;
+  final Color sky;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    canvas
+      ..drawRect(Offset.zero & size, Paint()..color = sky)
+      ..save()
+      ..translate(s / 2, s * 1.17)
+      ..scale(s / 88);
+    if (id == Cast.leo) {
+      drawSmallOne(canvas);
+    } else {
+      drawFigure(canvas, role, const Pose(), portrait: true);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_FacePainter old) => old.id != id || old.sky != sky;
 }
 
 class _AvatarPainter extends CustomPainter {

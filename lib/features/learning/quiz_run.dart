@@ -326,7 +326,7 @@ class _QuestionView extends StatelessWidget {
       children: [
         Reveal(
           child: Semantics(
-            header: true,
+            headingLevel: 1,
             child: Text(
               question.prompt,
               textAlign: TextAlign.center,

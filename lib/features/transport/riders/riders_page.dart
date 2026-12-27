@@ -248,7 +248,7 @@ class _StopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = Semantics(
-      header: true,
+      headingLevel: 2,
       child: Text(stop.name, style: context.type.title),
     );
     final time = Text(

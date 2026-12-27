@@ -151,7 +151,7 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 8, bottom: 12),
     child: Semantics(
-      header: true,
+      headingLevel: 2,
       child: Text(text, style: context.type.title),
     ),
   );

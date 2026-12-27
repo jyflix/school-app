@@ -87,15 +87,18 @@ class _SundialAppState extends State<SundialApp> {
 
   @override
   Widget build(BuildContext context) => SunReveal(
-    child: MultiProvider(
-      // A reset swaps the whole school, so nothing may hold on to the old one.
-      key: ObjectKey(_school),
-      providers: [
-        ..._school.providers,
-        Provider.value(value: appPages),
-        Provider.value(value: AppControls(resetDemo: _resetDemo)),
-      ],
-      child: const NewDay(child: _Themed()),
+    // Out here it lasts from one person's app to the next.
+    child: TapGuard(
+      child: MultiProvider(
+        // A reset swaps the whole school, so nothing may hold on to the old one.
+        key: ObjectKey(_school),
+        providers: [
+          ..._school.providers,
+          Provider.value(value: appPages),
+          Provider.value(value: AppControls(resetDemo: _resetDemo)),
+        ],
+        child: const NewDay(child: _Themed()),
+      ),
     ),
   );
 }
@@ -138,14 +141,15 @@ class _Themed extends StatelessWidget {
                   media.disableAnimations ||
                   media.reduceMotion ||
                   session.reduceMotion,
+              // What is wrong in a form is read out as it comes up on every
+              // phone. On iPhones, Flutter leaves that to its own forms.
+              supportsAnnounce: false,
             ),
             // Things that fly above the pages have no Material around them, so
             // this is where their text gets its style.
             child: DefaultTextStyle(
               style: context.type.body,
-              child: Awake(
-                child: TapGuard(child: ToastHost(child: child!)),
-              ),
+              child: Awake(child: ToastHost(child: child!)),
             ),
           );
         },

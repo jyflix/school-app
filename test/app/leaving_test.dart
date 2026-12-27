@@ -2,10 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/app.dart';
 import 'package:school_app/app/shell.dart';
+import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/account/account_sheet.dart';
+import 'package:school_app/features/account/crowd.dart';
 import 'package:school_app/features/account/more.dart';
-import 'package:school_app/features/account/role_disc.dart';
 import 'package:school_app/features/account/welcome.dart';
 
 import '../support/harness.dart';
@@ -73,12 +74,12 @@ void main() {
     expect(s.directory.firstWithRole(Role.frontDesk).id, Cast.cho);
     await tester.tap(find.text('More'));
     await settle(tester, 900);
-    final roles = find.descendant(
-      of: find.byType(RoleGrid),
-      matching: find.byType(RoleDisc),
+    final parent = find.descendant(
+      of: find.byType(SwitchPerson),
+      matching: find.text(Role.parent.label),
     );
     await tester.scrollUntilVisible(
-      find.byType(RoleGrid),
+      parent,
       600,
       scrollable: find
           .descendant(
@@ -88,10 +89,11 @@ void main() {
           .first,
     );
     await settle(tester, 300);
-    expect(roles, findsNWidgets(Role.values.length - 1));
-    await tester.tap(
-      find.descendant(of: find.byType(RoleGrid), matching: find.text('Parent')),
-    );
+    expect(tester.widget<Crowd>(find.byType(Crowd)).roles, [
+      for (final role in Role.values)
+        if (role != Role.frontDesk) role,
+    ]);
+    await tester.tap(parent);
     await settle(tester, 1500);
     expect(tester.takeException(), isNull);
     expect(s.session.role, Role.parent);

@@ -307,7 +307,7 @@ class _Group extends StatelessWidget {
                 ],
                 Expanded(
                   child: Semantics(
-                    header: true,
+                    headingLevel: 2,
                     child: Text(
                       time.title,
                       style: context.type.title.copyWith(

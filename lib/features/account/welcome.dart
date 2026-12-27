@@ -1,26 +1,24 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/gestures.dart';
-import 'package:flutter/physics.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/people.dart';
-import '../../app/sun_reveal.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'role_dial.dart';
-import 'role_disc.dart';
-import 'role_ring.dart';
+import 'crowd.dart';
+import 'crowd_motion.dart';
 import 'sign_in.dart';
+import 'welcome_fit.dart';
+import 'welcome_ground.dart';
+import 'welcome_sundial.dart';
 
-/// The first screen. Night turns to morning, the name rises from behind the
-/// hill, and the hill turns out to be a sundial with a question in the middle:
-/// who are you? The roles stand around it like hours. Tap one, or drag the sun,
-/// and the shadow swings round until it points at your answer.
+/// The first screen. Night turns to dawn, the name rises from behind a hill, and
+/// then the whole school looks over it and asks who you are. The sun waits for
+/// the answer: it comes up behind the one you tap, and the sky goes to their
+/// hour of the day.
 class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
 
@@ -32,47 +30,59 @@ class _WelcomePageState extends State<WelcomePage>
     with TickerProviderStateMixin {
   static bool _seen = false;
 
+  static const _night = -.22;
+  static const _dawn = -.004;
+
+  /// When the crowd shows itself, as a share of the opening. The name has gone
+  /// by then, and the question is there.
+  static const _arrival = .56;
+
   late final _intro = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: _seen ? 1300 : 2900),
-  );
-  late final _drift = AnimationController(
+    duration: Duration(milliseconds: _seen ? 1300 : 2600),
+  )..addListener(_letThemIn);
+  late final AnimationController _drift = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 90),
+  )..addListener(() => _crowd.idle(_drift.value * 90));
+
+  /// How far the night is over. The moon sets by this, so it is off gently, and
+  /// the dawn, which is in the second half of it, has time to be seen.
+  late final _glow = _intro.drive(
+    CurveTween(curve: const Interval(0, .66, curve: Curves.easeInOutSine)),
+  );
+  late final _groundWords = _intro.drive(
+    CurveTween(curve: const Interval(.72, .95, curve: Motion.move)),
   );
 
-  /// The role the shadow points at, by its place. Halfway round it is noon,
-  /// when the shadow is short and points at nobody.
-  late final _needle = AnimationController.unbounded(
-    vsync: this,
-    value: _last / 2,
-  );
-  late final _reach = AnimationController(vsync: this, duration: Motion.slow);
-
-  /// Every role that somebody at the school still has.
+  /// Whoever has left the school cannot be signed in as any more.
   late final _roles = [
     for (final role in Role.values)
       if (demoAccount(context.read<DirectoryStore>(), role).active) role,
   ];
-  late final _last = _roles.length - 1;
-
-  /// It swings a little too far and comes back, like the needle of a compass.
-  static final _spring = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 120,
-    ratio: .74,
+  late final _crowd = CrowdMotion(
+    vsync: this,
+    hours: [for (final role in _roles) role.hour],
+    dawn: _dawn,
   );
+  final _scroll = ScrollController();
+  final _scene = GlobalKey();
+  bool _arrived = false;
+  int? _picked;
 
-  Role? _role;
+  /// The sheet that signs somebody in, for as long as any of it is there, and
+  /// where the land was before.
+  GlobalKey? _sheet;
+  double _rest = 0;
 
-  /// Whose colour the hill has all over, and those still spreading over it.
-  Role? _ground;
-  final _pours = <_Pour>[];
-  bool _dragging = false;
+  /// The layout, for as long as nothing changes that it was made for.
+  late WelcomeFit _fit;
+  Object? _fitFor;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _crowd.calm = context.calm;
     if (context.calm) {
       _intro.value = 1;
     } else if (_intro.isDismissed) {
@@ -80,6 +90,7 @@ class _WelcomePageState extends State<WelcomePage>
     }
     if (context.calm || !Awake.of(context)) {
       _drift.stop();
+      _crowd.rest();
     } else if (!_drift.isAnimating) {
       _drift.repeat();
     }
@@ -88,870 +99,428 @@ class _WelcomePageState extends State<WelcomePage>
 
   @override
   void dispose() {
-    for (final c in [_intro, _drift, _needle, _reach]) {
-      c.dispose();
-    }
-    for (final pour in _pours) {
-      pour.controller.dispose();
-    }
+    _intro.dispose();
+    _drift.dispose();
+    _crowd.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  double _phase(
-    double from,
-    double to, [
-    Curve curve = Curves.easeInOutCubic,
-  ]) => curve.transform(((_intro.value - from) / (to - from)).clamp(0.0, 1.0));
-
-  /// The hour at which the shadow points at a role. The first stands on the
-  /// left, where shadows fall when the sun is low on the right.
-  double _hourOf(double place) => .9 - place / _last * .8;
-  double _placeAt(double hour) => (.9 - hour) / .8 * _last;
-
-  double _placeOf(Role role) => _roles.indexOf(role).toDouble();
-
-  double get _hour =>
-      lerpDouble(-.22, _hourOf(_needle.value), _phase(.24, .76))!;
-
-  static Color _hillOf(Role? role, Brightness brightness) => role != null
-      ? Palette.of(role, brightness).hill
-      // Before you have said who you are it has nobody's colour.
-      : brightness == Brightness.dark
-      ? const Color(0xFF17294A)
-      : const Color(0xFF22406E);
-
-  void _pick(Role role, Offset from) {
-    if (role == _role) return;
-    setState(() => _role = role);
-    if (context.calm) {
-      _needle.value = _placeOf(role);
-      _reach.value = 1;
-      _ground = role;
-      return;
-    }
-    if (!_dragging) _swingTo(role);
-    _reach.forward();
-    final pour = _Pour(
-      role,
-      from,
-      AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 620),
-      ),
-    );
-    _pours.add(pour);
-    pour.controller
-      ..addStatusListener((status) {
-        if (status.isCompleted) _soak(pour);
-      })
-      ..forward();
+  void _letThemIn() {
+    if (_arrived || _intro.value < _arrival) return;
+    _crowd.arrive();
+    setState(() => _arrived = true);
   }
 
-  /// [pour] covers the hill now, and everything that was poured before it.
-  void _soak(_Pour pour) => setState(() {
-    _ground = pour.role;
-    final under = _pours.sublist(0, _pours.indexOf(pour) + 1);
-    _pours.removeRange(0, under.length);
-    for (final p in under) {
-      p.controller.dispose();
-    }
-  });
+  /// How far the sun behind somebody comes up over the place that is theirs, as
+  /// a share of its height.
+  static const _overhead = .4;
 
-  void _swingTo(Role role) => _needle.animateWith(
-    SpringSimulation(_spring, _needle.value, _placeOf(role), _needle.velocity),
+  /// Nobody has to sit through the opening.
+  void _hurry() {
+    if (_intro.isAnimating) _intro.animateTo(1, duration: Motion.slow);
+  }
+
+  /// Whoever is picked while the edge of the ground or the screen hides some of
+  /// them is moved clear of it, together with the sun over their head.
+  void _bringOut(BuildContext cell) {
+    final box = cell.findRenderObject()! as RenderBox;
+    final sun = Offset(0, box.size.height * _overhead);
+    box.showOnScreen(
+      rect: -sun & (box.size + sun),
+      duration: context.motion(Motion.slow),
+      curve: Motion.move,
+    );
+  }
+
+  /// Words that the land takes along to the edge of the screen are not cut in
+  /// half there. They go.
+  Widget _whole(double top, Widget words) => AnimatedOpacity(
+    opacity: top - _scrolled < MediaQuery.viewPaddingOf(context).top ? 0 : 1,
+    duration: context.motion(Motion.quick),
+    alwaysIncludeSemantics: true,
+    child: words,
   );
 
-  void _dragSun(double x, _Plan plan) {
-    _needle.value = _placeAt(plan.arc.positionFor(x)).clamp(-.3, _last + .3);
-    final near = _roles[_needle.value.round().clamp(0, _last)];
-    if (near == _role) return;
-    Haptic.tick(context);
-    _pick(near, plan.ring.at(_placeOf(near)));
-  }
+  double _phase(double from, double to, [Curve curve = Motion.move]) =>
+      curve.transform(((_intro.value - from) / (to - from)).clamp(0.0, 1.0));
 
-  void _dropSun() {
-    if (!_dragging) return;
-    setState(() => _dragging = false);
-    if (_role case final role?) {
-      context.calm ? _needle.value = _placeOf(role) : _swingTo(role);
-    }
-  }
+  double get _opening => lerpDouble(_night, _dawn, _glow.value)!;
+  double get _day => _opening + _crowd.hour - _dawn;
+  double get _scrolled => _scroll.hasClients ? _scroll.offset : 0;
 
-  /// Nobody has to wait for the sun to come up.
-  void _hurry([_]) {
-    if (_intro.isAnimating && _intro.value < .9) {
-      _intro.animateTo(1, duration: Motion.slow, curve: Curves.easeOut);
-    }
+  /// Words are white by night and black by day. Anything in between is hard to
+  /// read, so the letters turn at once, one [late]r than the other.
+  Color _ink({required bool dark, int late = 0}) => SkyColors.at(
+    _opening < -.05 + late * .005 ? _night : _dawn,
+    dark: dark,
+  ).ink;
+
+  void _measure(Size screen) {
+    final now = (
+      screen,
+      MediaQuery.viewPaddingOf(context),
+      MediaQuery.textScalerOf(context),
+      MediaQuery.boldTextOf(context),
+      context.type,
+    );
+    if (now == _fitFor) return;
+    _fitFor = now;
+    _fit = WelcomeFit.of(context, screen, _roles);
+    _crowd.arrange(_fit.plan);
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final plan = _Plan(context, box.biggest, _roles);
-      final brightness = Theme.of(context).brightness;
-      return AnimatedBuilder(
-        animation: Listenable.merge([_intro, _needle]),
-        builder: (context, screen) {
-          final sky = SkyColors.at(_hour, dark: brightness == Brightness.dark);
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: overlayFor(sky.brightness)
-                .copyWith(systemNavigationBarIconBrightness: Brightness.light),
-            child: screen!,
-          );
-        },
-        child: Listener(
-          onPointerDown: _hurry,
-          child: Material(
-            color: _hillOf(_role, brightness),
-            child: FocusTraversalGroup(
-              policy: OrderedTraversalPolicy(),
-              child: Stack(
-                children: [
-                  Positioned.fill(child: _scene(plan, back: true)),
-                  _wordmark(plan),
-                  Positioned.fill(child: _scene(plan, back: false)),
-                  if (plan.roomy) ...[
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: plan.inset.top,
-                      height: plan.arc.horizon - plan.inset.top,
-                      child: _sunHandle(plan),
-                    ),
-                    ..._onTheRing(plan),
-                  ] else
-                    Positioned.fill(
-                      top: plan.arc.horizon - 4,
-                      child: _inAList(plan),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-
-  /// The sky, or the hills in front of it.
-  Widget _scene(_Plan plan, {required bool back}) {
+  Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final dark = brightness == Brightness.dark;
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: Listenable.merge([
-            _intro,
-            _needle,
-            if (!back) ...[
-              _reach,
-              if (_role == null) _drift,
-              for (final p in _pours) p.controller,
-            ],
-          ]),
-          builder: (context, _) {
-            var hill = _hillOf(_ground, brightness);
-            final ground = hill;
-            final floods = <Flood>[];
-            for (final p in _pours) {
-              final color = _hillOf(p.role, brightness);
-              final spread = Motion.move.transform(p.controller.value);
-              floods.add((color: color, from: p.from, spread: spread));
-              hill = Color.lerp(hill, color, spread)!;
-            }
-            return CustomPaint(
-              foregroundPainter: back
-                  ? null
-                  : RoleDialPainter(
-                      ring: plan.ring,
-                      radius: plan.radius,
-                      ground: ground,
-                      floods: floods,
-                      place: _placeAt(_hour),
-                      // Long at sunrise and short at noon, until it has
-                      // somebody to point at.
-                      reach: plan.roomy
-                          ? math.max(
-                              Motion.enter.transform(_reach.value),
-                              lerpDouble(.8, .13, _phase(.5, .9))!,
-                            )
-                          : .13,
-                      marks: plan.roomy ? _phase(.66, .96) : 0,
-                      // Once in five seconds.
-                      light: _role == null ? _drift.value * 18 % 1 : null,
-                    ),
-              painter: SkyPainter(
-                t: _hour,
-                arc: plan.arc,
-                hill: hill,
-                hillShade: hill,
-                dark: dark,
-                drift: .52,
-                air: back ? _drift : null,
-                sunRadius: _dragging ? 35 : 31,
-                showSky: back,
-                showHills: !back,
-                showSundial: false,
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  /// "Sundial", rising letter by letter from behind the hill, then stepping
-  /// aside for the sun.
-  Widget _wordmark(_Plan plan) {
-    const word = 'Sundial';
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final big = [
-      68.0,
-      plan.size.width * .172,
-      (plan.arc.horizon - plan.inset.top) * .42,
-    ].reduce(math.min);
-    TextStyle style(double size) =>
-        context.type.hero.copyWith(fontSize: size, letterSpacing: -size * .02);
-    final wide = lineWidth(
-      context,
-      word,
-      style(big),
-      scaler: TextScaler.noScaling,
-    );
-    final from = Offset(
-      (plan.size.width - wide) / 2,
-      plan.arc.horizon - big * 1.75,
-    );
-    final to = Offset(plan.side, plan.inset.top + 16);
-    return AnimatedBuilder(
-      animation: Listenable.merge([_intro, _needle]),
-      builder: (context, _) {
-        final aside = _phase(.4, .72);
-        final at = Offset.lerp(from, to, aside)!;
-        final letters = style(lerpDouble(big, 27, aside)!)
-            .copyWith(color: SkyColors.at(_hour, dark: dark).ink);
-        return Positioned(
-          left: at.dx,
-          top: at.dy,
-          child: Semantics(
-            label: word,
-            excludeSemantics: true,
-            child: MediaQuery.withNoTextScaling(
-              child: Row(
-                children: [
-                  for (final (i, letter) in word.split('').indexed)
-                    Transform.translate(
-                      offset: Offset(
-                        0,
-                        big *
-                            2.6 *
-                            (1 -
-                                _phase(
-                                  .03 + i * .022,
-                                  .24 + i * .022,
-                                  Motion.pop,
-                                )),
+    final land = Land.of(_roles, brightness);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final screen = box.biggest;
+        _measure(screen);
+        final fit = _fit;
+        final plan = fit.plan;
+        final arc = _arc(fit, screen);
+        final page = Material(
+          color: land.at(_picked, plan.tone(plan.hills.length)),
+          child: Listener(
+            onPointerDown: (_) => _hurry(),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _SkyPainter(
+                        repaint: Listenable.merge([_intro, _crowd, _scroll]),
+                        air: _drift,
+                        day: () => _day,
+                        light: () => _crowd.light,
+                        scrolled: () => _scrolled,
+                        arc: arc,
+                        dark: dark,
+                        // Clear of the words on a wide screen, too.
+                        drift: screen.width < 600 ? .52 : .74,
                       ),
-                      child: Text(letter, style: letters),
                     ),
-                ],
-              ),
+                  ),
+                ),
+                Positioned.fill(
+                  // Nobody is behind the ground, for a keyboard and a screen
+                  // reader or for a finger that misses the button. The pixel is
+                  // for a seam.
+                  bottom: fit.scrolls ? fit.ground - 1 : 0,
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context)
+                        .copyWith(scrollbars: fit.scrolls),
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      physics: fit.scrolls
+                          ? null
+                          : const NeverScrollableScrollPhysics(),
+                      // Room for the land to go up in.
+                      padding: EdgeInsets.only(
+                        bottom: _sheet == null ? 0 : screen.height,
+                      ),
+                      child: SizedBox(
+                        key: _scene,
+                        height: fit.height,
+                        child: Stack(
+                          children: [
+                            if (!_arrived) _sundial(fit, arc),
+                            _head(context, fit, dark),
+                            Positioned.fill(
+                              key: const ValueKey(Crowd),
+                              child: Crowd(
+                                roles: _roles,
+                                plan: plan,
+                                motion: _crowd,
+                                land: land,
+                                glow: _glow,
+                                sun: () => SkyColors.at(_day, dark: dark).sun,
+                                picked: _picked,
+                                ready: _arrived,
+                                onPick: (cell, i) {
+                                  _crowd.pick(i);
+                                  setState(() => _picked = i);
+                                  _bringOut(cell);
+                                },
+                              ),
+                            ),
+                            if (!_arrived)
+                              _sundial(
+                                fit,
+                                arc,
+                                shadow: Colors.black.withValues(alpha: .22),
+                              ),
+                            if (fit.scrolls)
+                              Positioned(
+                                left: fit.groundSide,
+                                right: fit.groundSide,
+                                top: plan.height + 10,
+                                child: WelcomeNote(fit),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: fit.ground,
+                  child: WelcomeGround(
+                    fit: fit,
+                    motion: _crowd,
+                    land: land,
+                    glow: _glow,
+                    screen: screen,
+                    scrolled: () => _scrolled,
+                    words: _groundWords,
+                    picked: switch (_picked) {
+                      final i? => _roles[i],
+                      null => null,
+                    },
+                    onHint: _crowd.beckon,
+                    onGo: _signIn,
+                  ),
+                ),
+              ],
             ),
+          ),
+        );
+        return AnimatedBuilder(
+          animation: _intro,
+          child: page,
+          builder: (context, page) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: overlayFor(SkyColors.at(_opening, dark: dark).brightness)
+                .copyWith(systemNavigationBarIconBrightness: Brightness.light),
+            child: page!,
           ),
         );
       },
     );
   }
 
-  /// Dragging the sun does the same as tapping the roles.
-  Widget _sunHandle(_Plan plan) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    excludeFromSemantics: true,
-    dragStartBehavior: DragStartBehavior.down,
-    onHorizontalDragStart: (d) {
-      setState(() => _dragging = true);
-      _dragSun(d.localPosition.dx, plan);
-    },
-    onHorizontalDragUpdate: (d) => _dragSun(d.localPosition.dx, plan),
-    onHorizontalDragEnd: (_) => _dropSun(),
-    onHorizontalDragCancel: _dropSun,
-  );
+  /// The way of the moon. The clouds hang from it too: as high as this, the
+  /// small one is next to the name, and the large one between the question and
+  /// the heads.
+  SunArc _arc(WelcomeFit fit, Size screen) {
+    const small = .06;
+    const large = .2;
+    final name = fit.name.dy + fit.nameStyle.fontSize! / 2;
+    final heads = fit.plan.hills.first.crest - 84 * fit.plan.unit;
+    final between = math.max(fit.headBottom + 26, (fit.headBottom + heads) / 2);
+    final high = (between - name) / (large - small);
+    final top = name - high * small;
+    return SunArc(
+      width: screen.width,
+      top: top,
+      horizon: top + high,
+      // The moon goes down at the very side, clear of the name.
+      inset: 0,
+    );
+  }
 
-  List<Widget> _onTheRing(_Plan plan) => [
-    Positioned.fromRect(
-      rect: plan.middle,
-      child: _read(1, _arriving(.56, .8, child: _Middle(_role, plan))),
-    ),
-    for (final role in _roles) _onRing(plan, role),
-    Positioned(
-      left: plan.side,
-      right: plan.side,
-      bottom: plan.inset.bottom + _Plan.under,
-      child: _read(
-        _last + 3,
-        _arriving(
-          .82,
-          1,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// Its fin, or with a colour its [shadow].
+  Widget _sundial(WelcomeFit fit, SunArc arc, {Color? shadow}) =>
+      Positioned.fill(
+        child: IgnorePointer(
+          child: CustomPaint(
+            painter: SundialPainter(
+              repaint: _intro,
+              hill: fit.plan.hills.first,
+              moon: () => arc.at(SkyPainter.moonAt(_opening)),
+              up: () => shadow == null
+                  ? 1 - _phase(.42, .52, Motion.exit)
+                  : 1 - _phase(.32, .46),
+              shadow: shadow,
+            ),
+          ),
+        ),
+      );
+
+  /// The name, and the question once the name has stepped aside for it.
+  Widget _head(BuildContext context, WelcomeFit fit, bool dark) =>
+      Positioned.fill(
+        key: const ValueKey(WelcomeWords.question),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_intro, _scroll]),
+          builder: (context, _) => Stack(
+            children: [_name(context, fit, dark), _question(fit, dark)],
+          ),
+        ),
+      );
+
+  /// "Sundial", rising letter by letter from behind the hill, then stepping
+  /// aside.
+  Widget _name(BuildContext context, WelcomeFit fit, bool dark) {
+    const word = WelcomeWords.name;
+    final aside = _phase(.34, .58);
+    final width = MediaQuery.widthOf(context);
+    final small = fit.nameStyle.fontSize!;
+    final big = math.min(small * 2.52, width * .16);
+    final fontSize = lerpDouble(big, small, aside)!;
+    final style = fit.nameStyle.copyWith(
+      fontSize: fontSize,
+      letterSpacing: -fontSize * .02,
+    );
+    final wide = lineWidth(context, word, style, scaler: TextScaler.noScaling);
+    final from = Offset(
+      (width - wide) / 2,
+      fit.plan.hills.first.crest - big * 1.75,
+    );
+    final at = Offset.lerp(from, fit.name, aside)!;
+    return Positioned(
+      left: at.dx,
+      top: at.dy,
+      child: _whole(
+        at.dy,
+        Semantics(
+          label: word,
+          excludeSemantics: true,
+          child: MediaQuery.withNoTextScaling(
+            child: Row(
+              children: [
+                for (final (i, letter) in word.split('').indexed)
+                  Transform.translate(
+                    offset: Offset(
+                      0,
+                      big *
+                          2.6 *
+                          (1 -
+                              _phase(.03 + i * .02, .24 + i * .02, Motion.pop)),
+                    ),
+                    child: Text(
+                      letter,
+                      style: style.copyWith(
+                        color: _ink(dark: dark, late: i),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "Who are you?", one word after the other.
+  Widget _question(WelcomeFit fit, bool dark) => Positioned(
+    left: fit.ask.dx,
+    top: fit.ask.dy,
+    child: _whole(
+      fit.ask.dy,
+      Semantics(
+        headingLevel: 1,
+        namesRoute: true,
+        label: WelcomeWords.question,
+        excludeSemantics: true,
+        child: MediaQuery.withNoTextScaling(
+          child: Row(
             children: [
-              _GoOn(_role, height: plan.goOn, onTap: _signIn),
-              const SizedBox(height: _Plan.gap),
-              const _Note(),
+              for (final (i, word) in WelcomeWords.question.split(' ').indexed)
+                Transform.translate(
+                  offset: Offset(
+                    0,
+                    28 * (1 - _phase(.48 + i * .04, .64 + i * .04, Motion.pop)),
+                  ),
+                  child: Text(
+                    i == 0 ? word : ' $word',
+                    style: fit.askStyle.copyWith(
+                      color: _ink(
+                        dark: dark,
+                      ).withValues(alpha: _phase(.48 + i * .04, .55 + i * .04)),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
       ),
     ),
-  ];
-
-  /// Has screen readers and keyboards go from the question to the roles in their
-  /// order, not from left to right across the ring.
-  Widget _read(int place, Widget child) => FocusTraversalOrder(
-    order: NumericFocusOrder(place.toDouble()),
-    child: Semantics(sortKey: OrdinalSortKey(place.toDouble()), child: child),
   );
 
-  /// Lets something in while the sun comes up.
-  Widget _arriving(double from, double to, {required Widget child}) =>
-      AnimatedBuilder(
-        animation: _intro,
-        child: child,
-        builder: (context, child) {
-          final t = _phase(from, to, Motion.enter);
-          return Opacity(
-            opacity: t,
-            child: Transform.translate(
-              offset: Offset(0, 24 * (1 - t)),
-              child: child,
-            ),
-          );
-        },
-      );
-
-  Widget _onRing(_Plan plan, Role role) {
-    final place = _roles.indexOf(role);
-    final at = plan.ring.at(place.toDouble());
-    // From both ends down to the middle.
-    final order = math.min(place, _last - place);
-    return Positioned.fromRect(
-      rect: plan.spots[place],
-      child: _read(
-        place + 2,
-        AnimatedBuilder(
-          animation: _intro,
-          builder: (context, child) => Transform.scale(
-            scale: _phase(.6 + order * .06, .8 + order * .06, Motion.pop),
-            alignment: const Alignment(0, -.3),
-            child: child,
-          ),
-          child: Pressable(
-            onTap: () => _pick(role, at),
-            selected: role == _role,
-            dip: .88,
-            radius: 18,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RoleDisc(
-                  role,
-                  size: plan.radius * 2,
-                  picked: role == _role,
-                  onHill: true,
-                ),
-                const SizedBox(height: _Plan.labelGap),
-                Text(
-                  role.label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.visible,
-                  style: plan.labelStyle,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  void _signIn() {
+    // The last one may still be on its way out.
+    if (_sheet == null) _rest = _scrolled;
+    final sheet = GlobalKey();
+    showSignIn(context, _roles[_picked!], key: sheet);
+    setState(() => _sheet = sheet);
+    _goAlong(sheet);
   }
 
-  /// For very large text and low windows: the same question, with the roles in
-  /// a list that goes over the hill when it is scrolled.
-  Widget _inAList(_Plan plan) => ClipPath(
-    clipper: const _HillClip(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(plan.side, 46, plan.side, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _arriving(
-                  .56,
-                  .8,
-                  child: const _Question('Who are you?', size: 44),
-                ),
-                const SizedBox(height: 14),
-                for (final (i, role) in _roles.indexed)
-                  _arriving(
-                    .6 + i * .025,
-                    .8 + i * .025,
-                    child: _RoleRow(
-                      role,
-                      picked: role == _role,
-                      onTap: (at) => _pick(role, _here(at)),
-                    ),
-                  ),
-                const SizedBox(height: 18),
-                _arriving(.82, 1, child: const _Note()),
-              ],
-            ),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            plan.side,
-            10,
-            plan.side,
-            plan.inset.bottom + _Plan.under,
-          ),
-          child: _arriving(
-            .82,
-            1,
-            child: _GoOn(_role, height: plan.goOn, onTap: _signIn),
-          ),
-        ),
-      ],
-    ),
-  );
+  /// The land goes up with the [sheet] and down again with it, also when a
+  /// finger pulls it or a keyboard pushes it.
+  void _goAlong(GlobalKey sheet) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Whoever signs in leaves this page.
+        if (!mounted || sheet != _sheet) return;
+        final box = sheet.currentContext?.findRenderObject() as RenderBox?;
+        if (box == null) {
+          _scroll.jumpTo(_rest);
+          return setState(() => _sheet = null);
+        }
+        final high = box.size.height;
+        final up = MediaQuery.heightOf(context) - box.localToGlobal(.zero).dy;
+        final to = lerpDouble(_rest, _over(high), (up / high).clamp(0, 1))!;
+        if (to != _scrolled) _scroll.jumpTo(to);
+        _goAlong(sheet);
+      });
 
-  Offset _here(Offset onScreen) =>
-      (context.findRenderObject()! as RenderBox).globalToLocal(onScreen);
-
-  Future<void> _signIn() async {
-    final session = context.read<SessionStore>();
-    final person = await askToSignIn(context, _role!);
-    if (person == null || !mounted) return;
-    final box = context.findRenderObject()! as RenderBox;
-    SunReveal.run(
-      context,
-      () => session.signInAs(person.id),
-      origin: Offset(box.size.width / 2, box.size.height * .4),
-    );
+  /// Where the land has to be for whoever is picked to look over a sheet that is
+  /// this [high].
+  double _over(double high) {
+    final cell = _fit.plan.spots[_picked!].cell;
+    final clear = cell.bottom + 12 - (MediaQuery.heightOf(context) - high);
+    // Not so far that their head and the sun behind it leave at the top.
+    final head = cell.top - cell.height * _overhead;
+    final most = head - MediaQuery.viewPaddingOf(context).top;
+    return math.max(_rest, math.min(clear, most));
   }
 }
 
-class _Pour {
-  _Pour(this.role, this.from, this.controller);
+/// The sky at whatever time it is by now, with its rings around a [light] that
+/// moves on its own. It goes up with the land, so that no cloud ends up behind
+/// the question. Only paints again, so nothing is built for a frame.
+class _SkyPainter extends CustomPainter {
+  _SkyPainter({
+    required Listenable repaint,
+    required this.air,
+    required this.day,
+    required this.light,
+    required this.scrolled,
+    required this.arc,
+    required this.dark,
+    required this.drift,
+  }) : super(repaint: Listenable.merge([repaint, air]));
 
-  final Role role;
-  final Offset from;
-  final AnimationController controller;
-}
-
-/// Where everything stands on this size of screen, with this size of text.
-class _Plan {
-  /// The roles stand around the dial wherever they fit, with less sky above it
-  /// if need be. In a low window, or with very large text, they stand in a list
-  /// instead.
-  factory _Plan(BuildContext context, Size size, List<Role> roles) {
-    for (var sky = .31; sky > .2; sky -= .01) {
-      final plan = _Plan._(context, size, roles, sky);
-      if (plan.roomy) return plan;
-    }
-    return _Plan._(context, size, roles, .2);
-  }
-
-  _Plan._(BuildContext context, this.size, List<Role> roles, double sky)
-    : inset = MediaQuery.paddingOf(context),
-      side = PageFrame.margin(context) + 4 {
-    final type = context.type;
-    zoom = math
-        .min(size.width / 390, (size.height - inset.vertical) / 763)
-        .clamp(.8, 1.5);
-    radius = 29 * zoom;
-    labelStyle = type.caption.copyWith(
-      color: Colors.white,
-      fontSize: (13.5 * zoom).clamp(12.5, 18),
-      height: 1.2,
-      fontWeight: FontWeight.w600,
-    );
-    final names = [
-      for (final role in roles) lineWidth(context, role.label, labelStyle),
-    ];
-    final half = math.max(radius, names.reduce(math.max) / 2);
-    final label =
-        labelGap +
-        _height(context, roles.first.label, labelStyle, double.infinity);
-
-    final horizon = inset.top + (size.height - inset.vertical) * sky;
-    final foot = Offset(size.width / 2, horizon - 1);
-    arc = SunArc(
-      width: size.width,
-      top: math.min(inset.top + 108, horizon - 60),
-      horizon: horizon,
-      inset: math.max(46, size.width / 2 - 300),
-    );
-
-    final width = size.width - 2 * side;
-    goOn = _GoOn.heightIn(context, width);
-    final footer =
-        inset.bottom +
-        under +
-        _height(context, _Note.words, _Note.style(type), width) +
-        gap +
-        goOn;
-    final low = size.height - footer - 16 * zoom - label - radius;
-    final across = math.min(size.width / 2 - half - 12, 290.0);
-    RoleRing ringTo(double down) => RoleRing(
-      foot: foot,
-      across: across,
-      down: math.max(120, down),
-      start:
-          SkyPainter.hillEdge(size.width, foot.dx - across) +
-          radius +
-          14 * zoom,
-      count: roles.length,
-    );
-    // The lowest two stand a little above the very bottom of the curve.
-    final lowest = ((roles.length - 1) ~/ 2).toDouble();
-    var down = low - foot.dy;
-    for (var i = 0; i < 3; i++) {
-      down += low - ringTo(down).at(lowest).dy;
-    }
-    ring = ringTo(down);
-    spots = [
-      for (final (i, name) in names.indexed)
-        if (ring.at(i.toDouble()) case final at)
-          if (math.max(radius, name / 2) + 4 case final side)
-            Rect.fromLTRB(
-              at.dx - side,
-              at.dy - radius,
-              at.dx + side,
-              at.dy + radius + label,
-            ),
-    ];
-    final free = foot.dx - ring.at(1.5).dx - half - 10;
-    middle = Rect.fromLTRB(
-      foot.dx - free,
-      horizon + 30 * zoom,
-      foot.dx + free,
-      ring.at(lowest).dy - radius - RoleDialPainter.room - 4,
-    );
-    roomy =
-        !spots.indexed.any((s) => s.$1 > 0 && s.$2.overlaps(spots[s.$1 - 1])) &&
-        free > 62 &&
-        middle.height >=
-            [
-              for (final role in roles)
-                _Middle.heightOf(context, role, zoom, middle.width),
-            ].reduce(math.max);
-  }
-
-  final Size size;
-  final EdgeInsets inset;
-
-  /// The margin on either side.
-  final double side;
-
-  /// How much larger or smaller than on a usual phone things are.
-  late final double zoom;
-
-  /// Of the discs.
-  late final double radius;
-  late final TextStyle labelStyle;
-  late final SunArc arc;
-  late final RoleRing ring;
-
-  /// The room of each role on the ring: its disc with its name.
-  late final List<Rect> spots;
-
-  /// The room inside the ring.
-  late final Rect middle;
-
-  /// Whether the roles fit around the dial.
-  late final bool roomy;
-
-  /// The height of the button that goes on.
-  late final double goOn;
-
-  static const labelGap = 5.0;
-
-  /// Between the button and the note, and under the note.
-  static const gap = 12.0;
-  static const under = 14.0;
-}
-
-double _height(
-  BuildContext context,
-  String words,
-  TextStyle style,
-  double width,
-) {
-  final painter = TextPainter(
-    text: TextSpan(text: words, style: style),
-    textScaler: MediaQuery.textScalerOf(context),
-    textDirection: Directionality.of(context),
-  )..layout(maxWidth: math.max(1, width));
-  final height = painter.height;
-  painter.dispose();
-  return height;
-}
-
-/// The question, and once it is answered, what that role gets.
-class _Middle extends StatelessWidget {
-  const _Middle(this.role, this.plan);
-
-  final Role? role;
-  final _Plan plan;
-
-  static TextStyle _name(AppType type, double zoom) =>
-      type.hero.copyWith(color: Colors.white, fontSize: 42 * zoom);
-
-  static TextStyle _blurb(AppType type, double zoom) => type.body.copyWith(
-    color: Colors.white,
-    fontSize: 16 * zoom.clamp(.95, 1.3),
-    height: 1.4,
-  );
-
-  static double heightOf(
-    BuildContext context,
-    Role role,
-    double zoom,
-    double width,
-  ) =>
-      MediaQuery.textScalerOf(context).scale(42 * zoom) +
-      10 * zoom +
-      _height(context, role.blurb, _blurb(context.type, zoom), width);
+  final Animation<double> air;
+  final double Function() day;
+  final Offset Function() light;
+  final double Function() scrolled;
+  final SunArc arc;
+  final bool dark;
+  final double drift;
 
   @override
-  Widget build(BuildContext context) {
-    final type = context.type;
-    final role = this.role;
-    return Center(
-      child: _Handover(
-        child: role == null
-            ? _Question('Who are\nyou?', size: 52 * plan.zoom)
-            : Semantics(
-                key: ValueKey(role),
-                liveRegion: true,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(role.label, style: _name(type, plan.zoom)),
-                    ),
-                    SizedBox(height: 10 * plan.zoom),
-                    EvenLines(role.blurb, style: _blurb(type, plan.zoom)),
-                  ],
-                ),
-              ),
-      ),
-    );
-  }
-}
-
-class _Question extends StatelessWidget {
-  const _Question(this.words, {required this.size});
-
-  final String words;
-  final double size;
+  void paint(Canvas canvas, Size size) => SkyPainter(
+    t: day(),
+    arc: arc.raised(scrolled()),
+    light: light() - Offset(0, scrolled()),
+    hill: Colors.transparent,
+    hillShade: Colors.transparent,
+    dark: dark,
+    drift: drift,
+    air: air,
+    sunRadius: 31,
+    showHills: false,
+  ).paint(canvas, size);
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    label: words.replaceAll('\n', ' '),
-    excludeSemantics: true,
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        words,
-        textAlign: TextAlign.center,
-        style: context.type.hero.copyWith(color: Colors.white, fontSize: size),
-      ),
-    ),
-  );
-}
-
-/// Lets one thing go before the next one comes, so that their words are never
-/// on top of each other.
-class _Handover extends StatelessWidget {
-  const _Handover({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: context.motion(Motion.slow),
-    switchInCurve: const Interval(.3, 1, curve: Motion.enter),
-    switchOutCurve: const Interval(.7, 1),
-    transitionBuilder: (child, t) => FadeTransition(
-      opacity: t,
-      child: ScaleTransition(
-        scale: t.drive(Tween(begin: .88, end: 1)),
-        child: child,
-      ),
-    ),
-    child: child,
-  );
-}
-
-/// A role in the list.
-class _RoleRow extends StatelessWidget {
-  const _RoleRow(this.role, {required this.picked, required this.onTap});
-
-  final Role role;
-  final bool picked;
-
-  /// Called with the middle of its disc on the screen.
-  final ValueChanged<Offset> onTap;
-
-  static const _disc = 52.0;
-
-  /// Moves the list if some of the row is not in sight.
-  static void _show(BuildContext row) {
-    for (final edge in [
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    ]) {
-      Scrollable.ensureVisible(
-        row,
-        duration: row.motion(Motion.base),
-        curve: Motion.enter,
-        alignmentPolicy: edge,
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final type = context.type;
-    return Pressable(
-      onTap: () {
-        final row = context.findRenderObject()! as RenderBox;
-        onTap(row.localToGlobal(Offset(_disc / 2, row.size.height / 2)));
-      },
-      selected: picked,
-      radius: 18,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            RoleDisc(role, size: _disc, picked: picked, onHill: true),
-            const SizedBox(width: 18),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  WholeWords(
-                    role.label,
-                    style: type.heading.copyWith(color: Colors.white),
-                  ),
-                  Unfold(
-                    open: picked,
-                    onOpened: () => _show(context),
-                    child: WholeWords(
-                      role.blurb,
-                      style: type.small.copyWith(color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Whatever has its top at the crest of the hill ends where the hill does.
-class _HillClip extends CustomClipper<Path> {
-  const _HillClip();
-
-  @override
-  Path getClip(Size size) => SkyPainter.frontHill(size, 0);
-
-  @override
-  bool shouldReclip(_HillClip old) => false;
-}
-
-/// The button that goes on, or how to begin while nobody has been picked.
-class _GoOn extends StatelessWidget {
-  const _GoOn(this.role, {required this.height, required this.onTap});
-
-  final Role? role;
-  final double height;
-  final VoidCallback onTap;
-
-  static const words = 'Continue';
-  static const hint = 'Pick one. You can switch later.';
-
-  static TextStyle _style(AppType type) =>
-      type.label.copyWith(fontSize: 17.5, fontWeight: FontWeight.w700);
-
-  static TextStyle _hintStyle(AppType type) =>
-      type.body.copyWith(color: Colors.white);
-
-  /// The same for both, so that nothing moves when one takes the other's place.
-  static double heightIn(BuildContext context, double width) => [
-    56.0,
-    _height(context, words, _style(context.type), width) + 28,
-    _height(context, hint, _hintStyle(context.type), width),
-  ].reduce(math.max);
-
-  @override
-  Widget build(BuildContext context) {
-    final role = this.role;
-    final type = context.type;
-    return SizedBox(
-      height: height,
-      child: _Handover(
-        child: role == null
-            ? Center(child: EvenLines(hint, style: _hintStyle(type)))
-            : Pressable(
-                key: const ValueKey(words),
-                onTap: onTap,
-                radius: 18,
-                label: '$words as ${role.label}',
-                excludeChildSemantics: true,
-                child: Container(
-                  height: height,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: AnimatedDefaultTextStyle(
-                    duration: context.motion(Motion.slow),
-                    style: _style(type).copyWith(
-                      color: Palette.of(
-                        role,
-                        Theme.of(context).brightness,
-                      ).hill,
-                    ),
-                    child: const Text(words),
-                  ),
-                ),
-              ),
-      ),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  const _Note();
-
-  static const words = 'A demo school. Changes stay on this phone.';
-
-  static TextStyle style(AppType type) =>
-      type.caption.copyWith(color: Colors.white);
-
-  @override
-  Widget build(BuildContext context) =>
-      EvenLines(words, style: style(context.type));
+  bool shouldRepaint(_SkyPainter old) =>
+      old.arc != arc || old.dark != dark || old.drift != drift;
 }

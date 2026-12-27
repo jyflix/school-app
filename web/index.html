@@ -30,24 +30,54 @@
     #stage { position: fixed; inset: 0; color: #fff; font: 18px/1.5 Atkinson, system-ui, sans-serif; }
     aside { display: none; }
 
-    /* The night sky while the app loads, with the sun on its way up. */
-    #dawn { position: absolute; inset: 0; overflow: hidden; background: #151D42; }
+    /* The night that the app begins with, while it loads: a sundial on the first
+       of three hills, and a moon that comes up. The app paints the same picture
+       first, give or take a few pixels, and comes up over this one. */
+    #dawn {
+      position: absolute; inset: 0; overflow: hidden; background: #151D42;
+      container-type: size;
+    }
+    #dawn > * { --line: 42%; --moon: 10%; position: absolute; }
     #dawn i {
-      position: absolute; left: 50%; bottom: 34%; width: 200vmax; aspect-ratio: 1;
-      transform: translate(-50%, 50%) scale(var(--ring)); border-radius: 50%;
-      background: var(--tone);
+      left: 50%; top: calc(var(--line) + 22px);
+      width: calc(var(--ring) * max(200cqw, 156cqh)); aspect-ratio: 1;
+      transform: translate(-50%, -50%); border-radius: 50%; background: var(--tone);
     }
-    #dawn b {
-      position: absolute; left: 50%; bottom: 34%; width: 64px; height: 64px;
-      margin: 0 0 -32px -32px; border-radius: 50%; background: #FFB02E;
-      animation: rise 7s cubic-bezier(.16, .8, .3, 1) both;
+    #dawn s {
+      left: var(--x); top: var(--y); width: 3px; height: 3px; border-radius: 50%;
+      background: #fff; animation: twinkle 3s var(--wait) ease-in-out infinite alternate;
     }
+    #dawn .moon {
+      left: calc(72.4% - 28.5px); top: calc(var(--moon) - 28.5px); width: 57px;
+      animation: rise 1.8s cubic-bezier(.16, 1, .3, 1) both;
+    }
+    #dawn .fin { left: calc(50% - 110px); top: calc(var(--line) - 30px); width: 130px; }
     #dawn u {
-      position: absolute; left: -20%; right: -20%; bottom: -60%; height: 94%;
-      border-radius: 50%; background: #1F5FE0;
+      left: -31%; right: -9%; top: var(--line); height: 100%;
+      border-radius: 50% 50% 0 0 / 23px 23px 0 0; background: #333D6E;
     }
-    @keyframes rise { from { transform: translateY(90px); } to { transform: translateY(-120px); } }
-    @media (prefers-reduced-motion: reduce) { #dawn b { animation: none; } }
+    #dawn u + u { left: -9%; right: -31%; top: 70%; background: #2C345E; }
+    #dawn u + u + u { left: -31%; right: -9%; top: 81%; background: #252C4E; }
+    @container (min-aspect-ratio: 1) {
+      #dawn > * { --line: 58%; --moon: 13%; }
+      #dawn u + u + u { display: none; }
+    }
+    @media (prefers-color-scheme: dark) {
+      #dawn { background: #111732; }
+      #dawn i { background: var(--dim); }
+      #dawn u { background: #222948; }
+      #dawn u + u { background: #1E243F; }
+      #dawn u + u + u { background: #1A1F35; }
+    }
+    /* Only a slow connection gets to see that something is on its way. */
+    #dawn p {
+      left: 0; right: 0; bottom: 7%; margin: 0; text-align: center; font-size: 16px;
+      animation: fade .4s 1.5s both;
+    }
+    @keyframes rise { from { transform: translateY(45cqh); } }
+    @keyframes fade { from { opacity: 0; } }
+    @keyframes twinkle { from { opacity: .15; } to { opacity: .85; } }
+    @media (prefers-reduced-motion: reduce) { #dawn s, #dawn .moon { animation: none; } }
 
     /* On a big screen the app sits in a phone, beside a few words. */
     @media (min-width: 860px) and (min-height: 540px) {
@@ -65,6 +95,8 @@
         outline: 10px solid #0B0F24;
       }
     }
+    /* At every size: a window that becomes small keeps the app in here. */
+    #app { position: absolute; inset: 0; }
     h1 { margin: 0; font: 800 64px/1 Gabarito, system-ui, sans-serif; letter-spacing: -.02em; }
     aside p { margin: 14px 0 0; }
     aside h2 { margin: 34px 0 0; font: 800 22px/1.2 Gabarito, system-ui, sans-serif; }
@@ -88,12 +120,29 @@
   </aside>
   <main id="phone">
     <div id="dawn">
-      <i style="--ring: .5; --tone: #222E60"></i>
-      <i style="--ring: .3; --tone: #35447F"></i>
-      <i style="--ring: .15; --tone: #5061A6"></i>
-      <b></b>
-      <u></u>
+      <i style="--ring: .8; --tone: #222E60; --dim: #1B2347"></i>
+      <i style="--ring: .52; --tone: #35447F; --dim: #27315F"></i>
+      <i style="--ring: .31; --tone: #5061A6; --dim: #35417A"></i>
+      <i style="--ring: .155; --tone: #7484C4; --dim: #56649F"></i>
+      <s style="--x: 13%; --y: 8%; --wait: -0s"></s>
+      <s style="--x: 49%; --y: 20%; --wait: -2s"></s>
+      <s style="--x: 7%; --y: 13%; --wait: -2.6s"></s>
+      <s style="--x: 2%; --y: 18%; --wait: -2.2s"></s>
+      <s style="--x: 96%; --y: 22%; --wait: -1.8s"></s>
+      <svg class="moon" viewBox="-28.5 -28.5 57 57">
+        <circle r="28.5" fill="#F6F1DC"/>
+        <path fill="#DCD5B8" d="M-15.4-5.7a6.3 6.3 0 1 0 12.6 0a6.3 6.3 0 1 0-12.6 0M4.3 2.9a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0-8.6 0M-5.7 12.5a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0"/>
+      </svg>
+      <u></u><u></u><u></u>
+      <svg class="fin" viewBox="-110 -30 130 120">
+        <path fill="#fff" d="M-17 2H17V-28Z"/>
+        <path fill-opacity=".22" d="M-17 1H17L-105 88Z"/>
+      </svg>
+      <p>Opening Sundial</p>
     </div>
+    <!-- For the app on a big screen. It clears what it is given, so it cannot
+         have the whole phone while the picture is still needed. -->
+    <div id="app"></div>
   </main>
   </div>
   <script src="flutter_bootstrap.js" async></script>

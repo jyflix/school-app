@@ -67,6 +67,7 @@ class AppField extends StatelessWidget {
     final action =
         this.action ??
         (lines > 1 ? TextInputAction.newline : TextInputAction.next);
+    final style = context.type.body.copyWith(height: lines > 1 ? 1.5 : 1.3);
     final field = TextField(
       controller: controller,
       focusNode: focusNode,
@@ -83,9 +84,11 @@ class AppField extends StatelessWidget {
       autofillHints: autofillHints,
       textCapitalization: capitalization,
       inputFormatters: formatters,
-      style: context.type.body.copyWith(height: lines > 1 ? 1.5 : 1.3),
+      style: style,
       decoration: InputDecoration(
         hintText: hint,
+        // As tall as what is typed, so that a hint makes no box taller.
+        hintStyle: style.copyWith(color: p.inkFaint),
         errorText: error,
         helperText: help,
         helperMaxLines: 3,

@@ -189,7 +189,10 @@ class MoneySlide extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final painter = TextPainter(
-        text: TextSpan(text: label, style: context.type.label),
+        text: TextSpan(
+          text: label,
+          style: asShown(context, context.type.label),
+        ),
         textDirection: Directionality.of(context),
         maxLines: 1,
       )..layout();

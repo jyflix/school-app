@@ -289,6 +289,7 @@ class _BigTime extends StatelessWidget {
     final m = seconds ~/ 60;
     final s = seconds % 60;
     return Semantics(
+      headingLevel: 1,
       label: '$m minutes and $s seconds left',
       excludeSemantics: true,
       child: Padding(
@@ -337,13 +338,16 @@ class _Done extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            subject == null
-                ? '${Fmt.minutes(minutes)} done'
-                : '${Fmt.minutes(minutes)} of '
-                      '${DirectoryStore.subject(subject).name} done',
-            textAlign: TextAlign.center,
-            style: type.title.copyWith(color: Colors.white),
+          Semantics(
+            headingLevel: 1,
+            child: Text(
+              subject == null
+                  ? '${Fmt.minutes(minutes)} done'
+                  : '${Fmt.minutes(minutes)} of '
+                        '${DirectoryStore.subject(subject).name} done',
+              textAlign: TextAlign.center,
+              style: type.title.copyWith(color: Colors.white),
+            ),
           ),
           const SizedBox(height: 8),
           Center(

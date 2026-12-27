@@ -142,7 +142,7 @@ class FitText extends StatelessWidget {
     TextPainter measure(String text) => TextPainter(
       text: TextSpan(
         text: text,
-        style: style.copyWith(fontSize: size),
+        style: asShown(context, style.copyWith(fontSize: size)),
       ),
       textDirection: Directionality.of(context),
       textAlign: TextAlign.center,
@@ -158,7 +158,7 @@ class FitText extends StatelessWidget {
       final one = TextPainter(
         text: TextSpan(
           text: word,
-          style: style.copyWith(fontSize: size),
+          style: asShown(context, style.copyWith(fontSize: size)),
         ),
         textDirection: Directionality.of(context),
         textScaler: scaler,

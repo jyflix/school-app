@@ -15,6 +15,8 @@ class Pressable extends StatefulWidget {
     this.selected,
     this.dip = .97,
     this.radius = Corners.tile,
+    this.ring,
+    this.ringGap = 0,
     this.haptic = true,
     this.excludeChildSemantics = false,
   });
@@ -36,6 +38,12 @@ class Pressable extends StatefulWidget {
 
   /// Corner radius of the keyboard focus ring.
   final double radius;
+
+  /// Its colour, for something that does not stand on a page. Defaults to ink.
+  final Color? ring;
+
+  /// How far it is from the edge, for something of the same colour.
+  final double ringGap;
   final bool haptic;
   final bool excludeChildSemantics;
 
@@ -62,13 +70,13 @@ class _PressableState extends State<Pressable> {
   @override
   Widget build(BuildContext context) {
     final calm = context.calm;
+    const ringWidth = 2.5;
     return MergeSemantics(
       child: Semantics(
         button: true,
         enabled: _enabled,
         selected: widget.selected,
         label: widget.label,
-        excludeSemantics: widget.excludeChildSemantics,
         onTap: _enabled ? _activate : null,
         child: FocusableActionDetector(
           enabled: _enabled,
@@ -78,10 +86,11 @@ class _PressableState extends State<Pressable> {
           onShowFocusHighlight: (v) => setState(() => _focused = v),
           actions: {
             ActivateIntent: CallbackAction<ActivateIntent>(
-              onInvoke: (_) {
-                _activate();
-                return null;
-              },
+              onInvoke: (_) => _activate(),
+            ),
+            // The Enter key in a browser.
+            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+              onInvoke: (_) => _activate(),
             ),
           },
           child: GestureDetector(
@@ -105,13 +114,18 @@ class _PressableState extends State<Pressable> {
                     borderRadius: BorderRadius.circular(widget.radius),
                     border: _focused
                         ? Border.all(
-                            color: context.colors.ink,
-                            width: 2.5,
-                            strokeAlign: BorderSide.strokeAlignOutside,
+                            color: widget.ring ?? context.colors.ink,
+                            width: ringWidth,
+                            strokeAlign:
+                                BorderSide.strokeAlignOutside +
+                                widget.ringGap * 2 / ringWidth,
                           )
                         : null,
                   ),
-                  child: widget.child,
+                  child: ExcludeSemantics(
+                    excluding: widget.excludeChildSemantics,
+                    child: widget.child,
+                  ),
                 ),
               ),
             ),

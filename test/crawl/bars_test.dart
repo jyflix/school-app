@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:school_app/app/app.dart';
 import 'package:school_app/app/feature.dart';
+import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
 import 'package:school_app/features/progress/pin_viewer.dart';
 
@@ -108,12 +110,15 @@ void main() {
       await tester.pumpWidget(SundialApp(school: demoSchool()));
       await settle(tester, 4000);
       expect(await _lost(tester), isEmpty);
-      await tester.tap(find.text('Accountant'));
+      // The sky and the land are different for everyone.
+      for (final role in Role.values) {
+        await tester.tap(find.text(role.label));
+        await settle(tester, 1600);
+        expect(await _lost(tester), isEmpty, reason: role.label);
+      }
+      await tester.tap(find.text('Continue at the front desk'));
       await settle(tester, 1000);
-      expect(await _lost(tester), isEmpty);
-      await tester.tap(find.text('Continue'));
-      await settle(tester, 1000);
-      expect(find.text('Password'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsOneWidget);
       expect(await _lost(tester), isEmpty);
     } finally {
       debugDefaultTargetPlatformOverride = null;

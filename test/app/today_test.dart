@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:school_app/app/app.dart';
 import 'package:school_app/app/lessons.dart';
 import 'package:school_app/app/today_frame.dart';
 import 'package:school_app/core/core.dart';
@@ -73,6 +74,25 @@ void main() {
     expect(find.text('Free period'), findsNothing);
     expect(find.text('No school today'), findsWidgets);
   });
+
+  for (final role in Role.values) {
+    testWidgets('a screen reader begins with who you are, ${role.name}', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      useScreen(tester, Screens.phone);
+      final school = demoSchool()..session.signInAs(Cast.demoFor[role]!);
+      await tester.pumpWidget(SundialApp(school: school));
+      await settle(tester, 1500);
+      final first = tester.semantics.simulatedAccessibilityTraversal().first;
+      expect(
+        first.getSemanticsData().label,
+        'Good morning, ${school.session.me.firstName}\nTuesday 17 March',
+      );
+      expect(first, isSemantics(namesRoute: true));
+      handle.dispose();
+    });
+  }
 
   testWidgets('the greeting turns at noon by itself', (tester) async {
     final (school, wait) = tickingSchool(DateTime(2026, 3, 17, 11, 59));

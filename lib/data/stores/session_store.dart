@@ -10,8 +10,8 @@ class SessionStore extends SchoolStore {
 
   final DirectoryStore directory;
 
-  /// Every demo account shares this password. A real build replaces
-  /// [signIn] with a call to the school's identity provider.
+  /// Every demo account shares this password. A real build replaces [check]
+  /// with a call to the school's identity provider.
   static const demoPassword = 'sundial';
 
   String? _personId;
@@ -71,13 +71,6 @@ class SessionStore extends SchoolStore {
     return (person: match, problem: null);
   }
 
-  /// Signs in. Returns what went wrong, or null.
-  String? signIn(String email, String password) {
-    final result = check(email, password);
-    if (result.person case final person?) signInAs(person.id);
-    return result.problem;
-  }
-
   void signInAs(String personId) => commit(() {
     _personId = personId;
     _childId = null;
@@ -100,9 +93,13 @@ class SessionStore extends SchoolStore {
   @override
   String get key => 'session';
 
+  /// Before the first screen asked who you are, this was saved as 'personId'.
+  /// Nobody reads that any more, so everybody is asked once.
+  static const _who = 'who';
+
   @override
   Json toJson() => {
-    'personId': _personId,
+    _who: _personId,
     'childId': _childId,
     'appearance': _appearance.name,
     'reduceMotion': _reduceMotion,
@@ -114,7 +111,7 @@ class SessionStore extends SchoolStore {
 
   @override
   void restore(Json json) => commit(() {
-    _personId = json.strOr('personId');
+    _personId = json.strOr(_who);
     _childId = json.strOr('childId');
     _appearance = Appearance.values.byName(json.str('appearance'));
     _reduceMotion = json.flag('reduceMotion');

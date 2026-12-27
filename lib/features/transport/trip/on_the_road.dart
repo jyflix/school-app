@@ -128,7 +128,7 @@ class OnTheRoad extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Semantics(
-          header: true,
+          headingLevel: 1,
           child: Swap(
             value: work.stop.id,
             child: FittedBox(

@@ -14,6 +14,7 @@ class Reader {
     this.name,
     this.size, {
     this.textScale = 1,
+    this.bold = false,
     this.look = Appearance.light,
     this.calm = false,
     this.top = 47,
@@ -23,6 +24,9 @@ class Reader {
   final String name;
   final Size size;
   final double textScale;
+
+  /// Whether the phone is set to bold text, which makes words wider.
+  final bool bold;
   final Appearance look;
   final bool calm;
   final double top;
@@ -34,6 +38,9 @@ Future<School> openApp(WidgetTester tester, Role role, Reader reader) async {
   useScreen(tester, reader.size, top: reader.top, bottom: reader.bottom);
   tester.platformDispatcher.textScaleFactorTestValue = reader.textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      FakeAccessibilityFeatures(boldText: reader.bold);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   final school = demoSchool();
   school.session
     ..signInAs(Cast.demoFor[role]!)

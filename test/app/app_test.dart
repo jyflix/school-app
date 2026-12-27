@@ -24,28 +24,27 @@ void main() {
       }
       await shot(tester, 'welcome-$i');
     }
-    expect(find.text('Who are\nyou?'), findsOneWidget);
-    expect(find.text('Continue'), findsNothing);
+    expect(find.textContaining('Continue'), findsNothing);
 
-    // Pick a role, then drag the sun on to another.
+    // Pick somebody, then somebody else.
     await tester.tap(find.text('Parent'));
     await settle(tester, 900);
-    expect(find.text('Parent'), findsNWidgets(2));
+    expect(find.text('Continue as a parent'), findsOneWidget);
     await shot(tester, 'welcome-parent');
-    final gesture = await tester.startGesture(const Offset(290, 200));
-    await gesture.moveBy(const Offset(-30, 0));
-    await gesture.moveBy(const Offset(-50, 0));
-    await tester.pump(const Duration(milliseconds: 60));
-    await shot(tester, 'welcome-drag');
-    await gesture.up();
+    await tester.tap(find.text('Principal'));
+    await tester.pump(const Duration(milliseconds: 160));
+    await shot(tester, 'welcome-hop');
     await settle(tester, 900);
-    expect(find.text('Principal'), findsNWidgets(2));
+    expect(find.text('Continue as a parent'), findsNothing);
     await shot(tester, 'welcome-admin');
 
     // A wrong password is refused with a reason; the right one gets in.
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue as the principal'));
     await settle(tester, 700);
     await shot(tester, 'signin');
+    await tester.tap(find.text('Use another email'));
+    await settle(tester, 600);
+    await shot(tester, 'signin-another');
     await tester.enterText(find.byType(TextField).last, 'wrong');
     await tester.tap(find.widgetWithText(AppButton, 'Sign in'));
     await settle(tester, 700);
@@ -81,7 +80,7 @@ void main() {
     await shot(tester, 'account-sheet');
     await tester.tap(
       find.descendant(
-        of: find.byType(RoleGrid),
+        of: find.byType(SwitchPerson),
         matching: find.text('Student'),
       ),
     );

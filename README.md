@@ -1,6 +1,6 @@
 # Sundial
 
-![Five phones showing a class register, the school bus on a map, a student's day, the timetable and a driver's day](docs/screens.png)
+![Five phones showing a class register, a student's day, the first screen with eight people to pick from, the school bus on a map and a driver's day](docs/screens.png)
 
 A school app for Android and iOS, built with Flutter. Students, parents, teachers and staff each get their own version of it.
 
@@ -26,7 +26,7 @@ flutter build apk --release
 
 The file is `build/app/outputs/flutter-apk/app-release.apk`.
 
-The app opens on a made-up school, Larkfield. Pick a role on the first screen. The password is always `sundial`.
+The app opens on a made-up school, Larkfield, and asks who you are. Tap one of the eight people, then **Continue** and **Sign in**. The password is always `sundial`, and it is filled in for you.
 
 | Role | Who you are |
 | --- | --- |
@@ -39,7 +39,7 @@ The app opens on a made-up school, Larkfield. Pick a role on the first screen. T
 | Driver | Tomasz Nowak, North loop |
 | Front desk | Grace Mbeki |
 
-What one person does, the others see. Hand in the science homework as Maya, then mark it as Mr Okafor. Ask to leave early as Anita, then open the gate as Grace. To switch person, tap your picture on the Today page.
+What one person does, the others see. Hand in the science homework as Maya, then mark it as Mr Okafor. Ask to leave early as Anita, then open the gate as Grace. To switch person, tap your picture on the Today page and pick somebody else.
 
 ## What each role gets
 
@@ -82,6 +82,7 @@ lib/
 - `lib/app/pages.dart` connects each feature to its page.
 - Each store in `lib/data/stores/` holds one part of the school and checks its own rules, so a page cannot double-book a meeting or lend the same book twice. These are the classes to connect to a server.
 - `lib/data/seed/` makes the demo school around today's date.
+- `lib/core/figures/` draws the people on the first screen. They are code, not pictures, so they can look around and wave.
 - `lib/core/motion/motion.dart` holds every duration and curve. When someone turns on reduced motion, on the phone or in Settings, the app stops moving.
 
 ## Tests

@@ -45,7 +45,7 @@ class SettingsPage extends StatelessWidget {
               SwitchRow(
                 title: 'Use the real time',
                 subtitle: clock.useRealTime
-                    ? 'Following your phone\u2019s clock'
+                    ? 'Following your device\u2019s clock'
                     : clock.isShifted
                     ? 'The demo keeps to school hours, so it is '
                           '${context.fmt.time(clock.now)} here'
@@ -55,7 +55,7 @@ class SettingsPage extends StatelessWidget {
               ),
               RowTile(
                 title: 'Start the demo again',
-                subtitle: 'Undo every change made on this phone',
+                subtitle: 'Undo every change made on this device',
                 onTap: () => _reset(context),
               ),
             ],

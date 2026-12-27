@@ -56,6 +56,30 @@ void main() {
       expect(again.inbox.forPerson(Cast.okafor).first.title, contains('Maya'));
     });
 
+    test('asks everybody once who was signed in before it asked', () async {
+      final first = await SchoolStorage.load(
+        SchoolClock.fixed(tuesday),
+        storage,
+      );
+      first.session
+        ..signInAs(Cast.maya)
+        ..setAppearance(Appearance.dark);
+      first.homework.submit('hw-8b-lab', Cast.maya, text: 'All done');
+      await storage.flush();
+      const key = 'sundial.v1.session';
+      final saved = (await prefs.getString(key))!;
+      expect(saved, contains('"who"'));
+      await prefs.setString(key, saved.replaceFirst('"who"', '"personId"'));
+
+      final updated = await open(tuesday);
+      expect(updated.session.isSignedIn, isFalse);
+      expect(updated.session.appearance, Appearance.dark);
+      expect(
+        updated.homework.submission('hw-8b-lab', Cast.maya)!.text,
+        'All done',
+      );
+    });
+
     test('keeps changes on later days', () async {
       final first = await SchoolStorage.load(
         SchoolClock.fixed(tuesday),
@@ -101,7 +125,7 @@ void main() {
     });
 
     test('starts clean when the saved data cannot be read', () async {
-      await prefs.setString('sundial.v1.session', '{"personId": 4');
+      await prefs.setString('sundial.v1.session', '{"who": 4');
       final s = await open(tuesday);
       expect(s.session.isSignedIn, isFalse);
       expect(s.directory.students, isNotEmpty);

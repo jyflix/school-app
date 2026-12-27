@@ -363,7 +363,7 @@ class StruckText extends StatelessWidget {
     return CustomPaint(
       foregroundPainter: _StrikePainter(
         text: text,
-        style: style,
+        style: asShown(context, style),
         scaler: MediaQuery.textScalerOf(context),
         direction: Directionality.of(context),
         t: struck,

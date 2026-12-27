@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:school_app/app/app.dart';
 import 'package:school_app/app/nav.dart';
+import 'package:school_app/app/shell.dart';
 import 'package:school_app/core/core.dart';
 import 'package:school_app/data/data.dart';
+import 'package:school_app/features/account/crowd.dart';
+import 'package:school_app/features/account/welcome_fit.dart';
 
 import '../support/harness.dart';
 
@@ -44,11 +48,16 @@ class _AskerState extends State<_Asker> {
 void main() {
   setUpAll(loadAppFonts);
 
-  Future<void> twice(WidgetTester tester, Offset at, int gap) async {
-    await tester.tapAt(at);
-    for (var ms = 0; ms < gap; ms += 20) {
+  /// Lets time pass in steps as short as on a phone.
+  Future<void> smoothly(WidgetTester tester, int time) async {
+    for (var ms = 0; ms < time; ms += 20) {
       await tester.pump(const Duration(milliseconds: 20));
     }
+  }
+
+  Future<void> twice(WidgetTester tester, Offset at, int gap) async {
+    await tester.tapAt(at);
+    await smoothly(tester, gap);
     await tester.tapAt(at);
     await settle(tester, 900);
   }
@@ -111,10 +120,101 @@ void main() {
         'motion $motion', (tester) async {
       final page = await open(tester);
       await tester.tapAt(const Offset(195, 200));
-      await settle(tester, 400);
+      await smoothly(tester, 400);
       await tester.tapAt(const Offset(195, 100));
       await settle(tester, 900);
       expect(page.answers, [false]);
+    });
+  }
+
+  for (final calm in [false, true]) {
+    testWidgets('a double tap that changes who you are presses nothing in the '
+        'next app, motion ${calm ? 'off' : 'on'}', (tester) async {
+      for (final (i, role) in Role.values.indexed) {
+        final gap = [60, 160, 300][i % 3];
+        useScreen(tester, Screens.phone);
+        final s = demoSchool();
+        s.session
+          ..setReduceMotion(on: calm)
+          ..learnSun();
+        await tester.pumpWidget(SundialApp(key: UniqueKey(), school: s));
+        await settle(tester, 3600);
+        final changed = <String>{};
+        for (final store in s.stores) {
+          if (store == s.session) continue;
+          store.addListener(() => changed.add(store.key));
+        }
+
+        /// Only the app of [now], as it opens.
+        void expectUntouched(Role now) {
+          final reason = 'to ${role.name}, $gap ms';
+          expect(s.session.role, now, reason: reason);
+          expect(find.byType(RoleShell).hitTestable(), findsOneWidget);
+          expect(find.byType(BottomSheet), findsNothing, reason: reason);
+          final tab = tester.element(find.byType(RoleShell)).read<CurrentTab>();
+          expect(tab.value, Feature.today, reason: reason);
+          expect(changed, isEmpty, reason: reason);
+        }
+
+        await tester.tap(find.text(role.label));
+        await settle(tester, 900);
+        await tester.tap(find.text(WelcomeWords.goAs(role)));
+        await settle(tester, 900);
+        await twice(
+          tester,
+          tester.getCenter(find.widgetWithText(AppButton, 'Sign in')),
+          gap,
+        );
+        expectUntouched(role);
+
+        final next = Role.values[(i + 3) % Role.values.length];
+        await tester.tap(find.byType(Avatar).first);
+        await settle(tester, 900);
+        final person = find.descendant(
+          of: find.byType(Crowd),
+          matching: find.text(next.label),
+        );
+        await twice(tester, tester.getCenter(person), gap);
+        await settle(tester, 600);
+        expectUntouched(next);
+
+        await tester.tap(find.byType(Avatar).first);
+        await settle(tester, 900);
+        await twice(tester, tester.getCenter(find.text('Sign out')), gap);
+        expect(s.session.isSignedIn, isFalse);
+        await settle(tester, 3000);
+        expect(tester.widget<Crowd>(find.byType(Crowd)).picked, isNull);
+      }
+    });
+  }
+
+  for (final calm in [false, true]) {
+    testWidgets('a double tap presses nothing in an app that took a slow phone '
+        'a while to build, motion ${calm ? 'off' : 'on'}', (tester) async {
+      useScreen(tester, Screens.phone);
+      final s = demoSchool()..session.setReduceMotion(on: calm);
+      await tester.pumpWidget(SundialApp(school: s));
+      await settle(tester, 3600);
+      await tester.tap(find.text(Role.accountant.label));
+      await settle(tester, 900);
+      await tester.tap(find.text(WelcomeWords.goAs(Role.accountant)));
+      await settle(tester, 900);
+      final button = tester.getCenter(
+        find.widgetWithText(AppButton, 'Sign in'),
+      );
+      await tester.tapAt(button);
+      await tester.pump();
+      expect(s.session.isSignedIn, isTrue);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tapAt(button);
+      await settle(tester, 1500);
+      expect(find.byType(RoleShell).hitTestable(), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(s.session.changedDemo, isFalse);
+      // And soon it answers again.
+      await tester.tap(find.byType(Avatar).first);
+      await settle(tester, 900);
+      expect(find.byType(BottomSheet), findsOneWidget);
     });
   }
 

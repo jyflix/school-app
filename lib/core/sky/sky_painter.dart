@@ -37,6 +37,10 @@ class SunArc {
     );
   }
 
+  /// The same one, [by] so much higher.
+  SunArc raised(double by) =>
+      SunArc(width: width, top: top - by, horizon: horizon - by, inset: inset);
+
   /// The [t] for a horizontal finger position.
   double positionFor(double x) {
     final c = ((x - width / 2) / _rx).clamp(-1.0, 1.0);
@@ -82,11 +86,11 @@ class SkyPainter extends CustomPainter {
     this.drift = .3,
     this.air,
     this.sunRadius = 25,
+    this.light,
     this.dial = const [],
     this.dialOpacity = 1,
     this.showSundial = true,
     this.showClouds = true,
-    this.showSky = true,
     this.showHills = true,
   }) : super(repaint: air);
 
@@ -110,14 +114,17 @@ class SkyPainter extends CustomPainter {
   double get _drift => (drift + (air?.value ?? 0)) % 1;
 
   final double sunRadius;
+
+  /// Where the light comes from, on a page that moves the sun to a place of its
+  /// own and draws it there. The rings are around this point, and [t] only says
+  /// how far the day is.
+  final Offset? light;
   final List<DialSpan> dial;
   final double dialOpacity;
   final bool showSundial;
   final bool showClouds;
 
-  /// Paint one without the other to put something between them, such as a word
-  /// rising from behind the hill.
-  final bool showSky;
+  /// Off where a page has hills of its own.
   final bool showHills;
 
   /// Ring sizes as a share of the scene.
@@ -133,12 +140,12 @@ class SkyPainter extends CustomPainter {
     final c = SkyColors.at(t, dark: dark);
     final sun = arc.at(t);
     final moon = arc.at(moonAt(t));
-    final light = c.night < .5 ? sun : moon;
+    final light = this.light ?? (c.night < .5 ? sun : moon);
 
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    if (showSky) _sky(canvas, size, c, sun, moon, light);
+    _sky(canvas, size, c, sun, moon, light);
     if (showHills) _hills(canvas, size, c, light);
     canvas.restore();
   }
@@ -166,7 +173,9 @@ class SkyPainter extends CustomPainter {
     if (showClouds) _clouds(canvas, size, c);
     if (dial.isNotEmpty && dialOpacity > 0) _dial(canvas, c);
     // The sun is a handle, so nothing drifts in front of it.
-    if (c.night < 1) canvas.drawCircle(sun, sunRadius, fill..color = c.sun);
+    if (c.night < 1 && this.light == null) {
+      canvas.drawCircle(sun, sunRadius, fill..color = c.sun);
+    }
     if (c.night > 0) _moon(canvas, moon, c);
   }
 
@@ -254,25 +263,6 @@ class SkyPainter extends CustomPainter {
     canvas.drawPath(path.shift(o), paint);
   }
 
-  static double _sag(double width) => math.min(34.0, width * .07);
-
-  /// The front hill of a scene, whose crest is at [top].
-  static Path frontHill(Size size, double top) {
-    final w = size.width, sag = _sag(w);
-    return Path()
-      ..moveTo(0, top + sag)
-      ..quadraticBezierTo(w / 2, top - sag, w, top + sag)
-      ..lineTo(w, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-  }
-
-  /// How far below its crest the front hill begins at [x].
-  static double hillEdge(double width, double x) {
-    final t = x / width;
-    return _sag(width) * (1 - 4 * t * (1 - t));
-  }
-
   void _hills(Canvas canvas, Size size, SkyColors c, Offset light) {
     final w = size.width;
     final top = hillTop ?? arc.horizon - 4;
@@ -285,7 +275,13 @@ class SkyPainter extends CustomPainter {
       ..close();
     canvas.drawPath(back, Paint()..color = Color.lerp(hill, c.bands[3], .5)!);
 
-    final front = frontHill(size, top);
+    final sag = math.min(34.0, w * .07);
+    final front = Path()
+      ..moveTo(0, top + sag)
+      ..quadraticBezierTo(w / 2, top - sag, w, top + sag)
+      ..lineTo(w, size.height)
+      ..lineTo(0, size.height)
+      ..close();
     canvas.drawPath(front, Paint()..color = hill);
     if (!showSundial) return;
 
@@ -335,5 +331,6 @@ class SkyPainter extends CustomPainter {
       old.dialOpacity != dialOpacity ||
       old.dial != dial ||
       old.sunRadius != sunRadius ||
+      old.light != light ||
       old.showClouds != showClouds;
 }

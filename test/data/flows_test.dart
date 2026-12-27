@@ -448,7 +448,8 @@ void main() {
     expect(s.directory.studentsIn('8A'), hasLength(before + 1));
     expect(student.roll, before + 1);
     final parent = s.directory.guardiansOf(student.id).single;
-    expect(s.session.signIn(parent.email, SessionStore.demoPassword), isNull);
+    final account = s.session.check(parent.email, SessionStore.demoPassword);
+    s.session.signInAs(account.person!.id);
     expect(s.session.focusStudent.id, student.id);
     // Nobody can have been late or away before they came.
     expect(s.attendance.summary(student.id).days, 0);

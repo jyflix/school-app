@@ -1,7 +1,8 @@
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Lets no new touch in for a moment after a sheet opens or closes.
+/// Lets no new touch in for a moment after a sheet opens or closes, and when
+/// somebody signs in or out.
 ///
 /// Many people tap twice where once is enough. The first tap opens a question,
 /// and without this the second one would answer it, or press whatever lies
@@ -30,8 +31,14 @@ class TapGuardState extends State<TapGuard>
     animationBehavior: AnimationBehavior.preserve,
   );
 
+  /// The moment begins once the next frame is up. What opens there may take a
+  /// slow phone a while to build, and the finger does not wait for it.
   void hold() {
-    if (mounted) _moment.forward(from: 0);
+    if (!mounted) return;
+    _moment.forward(from: 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _moment.forward(from: 0);
+    });
   }
 
   @override

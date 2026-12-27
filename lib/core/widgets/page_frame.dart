@@ -87,7 +87,7 @@ class PageFrame extends StatelessWidget {
     final width = math.max(80.0, MediaQuery.widthOf(context) - side * 2);
     var titleStyle = type.display;
     final painter = TextPainter(
-      text: TextSpan(text: title, style: titleStyle),
+      text: TextSpan(text: title, style: asShown(context, titleStyle)),
       textDirection: Directionality.of(context),
       textScaler: scaler,
       maxLines: _titleLines,
@@ -97,17 +97,17 @@ class PageFrame extends StatelessWidget {
       titleStyle = titleStyle.copyWith(
         fontSize: titleStyle.fontSize! * (width - 1) / longestWord,
       );
-      painter.text = TextSpan(text: title, style: titleStyle);
+      painter.text = TextSpan(text: title, style: asShown(context, titleStyle));
     }
     painter.layout(maxWidth: width);
     while (painter.didExceedMaxLines && titleStyle.fontSize! > 18) {
       titleStyle = titleStyle.copyWith(fontSize: titleStyle.fontSize! - 1.5);
       painter
-        ..text = TextSpan(text: title, style: titleStyle)
+        ..text = TextSpan(text: title, style: asShown(context, titleStyle))
         ..layout(maxWidth: width);
     }
     final small = TextPainter(
-      text: TextSpan(text: subtitle ?? '', style: type.small),
+      text: TextSpan(text: subtitle ?? '', style: asShown(context, type.small)),
       textDirection: Directionality.of(context),
       textScaler: scaler,
       maxLines: _subtitleLines,
@@ -350,7 +350,7 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Semantics(
-                        header: true,
+                        headingLevel: 1,
                         child: Text(
                           title,
                           style: titleStyle,

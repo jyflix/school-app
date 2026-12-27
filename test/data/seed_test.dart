@@ -20,11 +20,11 @@ void main() {
         final person = people[Cast.demoFor[role]];
         expect(person, isNotNull, reason: role.name);
         expect(person!.role, role);
-        expect(
-          s.session.signIn(person.email, SessionStore.demoPassword),
-          isNull,
+        final account = s.session.check(
+          person.email,
+          SessionStore.demoPassword,
         );
-        expect(s.session.me.id, person.id);
+        expect(account.person?.id, person.id);
       }
     });
 

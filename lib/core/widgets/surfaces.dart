@@ -81,7 +81,7 @@ class Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final cramped = context.cramped;
     final heading = Semantics(
-      header: true,
+      headingLevel: 2,
       child: Text(title, style: context.type.title),
     );
     final link = action == null

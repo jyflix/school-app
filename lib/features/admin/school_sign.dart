@@ -97,7 +97,7 @@ class _Name extends StatelessWidget {
         fontSize: 27,
       );
       final painter = TextPainter(
-        text: TextSpan(text: name, style: style),
+        text: TextSpan(text: name, style: asShown(context, style)),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
       )..layout();

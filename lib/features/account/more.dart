@@ -6,7 +6,6 @@ import '../../app/people.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'account_sheet.dart';
-import 'icon_grid.dart';
 
 /// Everything that is not a tab, grouped, with one search box for the lot.
 class MorePage extends StatefulWidget {
@@ -17,6 +16,27 @@ class MorePage extends StatefulWidget {
 }
 
 class _MorePageState extends State<MorePage> {
+  /// What the search finds besides pages.
+  static final _others = <_Find>[
+    (
+      title: SwitchPerson.title,
+      words:
+          'change roles accounts users sign in signin log in login as look '
+          'around to be someone else another '
+          '${Role.values.map((role) => '${role.label}s').join(' ').toLowerCase()}',
+      icon: Symbols.group_rounded,
+      go: showSwitchPerson,
+      page: null,
+    ),
+    (
+      title: 'Sign out',
+      words: 'log off logout signout exit',
+      icon: Symbols.logout_rounded,
+      go: signOut,
+      page: null,
+    ),
+  ];
+
   String _query = '';
 
   @override
@@ -44,16 +64,14 @@ class _MorePageState extends State<MorePage> {
               Section(
                 title: group.title,
                 top: group == FeatureGroup.day ? 6 : 26,
-                child: IconGrid(
-                  children: [
-                    for (final (i, f) in list.indexed)
-                      Reveal(order: i, scale: .7, child: _FeatureButton(f)),
-                  ],
-                ),
+                child: _FeatureGrid(list),
               ),
-          const SizedBox(height: 26),
-          const RoleGrid(),
-          const SizedBox(height: 22),
+          const Section(
+            title: SwitchPerson.title,
+            top: 26,
+            child: SwitchPerson(),
+          ),
+          const SizedBox(height: 24),
           AppButton(
             'Sign out',
             wide: true,
@@ -67,38 +85,44 @@ class _MorePageState extends State<MorePage> {
     );
   }
 
-  Widget _features(List<Feature> list) => Rows(
-    indent: 54,
-    children: [
-      for (final f in list)
-        RowTile(
-          leading: IconMark(f.icon, quiet: true, size: 40),
-          title: f.title,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          trailing: switch (_waiting(context, f)) {
-            (:final count, :final word) => Tag(
-              '$count $word',
-              tone: Tone.accent,
-            ),
-            null => null,
-          },
-          onTap: () => context.open(f),
-        ),
-    ],
+  Widget _row(_Find it) => RowTile(
+    leading: IconMark(it.icon, quiet: true, size: 40),
+    title: it.title,
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    trailing: switch (it.page) {
+      final page? => switch (_waiting(context, page)) {
+        (:final count, :final word) => Tag('$count $word', tone: Tone.accent),
+        null => null,
+      },
+      null => null,
+    },
+    onTap: () => it.go(context),
   );
 
   Widget _results(String q, List<Feature> mine) {
-    final starts = <Feature>[];
-    final contains = <Feature>[];
-    for (final f in mine) {
-      final title = f.title.toLowerCase();
+    // In whatever order they were typed.
+    final words = q.split(RegExp(r'\s+'));
+    final starts = <_Find>[];
+    final contains = <_Find>[];
+    for (final it in [
+      for (final f in mine)
+        (
+          title: f.title,
+          words: f.words,
+          icon: f.icon,
+          go: (BuildContext context) => context.open(f),
+          page: f,
+        ),
+      ..._others,
+    ]) {
+      final title = it.title.toLowerCase();
       if (title.startsWith(q)) {
-        starts.add(f);
-      } else if (title.contains(q) || f.words.contains(q)) {
-        contains.add(f);
+        starts.add(it);
+      } else if (words.every('$title ${it.words}'.contains)) {
+        contains.add(it);
       }
     }
-    final features = [...starts, ...contains];
+    final found = [...starts, ...contains];
     final people = q.length < 2
         ? const <Person>[]
         : context
@@ -107,7 +131,7 @@ class _MorePageState extends State<MorePage> {
               .where((p) => canFind(context.read<SessionStore>().me, p))
               .take(8)
               .toList();
-    if (features.isEmpty && people.isEmpty) {
+    if (found.isEmpty && people.isEmpty) {
       return const EmptyState(
         title: 'No matches',
         message: 'Try a shorter word, or someone\u2019s first name.',
@@ -117,7 +141,8 @@ class _MorePageState extends State<MorePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (features.isNotEmpty) _features(features),
+        if (found.isNotEmpty)
+          Rows(indent: 54, children: found.map(_row).toList()),
         if (people.isNotEmpty)
           Section(
             title: 'People',
@@ -136,6 +161,41 @@ class _MorePageState extends State<MorePage> {
       ],
     );
   }
+}
+
+/// Something the search can find: a [page], or another thing to do.
+typedef _Find = ({
+  String title,
+  String words,
+  IconData icon,
+  void Function(BuildContext context) go,
+  Feature? page,
+});
+
+/// Features as a grid of icons, like a phone's home screen.
+class _FeatureGrid extends StatelessWidget {
+  const _FeatureGrid(this.features);
+
+  final List<Feature> features;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final across = (box.maxWidth / (82 * scale)).floor().clamp(2, 6);
+      final width = box.maxWidth / across;
+      return Wrap(
+        runSpacing: 14,
+        children: [
+          for (final (i, f) in features.indexed)
+            SizedBox(
+              width: width,
+              child: Reveal(order: i, scale: .7, child: _FeatureButton(f)),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 class _FeatureButton extends StatelessWidget {
@@ -168,7 +228,17 @@ class _FeatureButton extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 7),
-          IconName(feature.title),
+          Text(
+            feature.title,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.type.caption.copyWith(
+              color: context.colors.ink,
+              fontSize: 13.5,
+              height: 1.2,
+            ),
+          ),
         ],
       ),
     );

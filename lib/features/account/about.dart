@@ -21,7 +21,7 @@ class AboutPage extends StatelessWidget {
         title: 'What is real here',
         child: Facts([
           ('The school', 'Made up. Larkfield and everyone in it are invented.'),
-          ('Your changes', 'Saved on this phone only. There is no server.'),
+          ('Your changes', 'Saved on this device only. There is no server.'),
           ('Signing in', 'Demo accounts that share one password.'),
           ('Payments', 'Practice. No card is ever charged.'),
           ('Bus positions', 'Simulated along drawn routes.'),
